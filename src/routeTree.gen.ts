@@ -12,6 +12,15 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as DashboardWhatsappRouteImport } from './routes/dashboard.whatsapp'
+import { Route as DashboardPixRouteImport } from './routes/dashboard.pix'
+import { Route as DashboardIaRouteImport } from './routes/dashboard.ia'
+import { Route as DashboardFinanceiroRouteImport } from './routes/dashboard.financeiro'
+import { Route as DashboardConfiguracoesRouteImport } from './routes/dashboard.configuracoes'
+import { Route as DashboardCobrancasRouteImport } from './routes/dashboard.cobrancas'
+import { Route as DashboardClientesRouteImport } from './routes/dashboard.clientes'
+import { Route as DashboardAutomacoesRouteImport } from './routes/dashboard.automacoes'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -28,34 +37,141 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardIndexRoute = DashboardIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardWhatsappRoute = DashboardWhatsappRouteImport.update({
+  id: '/whatsapp',
+  path: '/whatsapp',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardPixRoute = DashboardPixRouteImport.update({
+  id: '/pix',
+  path: '/pix',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardIaRoute = DashboardIaRouteImport.update({
+  id: '/ia',
+  path: '/ia',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardFinanceiroRoute = DashboardFinanceiroRouteImport.update({
+  id: '/financeiro',
+  path: '/financeiro',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardConfiguracoesRoute = DashboardConfiguracoesRouteImport.update({
+  id: '/configuracoes',
+  path: '/configuracoes',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardCobrancasRoute = DashboardCobrancasRouteImport.update({
+  id: '/cobrancas',
+  path: '/cobrancas',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardClientesRoute = DashboardClientesRouteImport.update({
+  id: '/clientes',
+  path: '/clientes',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardAutomacoesRoute = DashboardAutomacoesRouteImport.update({
+  id: '/automacoes',
+  path: '/automacoes',
+  getParentRoute: () => DashboardRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
+  '/dashboard': typeof DashboardRouteWithChildren
   '/login': typeof LoginRoute
+  '/dashboard/automacoes': typeof DashboardAutomacoesRoute
+  '/dashboard/clientes': typeof DashboardClientesRoute
+  '/dashboard/cobrancas': typeof DashboardCobrancasRoute
+  '/dashboard/configuracoes': typeof DashboardConfiguracoesRoute
+  '/dashboard/financeiro': typeof DashboardFinanceiroRoute
+  '/dashboard/ia': typeof DashboardIaRoute
+  '/dashboard/pix': typeof DashboardPixRoute
+  '/dashboard/whatsapp': typeof DashboardWhatsappRoute
+  '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/dashboard/automacoes': typeof DashboardAutomacoesRoute
+  '/dashboard/clientes': typeof DashboardClientesRoute
+  '/dashboard/cobrancas': typeof DashboardCobrancasRoute
+  '/dashboard/configuracoes': typeof DashboardConfiguracoesRoute
+  '/dashboard/financeiro': typeof DashboardFinanceiroRoute
+  '/dashboard/ia': typeof DashboardIaRoute
+  '/dashboard/pix': typeof DashboardPixRoute
+  '/dashboard/whatsapp': typeof DashboardWhatsappRoute
+  '/dashboard': typeof DashboardIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
+  '/dashboard': typeof DashboardRouteWithChildren
   '/login': typeof LoginRoute
+  '/dashboard/automacoes': typeof DashboardAutomacoesRoute
+  '/dashboard/clientes': typeof DashboardClientesRoute
+  '/dashboard/cobrancas': typeof DashboardCobrancasRoute
+  '/dashboard/configuracoes': typeof DashboardConfiguracoesRoute
+  '/dashboard/financeiro': typeof DashboardFinanceiroRoute
+  '/dashboard/ia': typeof DashboardIaRoute
+  '/dashboard/pix': typeof DashboardPixRoute
+  '/dashboard/whatsapp': typeof DashboardWhatsappRoute
+  '/dashboard/': typeof DashboardIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/dashboard' | '/login'
+  fullPaths:
+    | '/'
+    | '/dashboard'
+    | '/login'
+    | '/dashboard/automacoes'
+    | '/dashboard/clientes'
+    | '/dashboard/cobrancas'
+    | '/dashboard/configuracoes'
+    | '/dashboard/financeiro'
+    | '/dashboard/ia'
+    | '/dashboard/pix'
+    | '/dashboard/whatsapp'
+    | '/dashboard/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dashboard' | '/login'
-  id: '__root__' | '/' | '/dashboard' | '/login'
+  to:
+    | '/'
+    | '/login'
+    | '/dashboard/automacoes'
+    | '/dashboard/clientes'
+    | '/dashboard/cobrancas'
+    | '/dashboard/configuracoes'
+    | '/dashboard/financeiro'
+    | '/dashboard/ia'
+    | '/dashboard/pix'
+    | '/dashboard/whatsapp'
+    | '/dashboard'
+  id:
+    | '__root__'
+    | '/'
+    | '/dashboard'
+    | '/login'
+    | '/dashboard/automacoes'
+    | '/dashboard/clientes'
+    | '/dashboard/cobrancas'
+    | '/dashboard/configuracoes'
+    | '/dashboard/financeiro'
+    | '/dashboard/ia'
+    | '/dashboard/pix'
+    | '/dashboard/whatsapp'
+    | '/dashboard/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  DashboardRoute: typeof DashboardRoute
+  DashboardRoute: typeof DashboardRouteWithChildren
   LoginRoute: typeof LoginRoute
 }
 
@@ -82,12 +198,103 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard/': {
+      id: '/dashboard/'
+      path: '/'
+      fullPath: '/dashboard/'
+      preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/whatsapp': {
+      id: '/dashboard/whatsapp'
+      path: '/whatsapp'
+      fullPath: '/dashboard/whatsapp'
+      preLoaderRoute: typeof DashboardWhatsappRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/pix': {
+      id: '/dashboard/pix'
+      path: '/pix'
+      fullPath: '/dashboard/pix'
+      preLoaderRoute: typeof DashboardPixRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/ia': {
+      id: '/dashboard/ia'
+      path: '/ia'
+      fullPath: '/dashboard/ia'
+      preLoaderRoute: typeof DashboardIaRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/financeiro': {
+      id: '/dashboard/financeiro'
+      path: '/financeiro'
+      fullPath: '/dashboard/financeiro'
+      preLoaderRoute: typeof DashboardFinanceiroRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/configuracoes': {
+      id: '/dashboard/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/dashboard/configuracoes'
+      preLoaderRoute: typeof DashboardConfiguracoesRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/cobrancas': {
+      id: '/dashboard/cobrancas'
+      path: '/cobrancas'
+      fullPath: '/dashboard/cobrancas'
+      preLoaderRoute: typeof DashboardCobrancasRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/clientes': {
+      id: '/dashboard/clientes'
+      path: '/clientes'
+      fullPath: '/dashboard/clientes'
+      preLoaderRoute: typeof DashboardClientesRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/automacoes': {
+      id: '/dashboard/automacoes'
+      path: '/automacoes'
+      fullPath: '/dashboard/automacoes'
+      preLoaderRoute: typeof DashboardAutomacoesRouteImport
+      parentRoute: typeof DashboardRoute
+    }
   }
 }
 
+interface DashboardRouteChildren {
+  DashboardAutomacoesRoute: typeof DashboardAutomacoesRoute
+  DashboardClientesRoute: typeof DashboardClientesRoute
+  DashboardCobrancasRoute: typeof DashboardCobrancasRoute
+  DashboardConfiguracoesRoute: typeof DashboardConfiguracoesRoute
+  DashboardFinanceiroRoute: typeof DashboardFinanceiroRoute
+  DashboardIaRoute: typeof DashboardIaRoute
+  DashboardPixRoute: typeof DashboardPixRoute
+  DashboardWhatsappRoute: typeof DashboardWhatsappRoute
+  DashboardIndexRoute: typeof DashboardIndexRoute
+}
+
+const DashboardRouteChildren: DashboardRouteChildren = {
+  DashboardAutomacoesRoute: DashboardAutomacoesRoute,
+  DashboardClientesRoute: DashboardClientesRoute,
+  DashboardCobrancasRoute: DashboardCobrancasRoute,
+  DashboardConfiguracoesRoute: DashboardConfiguracoesRoute,
+  DashboardFinanceiroRoute: DashboardFinanceiroRoute,
+  DashboardIaRoute: DashboardIaRoute,
+  DashboardPixRoute: DashboardPixRoute,
+  DashboardWhatsappRoute: DashboardWhatsappRoute,
+  DashboardIndexRoute: DashboardIndexRoute,
+}
+
+const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
+  DashboardRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  DashboardRoute: DashboardRoute,
+  DashboardRoute: DashboardRouteWithChildren,
   LoginRoute: LoginRoute,
 }
 export const routeTree = rootRouteImport
