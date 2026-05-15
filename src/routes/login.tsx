@@ -23,11 +23,18 @@ function LoginPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (error) return toast.error(error.message);
     toast.success("Bem-vindo de volta!");
-    navigate({ to: "/dashboard" });
+    // Verifica se já completou o onboarding
+    let onboarded = true;
+    if (data.user) {
+      const { data: prof } = await supabase
+        .from("profiles").select("onboarded").eq("user_id", data.user.id).maybeSingle();
+      onboarded = !!prof?.onboarded;
+    }
+    navigate({ to: onboarded ? "/dashboard" : "/onboarding" });
   };
 
   return (

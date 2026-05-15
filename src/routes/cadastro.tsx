@@ -37,7 +37,7 @@ function CadastroPage() {
     setLoading(false);
     if (error) return toast.error(error.message);
     toast.success("Conta criada com sucesso!");
-    navigate({ to: "/dashboard" });
+    navigate({ to: "/onboarding" });
   };
 
   return (
