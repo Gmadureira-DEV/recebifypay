@@ -19,7 +19,7 @@ export function Navbar() {
               <Link to="/login">Entrar</Link>
             </Button>
             <Button asChild size="sm" className="gradient-primary text-primary-foreground shadow-soft hover:opacity-90">
-              <Link to="/dashboard">Teste grátis</Link>
+              <Link to="/cadastro">Teste grátis</Link>
             </Button>
           </div>
         </div>

@@ -7,6 +7,8 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
+import { Toaster } from "@/components/ui/sonner";
+import { AuthProvider } from "@/hooks/use-auth";
 
 import appCss from "../styles.css?url";
 
@@ -75,18 +77,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Recebify Pay — Cobranças automáticas pelo WhatsApp" },
       { name: "description", content: "Automatize cobranças pelo WhatsApp, gere Pix e receba no piloto automático. SaaS de cobrança para autônomos e pequenos negócios." },
       { name: "author", content: "Recebify Pay" },
+      { property: "og:site_name", content: "Recebify Pay" },
       { property: "og:title", content: "Recebify Pay — Cobranças automáticas pelo WhatsApp" },
       { property: "og:description", content: "Automatize cobranças pelo WhatsApp, gere Pix e receba no piloto automático. SaaS de cobrança para autônomos e pequenos negócios." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://recebifypay.lovable.app" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:site", content: "@recebifypay" },
+      { name: "twitter:creator", content: "@recebifypay" },
       { name: "twitter:title", content: "Recebify Pay — Cobranças automáticas pelo WhatsApp" },
       { name: "twitter:description", content: "Automatize cobranças pelo WhatsApp, gere Pix e receba no piloto automático. SaaS de cobrança para autônomos e pequenos negócios." },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/b482fdeb-e309-4ed5-ab12-9aa6deacfcc1" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/b482fdeb-e309-4ed5-ab12-9aa6deacfcc1" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -120,7 +124,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <AuthProvider>
+        <Outlet />
+        <Toaster />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
