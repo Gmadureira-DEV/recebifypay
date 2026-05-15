@@ -16,28 +16,52 @@ export type Database = {
     Tables: {
       profiles: {
         Row: {
+          business_name: string | null
+          business_type: string | null
+          clients_range: string | null
           created_at: string
           display_name: string | null
           email: string | null
           id: string
+          onboarded: boolean
+          onboarded_at: string | null
+          pix_key_type: string | null
+          pix_key_value: string | null
           updated_at: string
           user_id: string
+          whatsapp_connected: boolean
         }
         Insert: {
+          business_name?: string | null
+          business_type?: string | null
+          clients_range?: string | null
           created_at?: string
           display_name?: string | null
           email?: string | null
           id?: string
+          onboarded?: boolean
+          onboarded_at?: string | null
+          pix_key_type?: string | null
+          pix_key_value?: string | null
           updated_at?: string
           user_id: string
+          whatsapp_connected?: boolean
         }
         Update: {
+          business_name?: string | null
+          business_type?: string | null
+          clients_range?: string | null
           created_at?: string
           display_name?: string | null
           email?: string | null
           id?: string
+          onboarded?: boolean
+          onboarded_at?: string | null
+          pix_key_type?: string | null
+          pix_key_value?: string | null
           updated_at?: string
           user_id?: string
+          whatsapp_connected?: boolean
         }
         Relationships: []
       }
