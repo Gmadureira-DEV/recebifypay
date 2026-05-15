@@ -7,16 +7,21 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   TrendingUp, TrendingDown, Wallet, Clock, CheckCircle2, AlertCircle, Plus, ArrowUpRight,
 } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/dashboard/")({
   component: DashboardHome,
 });
 
 function DashboardHome() {
+  const { user, profile } = useAuth();
+  const fullName = profile?.display_name ?? user?.email?.split("@")[0] ?? "por aí";
+  const firstName = fullName.split(" ")[0];
+
   return (
     <>
       <DashboardHeader
-        title="Olá, Carlos 👋"
+        title={`Olá, ${firstName} 👋`}
         subtitle="Aqui está o resumo da sua operação."
         action={
           <Button size="sm" className="gradient-primary text-primary-foreground shadow-soft">
@@ -25,7 +30,6 @@ function DashboardHome() {
         }
       />
       <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-        {/* KPI cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Kpi label="Faturamento do mês" value="R$ 28.420,90" delta="+12,4%" trend="up" icon={Wallet} />
           <Kpi label="Pendentes" value="R$ 4.280,00" delta="8 cobranças" trend="neutral" icon={Clock} />
@@ -33,7 +37,6 @@ function DashboardHome() {
           <Kpi label="Inadimplentes" value="R$ 1.980,00" delta="3 clientes" trend="down" icon={AlertCircle} />
         </div>
 
-        {/* Chart + upcoming */}
         <div className="grid gap-4 lg:grid-cols-3">
           <Card className="p-6 lg:col-span-2">
             <div className="flex items-center justify-between">
@@ -71,7 +74,6 @@ function DashboardHome() {
           </Card>
         </div>
 
-        {/* Recent activity */}
         <Card className="p-6">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-base font-semibold">Atividade recente</h3>

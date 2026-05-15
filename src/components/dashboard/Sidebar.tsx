@@ -1,19 +1,13 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Logo } from "@/components/Logo";
 import {
-  LayoutDashboard,
-  Users,
-  Receipt,
-  QrCode,
-  Workflow,
-  MessageCircle,
-  LineChart,
-  Settings,
-  Sparkles,
-  LogOut,
+  LayoutDashboard, Users, Receipt, QrCode, Workflow, MessageCircle,
+  LineChart, Settings, Sparkles, LogOut,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/hooks/use-auth";
+import { toast } from "sonner";
 
 const items = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -29,6 +23,18 @@ const items = [
 
 export function DashboardSidebar() {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const { user, profile, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const name = profile?.display_name ?? user?.email?.split("@")[0] ?? "Usuário";
+  const email = profile?.email ?? user?.email ?? "";
+  const initials = name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+
+  const handleLogout = async () => {
+    await signOut();
+    toast.success("Você saiu da sua conta.");
+    navigate({ to: "/login" });
+  };
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col border-r bg-sidebar lg:flex">
@@ -62,15 +68,15 @@ export function DashboardSidebar() {
       <div className="border-t p-3">
         <div className="flex items-center gap-3 rounded-lg p-2">
           <Avatar className="h-9 w-9">
-            <AvatarFallback className="gradient-primary text-primary-foreground text-xs font-bold">CM</AvatarFallback>
+            <AvatarFallback className="gradient-primary text-primary-foreground text-xs font-bold">{initials}</AvatarFallback>
           </Avatar>
           <div className="flex-1 min-w-0">
-            <p className="truncate text-sm font-semibold">Carlos Mendes</p>
-            <p className="truncate text-xs text-muted-foreground">carlos@studio.com</p>
+            <p className="truncate text-sm font-semibold">{name}</p>
+            <p className="truncate text-xs text-muted-foreground">{email}</p>
           </div>
-          <Link to="/" className="text-muted-foreground hover:text-foreground">
+          <button onClick={handleLogout} aria-label="Sair" className="text-muted-foreground hover:text-foreground transition-colors">
             <LogOut className="h-4 w-4" />
-          </Link>
+          </button>
         </div>
       </div>
     </aside>
