@@ -304,6 +304,10 @@ export function Landing() {
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6">
           <Logo />
           <p className="text-xs text-muted-foreground">© 2026 Recebify Pay · Todos os direitos reservados</p>
+          <div className="flex gap-5 text-xs text-muted-foreground">
+            <Link to="/privacidade" className="hover:text-foreground transition-colors">Privacidade</Link>
+            <Link to="/termos" className="hover:text-foreground transition-colors">Termos</Link>
+          </div>
         </div>
       </footer>
     </div>

@@ -1,7 +1,9 @@
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { DashboardSidebar } from "@/components/dashboard/Sidebar";
+import { DashboardFooter } from "@/components/dashboard/Footer";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/dashboard")({
   component: DashboardLayout,
@@ -13,9 +15,20 @@ function DashboardLayout() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (loading) return;
+    if (!user) {
       navigate({ to: "/login" });
+      return;
     }
+    // Redireciona para onboarding na primeira vez
+    supabase
+      .from("profiles")
+      .select("onboarded")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data && data.onboarded === false) navigate({ to: "/onboarding" });
+      });
   }, [loading, user, navigate]);
 
   if (loading || !user) {
@@ -29,8 +42,11 @@ function DashboardLayout() {
   return (
     <div className="flex min-h-screen w-full bg-secondary/30">
       <DashboardSidebar />
-      <main className="flex-1 min-w-0">
-        <Outlet />
+      <main className="flex flex-1 min-w-0 flex-col">
+        <div className="flex-1">
+          <Outlet />
+        </div>
+        <DashboardFooter />
       </main>
     </div>
   );
