@@ -1,20 +1,37 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowRight, Mail, Lock, User } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ArrowRight, Mail, Lock, User, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+type Plan = "starter" | "pro" | "business";
+const validPlans: Plan[] = ["starter", "pro", "business"];
+
 export const Route = createFileRoute("/cadastro")({
   component: CadastroPage,
   head: () => ({ meta: [{ title: "Criar conta — Recebify Pay" }] }),
+  validateSearch: (search: Record<string, unknown>): { plano?: Plan } => {
+    const p = String(search.plano ?? "").toLowerCase() as Plan;
+    return validPlans.includes(p) ? { plano: p } : {};
+  },
 });
+
+const planLabels: Record<Plan, string> = {
+  starter: "Starter",
+  pro: "Pro",
+  business: "Business",
+};
 
 function CadastroPage() {
   const navigate = useNavigate();
+  const { plano } = useSearch({ from: "/cadastro" });
+  const selectedPlan: Plan = plano ?? "starter";
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,16 +43,26 @@ function CadastroPage() {
     if (password.length < 6) return toast.error("Senha deve ter no mínimo 6 caracteres.");
     if (password !== confirm) return toast.error("As senhas não conferem.");
     setLoading(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/dashboard`,
-        data: { display_name: name },
+        data: { display_name: name, plan: selectedPlan },
       },
     });
+    if (error) {
+      setLoading(false);
+      return toast.error(error.message);
+    }
+    // Persist selected plan to profile (best-effort)
+    if (data.user) {
+      await supabase
+        .from("profiles")
+        .update({ plan: selectedPlan } as never)
+        .eq("user_id", data.user.id);
+    }
     setLoading(false);
-    if (error) return toast.error(error.message);
     toast.success("Conta criada com sucesso!");
     navigate({ to: "/onboarding" });
   };
@@ -47,7 +74,14 @@ function CadastroPage() {
         <h1 className="font-display text-3xl font-bold tracking-tight text-center">Crie sua conta</h1>
         <p className="mt-2 text-center text-sm text-muted-foreground">Comece a automatizar suas cobranças em minutos.</p>
 
-        <form onSubmit={submit} className="mt-8 space-y-4">
+        <div className="mt-5 flex justify-center">
+          <Badge variant="secondary" className="gap-1.5 rounded-full px-3 py-1">
+            <Sparkles className="h-3 w-3 text-primary" />
+            Plano selecionado: <span className="font-semibold">{planLabels[selectedPlan]}</span>
+          </Badge>
+        </div>
+
+        <form onSubmit={submit} className="mt-6 space-y-4">
           <Field label="Nome completo" id="name" icon={User}>
             <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} placeholder="Seu nome" className="pl-9" />
           </Field>

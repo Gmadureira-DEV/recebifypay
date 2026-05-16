@@ -2,7 +2,13 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-type Profile = { display_name: string | null; email: string | null } | null;
+export type PlanType = "starter" | "pro" | "business";
+
+type Profile = {
+  display_name: string | null;
+  email: string | null;
+  plan: PlanType | null;
+} | null;
 
 type AuthCtx = {
   user: User | null;
@@ -24,10 +30,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = async (uid: string) => {
     const { data } = await supabase
       .from("profiles")
-      .select("display_name, email")
+      .select("display_name, email, plan")
       .eq("user_id", uid)
       .maybeSingle();
-    setProfile(data ?? null);
+    setProfile((data as Profile) ?? null);
   };
 
   useEffect(() => {

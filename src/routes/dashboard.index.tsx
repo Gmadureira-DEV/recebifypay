@@ -4,19 +4,25 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Progress } from "@/components/ui/progress";
+import { Link } from "@tanstack/react-router";
 import {
-  TrendingUp, TrendingDown, Wallet, Clock, CheckCircle2, AlertCircle, Plus, ArrowUpRight,
+  TrendingUp, TrendingDown, Wallet, Clock, CheckCircle2, AlertCircle, Plus, ArrowUpRight, Zap,
 } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth, type PlanType } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/dashboard/")({
   component: DashboardHome,
 });
 
+const STARTER_LIMIT = 30;
+const STARTER_USED = 18;
+
 function DashboardHome() {
   const { user, profile } = useAuth();
   const fullName = profile?.display_name ?? user?.email?.split("@")[0] ?? "por aí";
   const firstName = fullName.split(" ")[0];
+  const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
 
   return (
     <>
@@ -36,6 +42,28 @@ function DashboardHome() {
           <Kpi label="Recebidos" value="R$ 24.140,90" delta="+18,2%" trend="up" icon={CheckCircle2} />
           <Kpi label="Inadimplentes" value="R$ 1.980,00" delta="3 clientes" trend="down" icon={AlertCircle} />
         </div>
+
+        {plan === "starter" && (
+          <Card className="p-5 border-primary/30">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <Zap className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold">
+                    {STARTER_USED}/{STARTER_LIMIT} cobranças usadas este mês
+                  </p>
+                  <p className="text-xs text-muted-foreground">Plano Starter · Renova em 12 dias</p>
+                </div>
+              </div>
+              <Button asChild size="sm" className="gradient-primary text-primary-foreground">
+                <Link to="/planos">Fazer upgrade <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link>
+              </Button>
+            </div>
+            <Progress value={(STARTER_USED / STARTER_LIMIT) * 100} className="mt-4 h-2" />
+          </Card>
+        )}
 
         <div className="grid gap-4 lg:grid-cols-3">
           <Card className="p-6 lg:col-span-2">
