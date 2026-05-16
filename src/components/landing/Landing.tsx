@@ -183,7 +183,7 @@ export function Landing() {
                 ))}
               </ul>
               <Button asChild size="lg" className="mt-8 gradient-primary text-primary-foreground shadow-elegant">
-                <Link to="/dashboard">Acessar dashboard demo <ArrowRight className="ml-1 h-4 w-4" /></Link>
+                <Link to="/cadastro">Começar grátis agora <ArrowRight className="ml-1 h-4 w-4" /></Link>
               </Button>
             </div>
             <DashboardPreview />
