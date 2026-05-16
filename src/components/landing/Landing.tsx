@@ -52,7 +52,7 @@ export function Landing() {
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg" className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-90">
-                  <Link to="/dashboard">
+                  <Link to="/cadastro">
                     Teste grátis por 14 dias
                     <ArrowRight className="ml-1 h-4 w-4" />
                   </Link>
