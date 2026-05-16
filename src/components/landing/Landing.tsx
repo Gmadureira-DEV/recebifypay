@@ -382,22 +382,23 @@ const features = [
 ];
 
 const testimonials = [
-  { name: "Ana Carolina", role: "Personal Trainer", quote: "Reduzi minha inadimplência de 30% para 4% no primeiro mês. Mudou meu negócio." },
-  { name: "Rafael Souza", role: "Agência de Marketing", quote: "Não preciso mais cobrar cliente. A Recebify faz tudo com elegância pelo WhatsApp." },
-  { name: "Juliana Mendes", role: "Clínica de Estética", quote: "O Pix automático com confirmação no WhatsApp impressiona meus clientes. Parece mágica." },
+  { name: "Ana Carolina", role: "Personal Trainer", city: "São Paulo, SP", quote: "Reduzi minha inadimplência de 30% para 4% no primeiro mês. Mudou meu negócio." },
+  { name: "Rafael Souza", role: "Agência de Marketing", city: "Belo Horizonte, MG", quote: "Não preciso mais cobrar cliente. A Recebify faz tudo com elegância pelo WhatsApp." },
+  { name: "Juliana Mendes", role: "Clínica de Estética", city: "Curitiba, PR", quote: "O Pix automático com confirmação no WhatsApp impressiona meus clientes. Parece mágica." },
+  { name: "Marcos Oliveira", role: "Studio de Pilates", city: "Campinas, SP", quote: "Em 3 semanas recuperei R$ 2.400 em cobranças que eu tinha desistido. O WhatsApp automático faz milagre." },
 ];
 
 const plans = [
   {
-    name: "Starter", price: "0", desc: "Para começar a automatizar.",
+    name: "Starter", slug: "starter" as const, price: "0", desc: "Para começar a automatizar.",
     features: ["Até 30 cobranças/mês", "1 conta WhatsApp", "Pix integrado", "IA básica de cobrança"],
   },
   {
-    name: "Pro", price: "79", desc: "Para negócios em crescimento.", highlight: true,
+    name: "Pro", slug: "pro" as const, price: "79", desc: "Para negócios em crescimento.", highlight: true,
     features: ["Cobranças ilimitadas", "3 contas WhatsApp", "Automações avançadas", "IA premium", "Relatórios completos"],
   },
   {
-    name: "Business", price: "199", desc: "Para times e operações maiores.",
+    name: "Business", slug: "business" as const, price: "199", desc: "Para times e operações maiores.",
     features: ["Tudo do Pro", "Equipe ilimitada", "API completa", "Suporte prioritário", "Gerente dedicado"],
   },
 ];
