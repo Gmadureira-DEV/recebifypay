@@ -52,7 +52,7 @@ export function Landing() {
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button asChild size="lg" className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-90">
-                  <Link to="/dashboard">
+                  <Link to="/cadastro">
                     Teste grátis por 14 dias
                     <ArrowRight className="ml-1 h-4 w-4" />
                   </Link>
@@ -183,7 +183,7 @@ export function Landing() {
                 ))}
               </ul>
               <Button asChild size="lg" className="mt-8 gradient-primary text-primary-foreground shadow-elegant">
-                <Link to="/dashboard">Acessar dashboard demo <ArrowRight className="ml-1 h-4 w-4" /></Link>
+                <Link to="/cadastro">Começar grátis agora <ArrowRight className="ml-1 h-4 w-4" /></Link>
               </Button>
             </div>
             <DashboardPreview />
@@ -315,7 +315,7 @@ export function Landing() {
               Comece grátis hoje. Configure em 2 minutos e veja a primeira cobrança automática rodar em menos de 5.
             </p>
             <Button asChild size="lg" variant="secondary" className="mt-7 shadow-elegant">
-              <Link to="/dashboard">Criar conta grátis <ArrowRight className="ml-1 h-4 w-4" /></Link>
+              <Link to="/cadastro">Criar conta grátis <ArrowRight className="ml-1 h-4 w-4" /></Link>
             </Button>
           </div>
         </div>
@@ -404,9 +404,9 @@ const plans = [
 ];
 
 const faqs = [
-  { q: "Como funciona a integração com o WhatsApp?", a: "Conectamos via WhatsApp Business API. Após criar sua conta, você escaneia um QR Code e sua conta fica vinculada em menos de 1 minuto. As mensagens saem do seu próprio número." },
-  { q: "Preciso ter uma conta Pix de empresa?", a: "Não. Qualquer chave Pix funciona: CPF, CNPJ, e-mail ou número de telefone. Você cadastra sua chave nas configurações e o sistema gera os pagamentos automaticamente." },
-  { q: "A confirmação de pagamento é mesmo automática?", a: "Sim. Assim que o Pix cai na sua conta, o sistema detecta em até 30 segundos e envia a confirmação para o WhatsApp do cliente sem nenhuma ação sua." },
-  { q: "Posso cancelar quando quiser?", a: "Sim, sem multa e sem burocracia. Cancele em um clique nas configurações. Você continua com acesso até o fim do período pago." },
-  { q: "Meus dados estão seguros?", a: "Sim. Usamos criptografia ponta a ponta, servidores no Brasil e seguimos a LGPD. Seus dados financeiros nunca são compartilhados com terceiros." },
+  { q: "Como funciona a integração com o WhatsApp?", a: "Conectamos via WhatsApp Business API. Após criar sua conta, você escaneia um QR Code e sua conta fica vinculada em menos de 1 minuto. As cobranças saem do seu próprio número, com a sua identidade." },
+  { q: "Preciso ter uma conta Pix de empresa?", a: "Não. Qualquer chave Pix funciona: CPF, CNPJ, e-mail ou número de telefone. Você cadastra sua chave nas configurações e o sistema gera os Pix automaticamente para cada cobrança." },
+  { q: "A confirmação de pagamento é mesmo automática?", a: "Sim. Assim que o Pix cai na sua conta, o sistema detecta em até 30 segundos e envia a confirmação para o WhatsApp do cliente — sem você fazer nada." },
+  { q: "Posso cancelar quando quiser?", a: "Sim, sem multa e sem burocracia. Cancele em um clique nas configurações. Você continua com acesso até o fim do período já pago." },
+  { q: "Meus dados estão seguros?", a: "Sim. Usamos criptografia ponta a ponta, servidores no Brasil e seguimos rigorosamente a LGPD (Lei 13.709/2018). Seus dados financeiros jamais são compartilhados com terceiros." },
 ];
