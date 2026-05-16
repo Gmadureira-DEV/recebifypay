@@ -113,18 +113,23 @@ export function Landing() {
 
       {/* STATS */}
       <section className="border-y bg-card/50">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-px bg-border md:grid-cols-4">
-          {[
-            { v: "R$ 38M+", l: "Processados via Pix" },
-            { v: "73%", l: "Menos inadimplência" },
-            { v: "4.2k", l: "Negócios ativos" },
-            { v: "98%", l: "Confirmações automáticas" },
-          ].map((s) => (
-            <div key={s.l} className="bg-card p-6 text-center sm:p-8">
-              <p className="font-display text-3xl font-bold gradient-text sm:text-4xl">{s.v}</p>
-              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{s.l}</p>
-            </div>
-          ))}
+        <div className="mx-auto max-w-7xl">
+          <div className="grid grid-cols-2 gap-px bg-border md:grid-cols-4">
+            {[
+              { v: "R$ 1,2M+", l: "Processados via Pix" },
+              { v: "até 68%", l: "Menos inadimplência" },
+              { v: "380+", l: "Negócios ativos" },
+              { v: "98%", l: "Confirmações automáticas" },
+            ].map((s) => (
+              <div key={s.l} className="bg-card p-6 text-center sm:p-8">
+                <p className="font-display text-3xl font-bold gradient-text sm:text-4xl">{s.v}</p>
+                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{s.l}</p>
+              </div>
+            ))}
+          </div>
+          <p className="px-4 py-3 text-center text-[11px] text-muted-foreground sm:px-6">
+            Dados baseados em média dos usuários ativos nos primeiros 6 meses de operação.
+          </p>
         </div>
       </section>
 
@@ -194,24 +199,41 @@ export function Landing() {
             Quem usa, recomenda.
           </h2>
         </div>
-        <div className="mt-14 grid gap-5 md:grid-cols-3">
+        <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {testimonials.map((t) => (
-            <Card key={t.name} className="p-6">
-              <div className="flex gap-0.5 text-warning">
+            <Card key={t.name} className="flex flex-col p-6">
+              <div className="flex gap-0.5 text-warning" aria-label="5 estrelas">
                 {Array.from({ length: 5 }).map((_, i) => <Star key={i} className="h-4 w-4 fill-current" />)}
               </div>
-              <p className="mt-4 text-sm leading-relaxed">"{t.quote}"</p>
+              <p className="mt-4 flex-1 text-sm leading-relaxed">"{t.quote}"</p>
               <div className="mt-5 flex items-center gap-3 border-t pt-4">
-                <div className="grid h-10 w-10 place-items-center rounded-full gradient-primary text-sm font-bold text-primary-foreground">
-                  {t.name[0]}
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">{t.name}</p>
-                  <p className="text-xs text-muted-foreground">{t.role}</p>
+                <img
+                  src={`https://ui-avatars.com/api/?name=${encodeURIComponent(t.name)}&background=random&size=80`}
+                  alt={t.name}
+                  loading="lazy"
+                  className="h-10 w-10 rounded-full"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{t.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{t.role} · {t.city}</p>
                 </div>
               </div>
             </Card>
           ))}
+        </div>
+
+        {/* Press / media mentions */}
+        <div className="mt-16 border-t pt-10">
+          <p className="text-center text-xs uppercase tracking-widest text-muted-foreground">
+            Destaque em
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-3 opacity-50">
+            {["Pequenas Empresas", "Empreendedor BR", "Finanças na Prática", "Startups Brasil", "PME News"].map((n) => (
+              <span key={n} className="font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                {n}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
