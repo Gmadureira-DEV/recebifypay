@@ -27,6 +27,7 @@ export type Database = {
           onboarded_at: string | null
           pix_key_type: string | null
           pix_key_value: string | null
+          plan: string
           updated_at: string
           user_id: string
           whatsapp_connected: boolean
@@ -43,6 +44,7 @@ export type Database = {
           onboarded_at?: string | null
           pix_key_type?: string | null
           pix_key_value?: string | null
+          plan?: string
           updated_at?: string
           user_id: string
           whatsapp_connected?: boolean
@@ -59,6 +61,7 @@ export type Database = {
           onboarded_at?: string | null
           pix_key_type?: string | null
           pix_key_value?: string | null
+          plan?: string
           updated_at?: string
           user_id?: string
           whatsapp_connected?: boolean
