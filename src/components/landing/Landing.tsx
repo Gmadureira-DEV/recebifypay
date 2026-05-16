@@ -277,7 +277,7 @@ export function Landing() {
                   className={`mt-7 ${p.highlight ? "gradient-primary text-primary-foreground" : ""}`}
                   variant={p.highlight ? "default" : "outline"}
                 >
-                  <Link to="/dashboard">Começar agora</Link>
+                  <Link to="/cadastro" search={{ plano: p.slug }}>Começar agora</Link>
                 </Button>
               </Card>
             ))}
