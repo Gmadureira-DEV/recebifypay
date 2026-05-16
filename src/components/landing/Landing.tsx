@@ -315,7 +315,7 @@ export function Landing() {
               Comece grátis hoje. Configure em 2 minutos e veja a primeira cobrança automática rodar em menos de 5.
             </p>
             <Button asChild size="lg" variant="secondary" className="mt-7 shadow-elegant">
-              <Link to="/dashboard">Criar conta grátis <ArrowRight className="ml-1 h-4 w-4" /></Link>
+              <Link to="/cadastro">Criar conta grátis <ArrowRight className="ml-1 h-4 w-4" /></Link>
             </Button>
           </div>
         </div>
