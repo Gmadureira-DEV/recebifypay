@@ -4,19 +4,25 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Progress } from "@/components/ui/progress";
+import { Link } from "@tanstack/react-router";
 import {
-  TrendingUp, TrendingDown, Wallet, Clock, CheckCircle2, AlertCircle, Plus, ArrowUpRight,
+  TrendingUp, TrendingDown, Wallet, Clock, CheckCircle2, AlertCircle, Plus, ArrowUpRight, Zap,
 } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth, type PlanType } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/dashboard/")({
   component: DashboardHome,
 });
 
+const STARTER_LIMIT = 30;
+const STARTER_USED = 18;
+
 function DashboardHome() {
   const { user, profile } = useAuth();
   const fullName = profile?.display_name ?? user?.email?.split("@")[0] ?? "por aí";
   const firstName = fullName.split(" ")[0];
+  const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
 
   return (
     <>

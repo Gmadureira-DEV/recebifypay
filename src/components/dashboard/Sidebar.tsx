@@ -2,11 +2,11 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Logo } from "@/components/Logo";
 import {
   LayoutDashboard, Users, Receipt, QrCode, Workflow, MessageCircle,
-  LineChart, Settings, Sparkles, LogOut,
+  LineChart, Settings, Sparkles, LogOut, CreditCard,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth, type PlanType } from "@/hooks/use-auth";
 import { toast } from "sonner";
 
 const items = [
@@ -18,8 +18,15 @@ const items = [
   { to: "/dashboard/whatsapp", label: "WhatsApp", icon: MessageCircle },
   { to: "/dashboard/financeiro", label: "Financeiro", icon: LineChart },
   { to: "/dashboard/ia", label: "IA de cobrança", icon: Sparkles, badge: "novo" },
+  { to: "/planos", label: "Planos", icon: CreditCard },
   { to: "/dashboard/configuracoes", label: "Configurações", icon: Settings },
 ];
+
+const planLabels: Record<PlanType, string> = {
+  starter: "Starter",
+  pro: "Pro",
+  business: "Business",
+};
 
 export function DashboardSidebar() {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -29,6 +36,7 @@ export function DashboardSidebar() {
   const name = profile?.display_name ?? user?.email?.split("@")[0] ?? "Usuário";
   const email = profile?.email ?? user?.email ?? "";
   const initials = name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+  const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
 
   const handleLogout = async () => {
     await signOut();
@@ -65,7 +73,19 @@ export function DashboardSidebar() {
           );
         })}
       </nav>
-      <div className="border-t p-3">
+      <div className="border-t p-3 space-y-3">
+        <Link
+          to="/planos"
+          className="flex items-center justify-between rounded-lg border bg-card px-3 py-2 transition-colors hover:bg-accent"
+        >
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <span className="text-xs text-muted-foreground">Seu plano</span>
+          </div>
+          <Badge className="gradient-primary text-primary-foreground border-0 text-[10px]">
+            Plano {planLabels[plan]}
+          </Badge>
+        </Link>
         <div className="flex items-center gap-3 rounded-lg p-2">
           <Avatar className="h-9 w-9">
             <AvatarFallback className="gradient-primary text-primary-foreground text-xs font-bold">{initials}</AvatarFallback>
