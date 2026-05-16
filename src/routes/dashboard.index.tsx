@@ -43,6 +43,28 @@ function DashboardHome() {
           <Kpi label="Inadimplentes" value="R$ 1.980,00" delta="3 clientes" trend="down" icon={AlertCircle} />
         </div>
 
+        {plan === "starter" && (
+          <Card className="p-5 border-primary/30">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <Zap className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold">
+                    {STARTER_USED}/{STARTER_LIMIT} cobranças usadas este mês
+                  </p>
+                  <p className="text-xs text-muted-foreground">Plano Starter · Renova em 12 dias</p>
+                </div>
+              </div>
+              <Button asChild size="sm" className="gradient-primary text-primary-foreground">
+                <Link to="/planos">Fazer upgrade <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link>
+              </Button>
+            </div>
+            <Progress value={(STARTER_USED / STARTER_LIMIT) * 100} className="mt-4 h-2" />
+          </Card>
+        )}
+
         <div className="grid gap-4 lg:grid-cols-3">
           <Card className="p-6 lg:col-span-2">
             <div className="flex items-center justify-between">
