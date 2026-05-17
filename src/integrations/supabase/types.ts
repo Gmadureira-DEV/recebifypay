@@ -14,10 +14,109 @@ export type Database = {
   }
   public: {
     Tables: {
+      charges: {
+        Row: {
+          amount: number
+          client_id: string | null
+          created_at: string
+          description: string | null
+          due_date: string | null
+          id: string
+          mp_payment_id: string | null
+          paid_at: string | null
+          pix_code: string | null
+          pix_qr_base64: string | null
+          status: string
+          user_id: string
+          whatsapp_sent: boolean
+        }
+        Insert: {
+          amount?: number
+          client_id?: string | null
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          mp_payment_id?: string | null
+          paid_at?: string | null
+          pix_code?: string | null
+          pix_qr_base64?: string | null
+          status?: string
+          user_id: string
+          whatsapp_sent?: boolean
+        }
+        Update: {
+          amount?: number
+          client_id?: string | null
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          mp_payment_id?: string | null
+          paid_at?: string | null
+          pix_code?: string | null
+          pix_qr_base64?: string | null
+          status?: string
+          user_id?: string
+          whatsapp_sent?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "charges_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clients: {
+        Row: {
+          created_at: string
+          due_day: number | null
+          email: string | null
+          id: string
+          name: string
+          notes: string | null
+          phone: string | null
+          plan_name: string | null
+          plan_value: number | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          due_day?: number | null
+          email?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          phone?: string | null
+          plan_name?: string | null
+          plan_value?: number | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          due_day?: number | null
+          email?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          plan_name?: string | null
+          plan_value?: number | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           business_name: string | null
           business_type: string | null
+          client_count: string | null
           clients_range: string | null
           created_at: string
           display_name: string | null
@@ -35,6 +134,7 @@ export type Database = {
         Insert: {
           business_name?: string | null
           business_type?: string | null
+          client_count?: string | null
           clients_range?: string | null
           created_at?: string
           display_name?: string | null
@@ -52,6 +152,7 @@ export type Database = {
         Update: {
           business_name?: string | null
           business_type?: string | null
+          client_count?: string | null
           clients_range?: string | null
           created_at?: string
           display_name?: string | null
@@ -65,6 +166,39 @@ export type Database = {
           updated_at?: string
           user_id?: string
           whatsapp_connected?: boolean
+        }
+        Relationships: []
+      }
+      whatsapp_connections: {
+        Row: {
+          connected_at: string | null
+          created_at: string
+          id: string
+          instance_id: string | null
+          phone_number: string | null
+          status: string
+          token: string | null
+          user_id: string
+        }
+        Insert: {
+          connected_at?: string | null
+          created_at?: string
+          id?: string
+          instance_id?: string | null
+          phone_number?: string | null
+          status?: string
+          token?: string | null
+          user_id: string
+        }
+        Update: {
+          connected_at?: string | null
+          created_at?: string
+          id?: string
+          instance_id?: string | null
+          phone_number?: string | null
+          status?: string
+          token?: string | null
+          user_id?: string
         }
         Relationships: []
       }
