@@ -275,13 +275,18 @@ function OnboardingPage() {
               </Button>
             )}
             {step === 2 && (
-              <Button onClick={next} disabled={saving} className="gradient-primary text-primary-foreground shadow-soft">
-                {saving ? "Salvando..." : "Já escaneei, continuar"}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="ghost" onClick={() => setStep(3)} disabled={saving}>
+                  Pular por agora
+                </Button>
+                <Button onClick={next} disabled={saving} className="gradient-primary text-primary-foreground shadow-soft">
+                  {saving ? "Salvando..." : "Já escaneei, continuar"}
+                </Button>
+              </div>
             )}
             {step === 3 && (
               <Button onClick={finish} disabled={saving} className="ml-auto gradient-primary text-primary-foreground shadow-elegant">
-                {saving ? "Finalizando..." : <>Ir para o dashboard <ArrowRight className="ml-1 h-4 w-4" /></>}
+                {saving ? "Finalizando..." : <>Acessar meu dashboard <ArrowRight className="ml-1 h-4 w-4" /></>}
               </Button>
             )}
           </div>
