@@ -222,12 +222,15 @@ function OnboardingPage() {
 
           {step === 2 && (
             <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight">Conectar WhatsApp</h1>
-              <p className="mt-1.5 text-sm text-muted-foreground">
+              <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-[#25D366]/10 text-[#25D366]">
+                <MessageCircle className="h-9 w-9" strokeWidth={2.2} />
+              </div>
+              <h1 className="mt-5 text-center font-display text-2xl font-bold tracking-tight">Conectar WhatsApp</h1>
+              <p className="mt-1.5 text-center text-sm text-muted-foreground">
                 Escaneie o QR Code abaixo com seu WhatsApp em <strong>Aparelhos conectados → Conectar um aparelho</strong>.
               </p>
               <div className="mt-7 grid place-items-center">
-                <div className="rounded-2xl border bg-background p-5 shadow-soft">
+                <div className="rounded-2xl border-2 border-[#25D366] bg-background p-5 shadow-soft">
                   <div className="grid place-items-center rounded-lg bg-white p-4">
                     <QrPlaceholder />
                   </div>
@@ -241,8 +244,8 @@ function OnboardingPage() {
 
           {step === 3 && (
             <div className="text-center">
-              <div className="mx-auto grid h-14 w-14 place-items-center rounded-full gradient-primary text-primary-foreground shadow-elegant">
-                <Sparkles className="h-6 w-6" />
+              <div className="mx-auto grid h-20 w-20 animate-scale-in place-items-center rounded-full bg-emerald-500 text-white shadow-elegant">
+                <Check className="h-11 w-11" strokeWidth={3} />
               </div>
               <h1 className="mt-5 font-display text-3xl font-bold tracking-tight">Tudo pronto!</h1>
               <p className="mt-2 text-sm text-muted-foreground">
