@@ -290,14 +290,8 @@ export function Landing() {
             Perguntas frequentes
           </h2>
         </div>
-        <Accordion type="single" collapsible className="mt-10">
-          {faqs.map((f, i) => (
-            <AccordionItem key={i} value={`item-${i}`}>
-              <AccordionTrigger className="text-left text-base font-semibold">{f.q}</AccordionTrigger>
-              <AccordionContent className="text-sm text-muted-foreground">{f.a}</AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
+        <FaqList />
+
       </section>
 
       {/* CTA */}
