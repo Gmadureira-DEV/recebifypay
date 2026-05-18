@@ -4,124 +4,145 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { Sparkles, Wand2, Copy, RefreshCw, Bot } from "lucide-react";
+import { Sparkles, Wand2, Copy, MessageCircle, Bot } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/ia")({
   component: IAPage,
 });
 
-const tones = ["Gentil", "Profissional", "Amigável", "Direto", "Empático"];
-const samples = [
-  {
-    tone: "Gentil",
-    text: "Olá Maria! 🌷 Tudo bem? Passando aqui só pra lembrar carinhosamente que sua mensalidade de R$ 149,90 vence amanhã. Já preparei o Pix pra facilitar — qualquer coisa é só me chamar. Um abraço!",
-  },
-  {
-    tone: "Profissional",
-    text: "Olá, Maria. Esperamos que esteja bem. Sua fatura no valor de R$ 149,90 vence em 15/05/2026. Segue abaixo o Pix para pagamento. Em caso de dúvidas, estamos à disposição.",
-  },
-  {
-    tone: "Amigável",
-    text: "Eaí Maria! 👋 Tudo certo? Sua mensalidade de R$ 149,90 vence amanhã, beleza? Já tô mandando o Pix aqui embaixo pra facilitar 😉",
-  },
+const EXAMPLES = [
+  "Cliente atrasado 3 dias",
+  "Lembrete gentil de vencimento amanhã",
+  "Cliente VIP, sempre pontual",
+  "Segunda tentativa de cobrança após 7 dias",
 ];
 
+function buildMessage(situation: string) {
+  const s = situation.toLowerCase();
+  if (s.includes("atras")) {
+    return "Olá! 👋 Notei que sua mensalidade está com alguns dias de atraso. Sei que imprevistos acontecem — posso te ajudar com algo? Segue o Pix abaixo para regularizar quando puder. Qualquer dúvida estou por aqui! 💙";
+  }
+  if (s.includes("lembrete") || s.includes("gentil") || s.includes("vencimento")) {
+    return "Oi, tudo bem? 🌷 Passando só pra lembrar carinhosamente que sua mensalidade vence amanhã. Deixei o Pix abaixo pra facilitar. Obrigada pela parceria!";
+  }
+  if (s.includes("vip") || s.includes("pontual")) {
+    return "Olá! Sempre um prazer ter você como cliente. 💎 Sua fatura está disponível e segue o Pix abaixo. Como sempre, obrigado pela confiança e pela pontualidade!";
+  }
+  if (s.includes("segunda") || s.includes("7 dias")) {
+    return "Olá, tudo bem? Estou retomando o contato sobre a mensalidade em aberto. Caso já tenha realizado o pagamento, por favor desconsidere. Senão, segue o Pix abaixo — qualquer dúvida estou à disposição.";
+  }
+  return "Olá! 👋 Estou enviando essa mensagem com base na situação descrita. Segue o Pix abaixo para pagamento. Qualquer dúvida, é só me chamar por aqui!";
+}
+
 function IAPage() {
+  const [situation, setSituation] = useState("");
+  const [result, setResult] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+
+  const generate = () => {
+    if (!situation.trim()) {
+      toast.error("Descreva a situação do cliente primeiro.");
+      return;
+    }
+    setGenerating(true);
+    setTimeout(() => {
+      setResult(buildMessage(situation));
+      setGenerating(false);
+    }, 500);
+  };
+
+  const copy = async () => {
+    if (!result) return;
+    await navigator.clipboard.writeText(result);
+    toast.success("Mensagem copiada!");
+  };
+
+  const sendWhats = () => {
+    if (!result) return;
+    const url = `https://wa.me/?text=${encodeURIComponent(result)}`;
+    window.open(url, "_blank");
+  };
+
   return (
     <>
       <DashboardHeader
-        title="IA de cobrança"
-        subtitle="Mensagens personalizadas geradas por IA — educadas, profissionais e eficazes."
+        title="IA de Cobrança"
+        subtitle="Gere mensagens personalizadas em segundos."
       />
       <div className="space-y-5 p-4 sm:p-6 lg:p-8">
-        {/* Hero card */}
-        <Card className="relative overflow-hidden p-7">
-          <div className="absolute inset-0 grid-pattern opacity-40" />
+        <Card className="relative overflow-hidden p-6">
           <div className="absolute -right-20 -top-20 h-60 w-60 rounded-full bg-primary/20 blur-3xl" />
-          <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
-            <div className="grid h-14 w-14 place-items-center rounded-2xl gradient-primary shadow-glow">
-              <Sparkles className="h-7 w-7 text-primary-foreground" />
+          <div className="relative flex items-center gap-4">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl gradient-primary shadow-glow">
+              <Sparkles className="h-6 w-6 text-primary-foreground" />
             </div>
-            <div className="flex-1">
-              <h2 className="font-display text-xl font-bold">Cobre com elegância. Sem constrangimento.</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Nossa IA estuda o histórico de cada cliente e gera mensagens com o tom certo.
-              </p>
+            <div>
+              <h2 className="font-display text-lg font-bold">Cobre com elegância. Sem constrangimento.</h2>
+              <p className="text-sm text-muted-foreground">Descreva a situação e gere uma mensagem pronta.</p>
             </div>
-            <Button className="gradient-primary text-primary-foreground shadow-soft">
-              <Wand2 className="mr-1 h-4 w-4" /> Gerar nova
-            </Button>
           </div>
         </Card>
 
-        {/* Generator */}
-        <div className="grid gap-5 lg:grid-cols-3">
-          <Card className="p-5 lg:col-span-1">
-            <h3 className="font-display text-base font-semibold">Configurações</h3>
-            <div className="mt-4 space-y-4 text-sm">
-              <div>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">Tom da mensagem</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {tones.map((t, i) => (
-                    <Badge
-                      key={t}
-                      variant={i === 0 ? "default" : "outline"}
-                      className={`cursor-pointer ${i === 0 ? "gradient-primary text-primary-foreground border-0" : ""}`}
-                    >
-                      {t}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">Tipo</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {["Lembrete", "Vencimento", "Atraso", "Follow-up"].map((t, i) => (
-                    <Badge
-                      key={t}
-                      variant={i === 0 ? "default" : "outline"}
-                      className={`cursor-pointer ${i === 0 ? "gradient-primary text-primary-foreground border-0" : ""}`}
-                    >
-                      {t}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">Contexto adicional</p>
-                <Textarea
-                  rows={3}
-                  placeholder="Ex: Cliente VIP há 2 anos, sempre pontual..."
-                  className="text-xs"
-                />
-              </div>
-              <Button className="w-full gradient-primary text-primary-foreground shadow-soft">
-                <Wand2 className="mr-1 h-4 w-4" /> Gerar mensagem
-              </Button>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card className="p-5">
+            <h3 className="font-display text-base font-semibold">Descreva a situação do cliente</h3>
+            <Textarea
+              value={situation}
+              onChange={(e) => setSituation(e.target.value)}
+              rows={5}
+              placeholder="Ex: Cliente atrasado 3 dias, primeira vez que atrasa..."
+              className="mt-3"
+            />
+            <p className="mt-3 mb-2 text-xs font-medium text-muted-foreground">Exemplos</p>
+            <div className="flex flex-wrap gap-1.5">
+              {EXAMPLES.map((ex) => (
+                <Badge
+                  key={ex}
+                  variant="outline"
+                  className="cursor-pointer hover:bg-muted"
+                  onClick={() => setSituation(ex)}
+                >
+                  {ex}
+                </Badge>
+              ))}
             </div>
+            <Button
+              onClick={generate}
+              disabled={generating}
+              className="mt-4 w-full gradient-primary text-primary-foreground shadow-soft"
+            >
+              <Wand2 className="mr-1 h-4 w-4" />
+              {generating ? "Gerando..." : "Gerar mensagem"}
+            </Button>
           </Card>
 
-          <div className="space-y-3 lg:col-span-2">
-            {samples.map((s, i) => (
-              <Card key={i} className="group p-5 transition-all hover:shadow-elegant">
-                <div className="flex items-start gap-3">
-                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
-                    <Bot className="h-4 w-4" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between">
-                      <Badge variant="secondary" className="text-[10px]">{s.tone}</Badge>
-                      <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                        <Button variant="ghost" size="icon" className="h-7 w-7"><Copy className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7"><RefreshCw className="h-3.5 w-3.5" /></Button>
-                      </div>
-                    </div>
-                    <p className="mt-3 text-sm leading-relaxed">{s.text}</p>
-                  </div>
+          <Card className="p-5">
+            <h3 className="font-display text-base font-semibold">Resultado</h3>
+            {!result ? (
+              <div className="mt-6 grid place-items-center rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
+                <div>
+                  <Bot className="mx-auto mb-2 h-8 w-8 opacity-50" />
+                  Sua mensagem aparecerá aqui
                 </div>
-              </Card>
-            ))}
-          </div>
+              </div>
+            ) : (
+              <>
+                <div className="mt-3 rounded-xl bg-muted/50 p-4 text-sm leading-relaxed">
+                  {result}
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <Button variant="outline" onClick={copy} className="flex-1">
+                    <Copy className="mr-1 h-4 w-4" /> Copiar
+                  </Button>
+                  <Button onClick={sendWhats} className="flex-1 bg-[#25D366] text-white hover:bg-[#1ebe5b]">
+                    <MessageCircle className="mr-1 h-4 w-4" /> Enviar WhatsApp
+                  </Button>
+                </div>
+              </>
+            )}
+          </Card>
         </div>
       </div>
     </>
