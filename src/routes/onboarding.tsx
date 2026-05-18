@@ -82,6 +82,7 @@ function OnboardingPage() {
         business_name: businessName || null,
         business_type: businessType || null,
         clients_range: clientsRange || null,
+        client_count: clientsRange || null,
         pix_key_type: pixType || null,
         pix_key_value: pixValue || null,
         ...extra,
