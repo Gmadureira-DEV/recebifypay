@@ -395,9 +395,43 @@ const plans = [
 ];
 
 const faqs = [
-  { q: "Como funciona a integração com o WhatsApp?", a: "Conectamos via WhatsApp Business API. Após criar sua conta, você escaneia um QR Code e sua conta fica vinculada em menos de 1 minuto. As cobranças saem do seu próprio número, com a sua identidade." },
-  { q: "Preciso ter uma conta Pix de empresa?", a: "Não. Qualquer chave Pix funciona: CPF, CNPJ, e-mail ou número de telefone. Você cadastra sua chave nas configurações e o sistema gera os Pix automaticamente para cada cobrança." },
-  { q: "A confirmação de pagamento é mesmo automática?", a: "Sim. Assim que o Pix cai na sua conta, o sistema detecta em até 30 segundos e envia a confirmação para o WhatsApp do cliente — sem você fazer nada." },
-  { q: "Posso cancelar quando quiser?", a: "Sim, sem multa e sem burocracia. Cancele em um clique nas configurações. Você continua com acesso até o fim do período já pago." },
-  { q: "Meus dados estão seguros?", a: "Sim. Usamos criptografia ponta a ponta, servidores no Brasil e seguimos rigorosamente a LGPD (Lei 13.709/2018). Seus dados financeiros jamais são compartilhados com terceiros." },
+  { q: "Como funciona a integração com o WhatsApp?", a: "Conectamos via WhatsApp Business API. Após criar sua conta, você escaneia um QR Code e sua conta fica vinculada em menos de 1 minuto. As cobranças saem do seu próprio número." },
+  { q: "Preciso ter uma conta Pix de empresa?", a: "Não. Qualquer chave Pix funciona: CPF, CNPJ, e-mail ou telefone. Você cadastra sua chave nas configurações e o sistema gera os Pix automaticamente." },
+  { q: "A confirmação de pagamento é mesmo automática?", a: "Sim. Assim que o Pix cai na sua conta, o sistema detecta em até 30 segundos e envia a confirmação para o WhatsApp do cliente sem você fazer nada." },
+  { q: "Posso cancelar quando quiser?", a: "Sim, sem multa e sem burocracia. Cancele em um clique nas configurações. Você continua com acesso até o fim do período pago." },
+  { q: "Meus dados estão seguros?", a: "Sim. Usamos criptografia ponta a ponta, servidores no Brasil e seguimos a LGPD (Lei 13.709/2018). Seus dados financeiros jamais são compartilhados com terceiros." },
+];
+
+function FaqList() {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <div className="mt-10 divide-y border-y">
+      {faqs.map((f, i) => {
+        const isOpen = open === i;
+        return (
+          <div key={i}>
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? null : i)}
+              aria-expanded={isOpen}
+              className="flex w-full items-center justify-between gap-4 py-4 text-left text-base font-semibold transition-colors hover:text-primary"
+            >
+              <span>{f.q}</span>
+              <ChevronDown
+                className={`h-4 w-4 flex-shrink-0 text-muted-foreground transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            <div
+              className={`grid overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+            >
+              <div className="min-h-0">
+                <p className="pb-4 text-sm leading-relaxed text-muted-foreground">{f.a}</p>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 ];
