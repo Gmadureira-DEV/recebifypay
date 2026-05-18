@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
 import { Navbar } from "@/components/landing/Navbar";
 import { WhatsAppMock } from "@/components/landing/WhatsAppMock";
 import { Logo } from "@/components/Logo";
