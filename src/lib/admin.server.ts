@@ -42,7 +42,7 @@ export async function logAdminAction(params: {
     action: params.action,
     target_user_id: params.targetUserId ?? null,
     target_email: params.targetEmail ?? null,
-    details: params.details ?? null,
+    details: (params.details ?? null) as never,
   });
 }
 
