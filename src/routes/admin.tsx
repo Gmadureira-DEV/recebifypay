@@ -23,7 +23,7 @@ import {
   DropdownMenuSeparator, DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import {
-  Dialog, DialogContent, DropdownDescription, DialogFooter, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
@@ -409,5 +409,3 @@ function LogsTab() {
   );
 }
 
-// Unused symbol re-export workaround for the broken named import above
-const DropdownDescription: any = null;
