@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { DashboardSidebar } from "@/components/dashboard/Sidebar";
 import { DashboardFooter } from "@/components/dashboard/Footer";
+import { SimulationBanner } from "@/components/dashboard/SimulationBanner";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,7 +21,8 @@ function DashboardLayout() {
       navigate({ to: "/login" });
       return;
     }
-    // Redireciona para onboarding na primeira vez
+    // Skip onboarding redirect during admin simulation
+    if (typeof window !== "undefined" && localStorage.getItem("admin_view_user_id")) return;
     supabase
       .from("profiles")
       .select("onboarded")
@@ -43,6 +45,7 @@ function DashboardLayout() {
     <div className="flex min-h-screen w-full bg-secondary/30">
       <DashboardSidebar />
       <main className="flex flex-1 min-w-0 flex-col">
+        <SimulationBanner />
         <div className="flex-1">
           <Outlet />
         </div>
@@ -51,3 +54,4 @@ function DashboardLayout() {
     </div>
   );
 }
+
