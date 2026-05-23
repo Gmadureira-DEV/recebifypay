@@ -6,11 +6,14 @@ import tailwindcss from '@tailwindcss/vite'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { nitro } from 'nitro/vite'
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
   // Only VITE_* is exposed to the browser bundle
   envPrefix: ["VITE_"],
+  server: {
+    port: 3000,
+  },
   plugins: [
     tailwindcss(),
     tanstackStart({
@@ -18,9 +21,8 @@ export default defineConfig(({ mode }) => {
     }),
     viteReact(),
     tsconfigPaths(),
-    nitro({
-      preset: 'vercel',
-    }),
+    // Nitro dev worker fails on Windows (IPC/socket). Use only at build for Vercel.
+    ...(command === 'build' ? [nitro({ preset: 'vercel' })] : []),
   ],
 };
 })
