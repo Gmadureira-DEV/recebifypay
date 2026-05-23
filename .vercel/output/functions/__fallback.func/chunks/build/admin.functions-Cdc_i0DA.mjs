@@ -1,7 +1,6 @@
 import { T as TSS_SERVER_FUNCTION, k as createServerFn, A as getRequestIP$1 } from "./server.mjs";
 import { r as requireSupabaseAuth, o as objectType, e as enumType, s as stringType, l as literalType } from "./auth-middleware-BzjdEwBE.mjs";
 import { c as createClient } from "./index-CJ84ac7P.mjs";
-import { loadEnv } from "vite";
 import "node:async_hooks";
 import "node:stream";
 import "node:stream/web";
@@ -20,15 +19,9 @@ var createServerRpc = (serverFnMeta, splitImportFn) => {
 };
 
 function createSupabaseAdminClient() {
-  // CORREÇÃO: Força a leitura das variáveis tanto do process.env clássico quanto do injetado pelo Vite
-  let SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  let SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-    const env = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
-    SUPABASE_URL = SUPABASE_URL || env.SUPABASE_URL || env.VITE_SUPABASE_URL;
-    SUPABASE_SERVICE_ROLE_KEY = SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.VITE_SUPABASE_SERVICE_ROLE_KEY;
-  }
+  // Busca as variáveis em todos os formatos possíveis que o Vite/Vercel injetam em produção
+  const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY;
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     const missing = [
