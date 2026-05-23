@@ -9,14 +9,8 @@ import { nitro } from 'nitro/vite'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
-  envPrefix: ['VITE_', 'SUPABASE_'],
-  // SSR/serverFn only — never define SERVICE_ROLE here (client bundle safety)
-  define: {
-    "process.env.SUPABASE_URL": JSON.stringify(env.SUPABASE_URL ?? env.VITE_SUPABASE_URL),
-    "process.env.SUPABASE_ANON_KEY": JSON.stringify(
-      env.SUPABASE_ANON_KEY ?? env.VITE_SUPABASE_ANON_KEY,
-    ),
-  },
+  // Only VITE_* is exposed to the browser bundle
+  envPrefix: ["VITE_"],
   plugins: [
     tailwindcss(),
     tanstackStart({

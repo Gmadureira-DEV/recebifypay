@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,11 +12,16 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/login")({
   component: LoginPage,
   head: () => ({ meta: [{ title: "Entrar — Recebify Pay" }] }),
+  validateSearch: (search: Record<string, unknown>): { email?: string } => {
+    const email = typeof search.email === "string" ? search.email : undefined;
+    return email ? { email } : {};
+  },
 });
 
 function LoginPage() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const { email: emailFromSearch } = useSearch({ from: "/login" });
+  const [email, setEmail] = useState(emailFromSearch ?? "");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -25,7 +30,13 @@ function LoginPage() {
     setLoading(true);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      const msg = error.message.toLowerCase();
+      if (msg.includes("email not confirmed") || msg.includes("not confirmed")) {
+        return toast.error("Confirme seu e-mail antes de entrar. Verifique a caixa de entrada e spam.");
+      }
+      return toast.error(error.message);
+    }
     toast.success("Bem-vindo de volta!");
     // Verifica se já completou o onboarding
     let onboarded = true;

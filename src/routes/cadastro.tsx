@@ -43,28 +43,64 @@ function CadastroPage() {
     if (password.length < 6) return toast.error("Senha deve ter no mínimo 6 caracteres.");
     if (password !== confirm) return toast.error("As senhas não conferem.");
     setLoading(true);
+
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/dashboard`,
-        data: { display_name: name, plan: selectedPlan },
+        emailRedirectTo: `${window.location.origin}/login`,
+        data: { display_name: name.trim(), plan: selectedPlan },
       },
     });
+
     if (error) {
       setLoading(false);
       return toast.error(error.message);
     }
-    // Persist selected plan to profile (best-effort)
-    if (data.user) {
-      await supabase
-        .from("profiles")
-        .update({ plan: selectedPlan } as never)
-        .eq("user_id", data.user.id);
+
+    // Sessão ativa = pode entrar imediatamente (confirmação de e-mail desligada no Supabase)
+    if (data.session) {
+      if (data.user) {
+        await supabase
+          .from("profiles")
+          .update({ plan: selectedPlan, display_name: name.trim() || null } as never)
+          .eq("user_id", data.user.id);
+      }
+      setLoading(false);
+      toast.success("Conta criada! Vamos configurar seu negócio.");
+      navigate({ to: "/onboarding" });
+      return;
     }
+
+    // Sem sessão: tentar login (mesmo projeto com confirmação opcional)
+    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    if (signInData.session) {
+      setLoading(false);
+      toast.success("Conta criada! Vamos configurar seu negócio.");
+      navigate({ to: "/onboarding" });
+      return;
+    }
+
     setLoading(false);
-    toast.success("Conta criada com sucesso!");
-    navigate({ to: "/onboarding" });
+
+    const msg = signInError?.message?.toLowerCase() ?? "";
+    if (msg.includes("email not confirmed") || msg.includes("not confirmed")) {
+      toast.success("Conta criada! Confirme o e-mail que enviamos e depois faça login.", {
+        duration: 8000,
+      });
+    } else if (msg.includes("invalid login")) {
+      toast.success("Conta criada! Confirme seu e-mail (se solicitado) e faça login.", {
+        duration: 8000,
+      });
+    } else {
+      toast.success("Conta criada! Faça login para continuar.");
+    }
+
+    navigate({ to: "/login", search: { email: email.trim() } });
   };
 
   return (
@@ -108,7 +144,12 @@ function CadastroPage() {
   );
 }
 
-function Field({ label, id, icon: Icon, children }: any) {
+function Field({ label, id, icon: Icon, children }: {
+  label: string;
+  id: string;
+  icon: React.ComponentType<{ className?: string }>;
+  children: React.ReactNode;
+}) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>

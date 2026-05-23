@@ -67,7 +67,9 @@ function AdminPanel() {
         if (msg.includes("Missing Supabase")) {
           toast.error("Servidor sem variáveis Supabase. Configure SUPABASE_* no deploy.");
         } else if (msg.includes("Unauthorized")) {
-          toast.error("Faça login novamente para acessar o admin.");
+          toast.error("Faça login para acessar o admin.");
+          navigate({ to: "/login" });
+          return;
         } else {
           toast.error("Acesso negado ou erro no servidor admin.");
         }

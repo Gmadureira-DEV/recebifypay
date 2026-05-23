@@ -1,9 +1,28 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
-import { assertSupabaseServerEnv } from "@/lib/supabase-env";
+import { loadEnv } from "vite";
+
+function readServerEnv() {
+  const fromProcess = {
+    url: process.env.SUPABASE_URL,
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  };
+  if (fromProcess.url && fromProcess.serviceRoleKey) return fromProcess;
+
+  const env = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
+  return {
+    url: process.env.SUPABASE_URL ?? env.SUPABASE_URL ?? env.VITE_SUPABASE_URL,
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY,
+  };
+}
 
 function createSupabaseAdminClient() {
-  const { url, serviceRoleKey } = assertSupabaseServerEnv();
+  const { url, serviceRoleKey } = readServerEnv();
+  if (!url || !serviceRoleKey) {
+    throw new Error(
+      "Missing Supabase server env: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (required for /admin).",
+    );
+  }
 
   return createClient<Database>(url, serviceRoleKey, {
     auth: {

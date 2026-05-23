@@ -1,12 +1,28 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
+import { loadEnv } from "vite";
 import type { Database } from "./types";
-import { assertSupabaseClientEnv } from "@/lib/supabase-env";
+import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase-env";
+
+function resolveServerAnonEnv() {
+  const url = getSupabaseUrl();
+  const anonKey = getSupabaseAnonKey();
+  if (url && anonKey) return { url, anonKey };
+
+  const env = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
+  return {
+    url: url ?? env.SUPABASE_URL ?? env.VITE_SUPABASE_URL,
+    anonKey: anonKey ?? env.SUPABASE_ANON_KEY ?? env.VITE_SUPABASE_ANON_KEY,
+  };
+}
 
 export const requireSupabaseAuth = createMiddleware({ type: "function" }).server(
   async ({ next }) => {
-    const { url, anonKey } = assertSupabaseClientEnv();
+    const { url, anonKey } = resolveServerAnonEnv();
+    if (!url || !anonKey) {
+      throw new Error("Missing Supabase env: SUPABASE_URL and SUPABASE_ANON_KEY");
+    }
 
     const request = getRequest();
     if (!request?.headers) {

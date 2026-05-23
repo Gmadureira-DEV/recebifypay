@@ -64,6 +64,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = async () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("admin_view_user_id");
+      localStorage.removeItem("admin_view_user_name");
+    }
     await supabase.auth.signOut();
   };
 

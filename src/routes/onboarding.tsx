@@ -106,7 +106,7 @@ function OnboardingPage() {
       if (!(await persist())) return;
     }
     if (step === 2) {
-      if (!(await persist({ whatsapp_connected: true }))) return;
+      if (!(await persist())) return;
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
   };

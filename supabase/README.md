@@ -2,6 +2,15 @@
 
 O app espera as tabelas em `supabase/migrations/`. Se no painel só existir `secrets`, as migrations **nunca foram aplicadas** no projeto remoto.
 
+## Login após cadastro
+
+Se o login falhar com "credenciais inválidas" logo após criar conta, o e-mail **não foi confirmado**.
+
+- **Produção com confirmação:** o usuário deve clicar no link do e-mail antes de entrar.
+- **Login imediato após signup:** em Supabase → Authentication → Providers → Email, desative **Confirm email**.
+
+Usuários já criados sem confirmação: Authentication → Users → confirmar manualmente ou reenviar confirmação.
+
 ## 1. Variáveis de ambiente
 
 Copie `.env.example` para `.env` e preencha URL + chaves do projeto Supabase.
