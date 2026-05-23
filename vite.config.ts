@@ -1,12 +1,21 @@
+// vite.config.ts
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import { defineConfig } from 'vite'
-import tsConfigPaths from 'vite-tsconfig-paths'
-import { tanstackStart } from '@tanstack/start-vite-plugin'
+import viteReact from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import tsconfigPaths from 'vite-tsconfig-paths'
+import { nitro } from 'nitro/vite'
 
 export default defineConfig({
   plugins: [
-    tanstackStart(),
-    tsConfigPaths(),
     tailwindcss(),
+    tanstackStart({
+      srcDirectory: 'src',
+    }),
+    viteReact(),
+    tsconfigPaths(),
+    nitro({
+      preset: 'vercel',
+    }),
   ],
 })
