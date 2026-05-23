@@ -2,8 +2,12 @@ import { Bell, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useAuth } from "@/hooks/use-auth";
 
 export function DashboardHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
+  const { user, profile } = useAuth();
+  const name = profile?.display_name ?? user?.email?.split("@")[0] ?? "U";
+  const initials = name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
   return (
     <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-md">
       <div className="flex h-16 items-center gap-4 px-4 sm:px-6 lg:px-8">
@@ -20,7 +24,7 @@ export function DashboardHeader({ title, subtitle, action }: { title: string; su
           <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
         </Button>
         <Avatar className="h-8 w-8 lg:hidden">
-          <AvatarFallback className="gradient-primary text-primary-foreground text-xs font-bold">CM</AvatarFallback>
+          <AvatarFallback className="gradient-primary text-primary-foreground text-xs font-bold">{initials}</AvatarFallback>
         </Avatar>
         {action}
       </div>

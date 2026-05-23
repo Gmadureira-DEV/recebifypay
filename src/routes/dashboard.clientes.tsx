@@ -3,6 +3,7 @@ import { DashboardHeader } from "@/components/dashboard/Header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
@@ -11,7 +12,11 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Plus, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { getEffectiveUserId } from "@/lib/tenant";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/clientes")({
   component: ClientesPage,
@@ -20,40 +25,76 @@ export const Route = createFileRoute("/dashboard/clientes")({
 type Client = {
   id: string;
   name: string;
-  phone: string;
-  email: string;
-  plan: string;
-  status: "active" | "overdue";
-  nextDue: string;
+  phone: string | null;
+  email: string | null;
+  plan_name: string | null;
+  status: string;
+  due_day: number | null;
 };
 
-const MOCK: Client[] = [
-  { id: "1", name: "Maria Silva", phone: "(11) 98765-4321", email: "maria@email.com", plan: "Mensalidade Premium", status: "active", nextDue: "2026-06-05" },
-  { id: "2", name: "João Pereira", phone: "(21) 99876-5432", email: "joao@email.com", plan: "Plano Básico", status: "overdue", nextDue: "2026-05-10" },
-  { id: "3", name: "Ana Costa", phone: "(31) 98123-4567", email: "ana@email.com", plan: "Personal Trainer", status: "active", nextDue: "2026-06-15" },
-  { id: "4", name: "Carlos Mendes", phone: "(41) 99234-5678", email: "carlos@email.com", plan: "Mensalidade Premium", status: "active", nextDue: "2026-06-20" },
-  { id: "5", name: "Beatriz Souza", phone: "(51) 98345-6789", email: "bea@email.com", plan: "Plano Básico", status: "overdue", nextDue: "2026-05-08" },
-  { id: "6", name: "Rafael Lima", phone: "(61) 99456-7890", email: "rafael@email.com", plan: "Consultoria Mensal", status: "active", nextDue: "2026-06-12" },
-];
-
 function ClientesPage() {
+  const { user } = useAuth();
+  const userId = getEffectiveUserId(user?.id);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "overdue">("all");
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ name: "", phone: "", email: "", plan_name: "" });
+
+  const load = async () => {
+    if (!userId) return;
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("clients")
+      .select("id, name, phone, email, plan_name, status, due_day")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    setLoading(false);
+    if (error) {
+      toast.error("Não foi possível carregar clientes.");
+      return;
+    }
+    setClients(data ?? []);
+  };
+
+  useEffect(() => {
+    load();
+  }, [userId]);
 
   const list = useMemo(() => {
-    return MOCK.filter((c) => {
+    return clients.filter((c) => {
       if (filter !== "all" && c.status !== filter) return false;
       if (search.trim() && !c.name.toLowerCase().includes(search.toLowerCase())) return false;
       return true;
     });
-  }, [search, filter]);
+  }, [clients, search, filter]);
+
+  const addClient = async () => {
+    if (!userId || !form.name.trim()) return toast.error("Informe o nome do cliente.");
+    setSaving(true);
+    const { error } = await supabase.from("clients").insert({
+      user_id: userId,
+      name: form.name.trim(),
+      phone: form.phone.trim() || null,
+      email: form.email.trim() || null,
+      plan_name: form.plan_name.trim() || null,
+      status: "active",
+    });
+    setSaving(false);
+    if (error) return toast.error("Não foi possível salvar o cliente.");
+    toast.success("Cliente adicionado.");
+    setForm({ name: "", phone: "", email: "", plan_name: "" });
+    setOpen(false);
+    load();
+  };
 
   return (
     <>
       <DashboardHeader
         title="Clientes"
-        subtitle={`${list.length} ${list.length === 1 ? "cliente" : "clientes"}`}
+        subtitle={loading ? "Carregando…" : `${list.length} ${list.length === 1 ? "cliente" : "clientes"}`}
         action={
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
@@ -63,9 +104,29 @@ function ClientesPage() {
             </DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>Novo cliente</DialogTitle></DialogHeader>
-              <p className="text-sm text-muted-foreground">Formulário em construção.</p>
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label>Nome</Label>
+                  <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Telefone</Label>
+                  <Input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>E-mail</Label>
+                  <Input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Plano</Label>
+                  <Input value={form.plan_name} onChange={(e) => setForm((f) => ({ ...f, plan_name: e.target.value }))} />
+                </div>
+              </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setOpen(false)}>Fechar</Button>
+                <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+                <Button disabled={saving} onClick={addClient} className="gradient-primary text-primary-foreground">
+                  {saving ? "Salvando…" : "Salvar"}
+                </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -108,22 +169,22 @@ function ClientesPage() {
                   <TableHead>E-mail</TableHead>
                   <TableHead>Plano</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Próximo vencimento</TableHead>
+                  <TableHead>Vencimento (dia)</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {list.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
-                      Nenhum cliente encontrado.
+                      {loading ? "Carregando…" : "Nenhum cliente cadastrado. Adicione o primeiro."}
                     </TableCell>
                   </TableRow>
                 ) : list.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell className="font-medium">{c.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.phone}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.email}</TableCell>
-                    <TableCell>{c.plan}</TableCell>
+                    <TableCell className="text-muted-foreground">{c.phone ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{c.email ?? "—"}</TableCell>
+                    <TableCell>{c.plan_name ?? "—"}</TableCell>
                     <TableCell>
                       {c.status === "active" ? (
                         <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0">Ativo</Badge>
@@ -131,9 +192,7 @@ function ClientesPage() {
                         <Badge className="bg-destructive/15 text-destructive hover:bg-destructive/15 border-0">Inadimplente</Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {new Date(c.nextDue + "T00:00:00").toLocaleDateString("pt-BR")}
-                    </TableCell>
+                    <TableCell className="text-muted-foreground">{c.due_day ?? "—"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

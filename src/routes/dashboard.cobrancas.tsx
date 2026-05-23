@@ -10,7 +10,11 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Plus, Calendar } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { getEffectiveUserId } from "@/lib/tenant";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard/cobrancas")({
   component: CobrancasPage,
@@ -20,24 +24,14 @@ type ChargeStatus = "paid" | "pending" | "overdue" | "sent";
 
 type Charge = {
   id: string;
-  client: string;
-  description: string;
+  description: string | null;
   amount: number;
-  due: string;
-  status: ChargeStatus;
+  due_date: string | null;
+  status: string;
+  clients?: { name: string } | null;
 };
 
-const MOCK: Charge[] = [
-  { id: "1", client: "Maria Silva", description: "Mensalidade Maio", amount: 149.9, due: "2026-05-05", status: "paid" },
-  { id: "2", client: "João Pereira", description: "Plano Básico Maio", amount: 79.9, due: "2026-05-10", status: "overdue" },
-  { id: "3", client: "Ana Costa", description: "Personal Trainer Maio", amount: 299.0, due: "2026-05-15", status: "pending" },
-  { id: "4", client: "Carlos Mendes", description: "Mensalidade Maio", amount: 149.9, due: "2026-05-20", status: "sent" },
-  { id: "5", client: "Beatriz Souza", description: "Plano Básico Abril", amount: 79.9, due: "2026-04-08", status: "overdue" },
-  { id: "6", client: "Rafael Lima", description: "Consultoria Maio", amount: 450.0, due: "2026-05-12", status: "paid" },
-  { id: "7", client: "Maria Silva", description: "Mensalidade Junho", amount: 149.9, due: "2026-06-05", status: "pending" },
-];
-
-const STATUS_MAP: Record<ChargeStatus, { label: string; className: string }> = {
+const STATUS_MAP: Record<string, { label: string; className: string }> = {
   paid: { label: "Pago", className: "bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0" },
   pending: { label: "Pendente", className: "bg-amber-500/20 text-amber-700 hover:bg-amber-500/20 border-0" },
   overdue: { label: "Atrasado", className: "bg-destructive/15 text-destructive hover:bg-destructive/15 border-0" },
@@ -45,15 +39,37 @@ const STATUS_MAP: Record<ChargeStatus, { label: string; className: string }> = {
 };
 
 function CobrancasPage() {
+  const { user } = useAuth();
+  const userId = getEffectiveUserId(user?.id);
+  const [charges, setCharges] = useState<Charge[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | ChargeStatus>("all");
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    if (!userId) return;
+    setLoading(true);
+    supabase
+      .from("charges")
+      .select("id, description, amount, due_date, status, clients(name)")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        setLoading(false);
+        if (error) {
+          toast.error("Não foi possível carregar cobranças.");
+          return;
+        }
+        setCharges((data as unknown as Charge[]) ?? []);
+      });
+  }, [userId]);
+
   const list = useMemo(
-    () => MOCK.filter((c) => filter === "all" || c.status === filter),
-    [filter]
+    () => charges.filter((c) => filter === "all" || c.status === filter),
+    [charges, filter]
   );
 
-  const fmt = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
+  const fmt = (v: number) => `R$ ${Number(v).toFixed(2).replace(".", ",")}`;
 
   return (
     <>
@@ -69,7 +85,7 @@ function CobrancasPage() {
             </DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>Nova cobrança</DialogTitle></DialogHeader>
-              <p className="text-sm text-muted-foreground">Formulário em construção.</p>
+              <p className="text-sm text-muted-foreground">Em breve. Por enquanto, cadastre clientes e use o dashboard principal.</p>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setOpen(false)}>Fechar</Button>
               </DialogFooter>
@@ -110,25 +126,30 @@ function CobrancasPage() {
                 {list.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center text-sm text-muted-foreground py-8">
-                      Nenhuma cobrança encontrada.
+                      {loading ? "Carregando…" : "Nenhuma cobrança cadastrada."}
                     </TableCell>
                   </TableRow>
-                ) : list.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="font-medium">{c.client}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.description}</TableCell>
-                    <TableCell className="font-semibold">{fmt(c.amount)}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Calendar className="h-3 w-3" />
-                        {new Date(c.due + "T00:00:00").toLocaleDateString("pt-BR")}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={STATUS_MAP[c.status].className}>{STATUS_MAP[c.status].label}</Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                ) : list.map((c) => {
+                  const st = STATUS_MAP[c.status] ?? { label: c.status, className: "" };
+                  return (
+                    <TableRow key={c.id}>
+                      <TableCell className="font-medium">{c.clients?.name ?? "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{c.description ?? "—"}</TableCell>
+                      <TableCell className="font-semibold">{fmt(c.amount)}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {c.due_date ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Calendar className="h-3 w-3" />
+                            {new Date(c.due_date + "T00:00:00").toLocaleDateString("pt-BR")}
+                          </span>
+                        ) : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={st.className}>{st.label}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>

@@ -62,8 +62,15 @@ function AdminPanel() {
           setAuthorized(true);
         }
       })
-      .catch(() => {
-        toast.error("Acesso negado");
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : "";
+        if (msg.includes("Missing Supabase")) {
+          toast.error("Servidor sem variáveis Supabase. Configure SUPABASE_* no deploy.");
+        } else if (msg.includes("Unauthorized")) {
+          toast.error("Faça login novamente para acessar o admin.");
+        } else {
+          toast.error("Acesso negado ou erro no servidor admin.");
+        }
         navigate({ to: "/dashboard" });
       });
   }, []);

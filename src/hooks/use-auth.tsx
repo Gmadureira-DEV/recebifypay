@@ -8,6 +8,12 @@ type Profile = {
   display_name: string | null;
   email: string | null;
   plan: PlanType | null;
+  business_name: string | null;
+  phone: string | null;
+  pix_key_type: string | null;
+  pix_key_value: string | null;
+  whatsapp_connected: boolean | null;
+  onboarded: boolean | null;
 } | null;
 
 type AuthCtx = {
@@ -30,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = async (uid: string) => {
     const { data } = await supabase
       .from("profiles")
-      .select("display_name, email, plan")
+      .select("display_name, email, plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded")
       .eq("user_id", uid)
       .maybeSingle();
     setProfile((data as Profile) ?? null);

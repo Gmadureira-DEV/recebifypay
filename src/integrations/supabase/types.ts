@@ -157,6 +157,7 @@ export type Database = {
           id: string
           onboarded: boolean
           onboarded_at: string | null
+          phone: string | null
           pix_key_type: string | null
           pix_key_value: string | null
           plan: string
@@ -175,6 +176,7 @@ export type Database = {
           id?: string
           onboarded?: boolean
           onboarded_at?: string | null
+          phone?: string | null
           pix_key_type?: string | null
           pix_key_value?: string | null
           plan?: string
@@ -193,6 +195,7 @@ export type Database = {
           id?: string
           onboarded?: boolean
           onboarded_at?: string | null
+          phone?: string | null
           pix_key_type?: string | null
           pix_key_value?: string | null
           plan?: string
