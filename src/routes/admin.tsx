@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useAuth } from "@/hooks/use-auth";
 import { useEffect, useState, useMemo } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -50,41 +51,78 @@ type UserRow = {
 function AdminPanel() {
   const navigate = useNavigate();
   const check = useServerFn(checkAdmin);
+  const { loading: authLoading, session } = useAuth();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Aguarda o AuthProvider terminar de restaurar a sessão do localStorage
+    if (authLoading) return;
+
+    // Sem sessão → vai ao login sem nem chamar a API
+    if (!session) {
+      toast.error("Faça login para acessar o painel administrativo.");
+      navigate({ to: "/login" });
+      return;
+    }
+
     check({})
       .then((res) => {
         if (!res.isAdmin) {
-          toast.error("Acesso negado");
+          toast.error("Acesso negado: seu usuário não possui a role 'admin'.");
           navigate({ to: "/dashboard" });
         } else {
           setAuthorized(true);
         }
       })
       .catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : "";
-        if (msg.includes("Missing Supabase")) {
-          toast.error("Servidor sem variáveis Supabase. Configure SUPABASE_* no deploy.");
-        } else if (msg.includes("Unauthorized")) {
-          toast.error("Faça login para acessar o admin.");
+        const msg = err instanceof Error ? err.message : String(err);
+
+        if (msg.includes("Missing server env") || msg.includes("Missing Supabase")) {
+          const hint =
+            "Variáveis de ambiente ausentes no servidor. " +
+            "Configure SUPABASE_URL, SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY " +
+            "em Vercel → Project → Settings → Environment Variables.";
+          setAuthError(hint);
+          toast.error(hint, { duration: 10000 });
+          return;
+        }
+
+        if (msg.includes("Unauthorized")) {
+          toast.error("Sessão expirada. Faça login novamente.");
           navigate({ to: "/login" });
           return;
-        } else {
-          toast.error("Acesso negado ou erro no servidor admin.");
         }
+
+        toast.error(`Erro ao verificar permissões: ${msg}`);
         navigate({ to: "/dashboard" });
       });
-  }, []);
+  }, [authLoading, session]);
 
-  if (authorized !== true) {
+  if (authError) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#111827] p-8">
+        <div className="max-w-lg rounded-xl border border-red-800 bg-[#1f2937] p-8 text-center">
+          <AlertTriangle className="mx-auto mb-4 h-10 w-10 text-red-400" />
+          <h2 className="mb-2 text-lg font-bold text-white">Erro de configuração do servidor</h2>
+          <p className="text-sm text-gray-300">{authError}</p>
+          <div className="mt-4 rounded-lg bg-[#111827] p-3 text-left font-mono text-xs text-gray-400">
+            <p>SUPABASE_URL=https://xxx.supabase.co</p>
+            <p>SUPABASE_ANON_KEY=eyJ...</p>
+            <p>SUPABASE_SERVICE_ROLE_KEY=eyJ...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (authLoading || authorized !== true) {
     return (
       <div className="grid min-h-screen place-items-center bg-[#111827]">
         <div className="text-sm text-gray-400">Verificando permissões…</div>
       </div>
     );
   }
-
   return (
     <div className="flex min-h-screen w-full bg-[#111827] text-gray-100">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-gray-800 bg-[#1f2937] lg:flex">

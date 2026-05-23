@@ -43,7 +43,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_e, s) => {
+      // CORREÇÃO Bug 2: limpa chaves de simulação do admin ao fazer novo login,
+      // evitando que o dashboard exiba dados de outro usuário simulado anteriormente.
+      if (_e === "SIGNED_IN" && typeof window !== "undefined") {
+        localStorage.removeItem("admin_view_user_id");
+        localStorage.removeItem("admin_view_user_name");
+      }
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user) {
