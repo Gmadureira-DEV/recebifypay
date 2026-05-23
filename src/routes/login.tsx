@@ -82,31 +82,16 @@ function LoginPage() {
         <div className="absolute -right-32 top-1/2 h-[500px] w-[500px] -translate-y-1/2 rounded-full bg-primary/30 blur-[120px]" />
         <div className="relative flex h-full items-center justify-center p-10">
           <Card className="w-full max-w-md p-7 shadow-elegant glass">
-            <p className="text-xs font-medium text-muted-foreground">Faturamento de hoje</p>
-            <p className="mt-1 font-display text-4xl font-bold gradient-text">R$ 4.287,90</p>
-            <p className="mt-1 text-xs text-primary">↑ 24% vs ontem</p>
+            <p className="text-xs font-medium text-muted-foreground">Seu painel em tempo real</p>
+            <p className="mt-1 font-display text-4xl font-bold gradient-text">R$ 0,00</p>
+            <p className="mt-1 text-xs text-muted-foreground">Comece vazio e cresça com dados reais</p>
             <div className="mt-5 flex h-32 items-end gap-1.5">
-              {[30, 45, 38, 60, 52, 75, 68, 82, 70, 90, 85, 95].map((h, i) => (
-                <div key={i} className="flex-1 rounded-t gradient-primary opacity-90" style={{ height: `${h}%` }} />
+              {[8, 12, 10, 14, 11, 16, 13, 18, 15, 20, 17, 22].map((h, i) => (
+                <div key={i} className="flex-1 rounded-t bg-primary/20" style={{ height: `${h}%` }} />
               ))}
             </div>
-            <div className="mt-5 space-y-2.5">
-              {[
-                { n: "Maria Silva", v: "R$ 149,90", t: "agora" },
-                { n: "João Pereira", v: "R$ 89,00", t: "2min atrás" },
-                { n: "Ana Costa", v: "R$ 320,00", t: "12min atrás" },
-              ].map((p) => (
-                <div key={p.n} className="flex items-center justify-between rounded-lg bg-background/60 p-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <div className="grid h-7 w-7 place-items-center rounded-full gradient-primary text-[10px] font-bold text-primary-foreground">{p.n[0]}</div>
-                    <div>
-                      <p className="text-xs font-medium">{p.n}</p>
-                      <p className="text-[10px] text-muted-foreground">{p.t}</p>
-                    </div>
-                  </div>
-                  <span className="text-xs font-semibold text-primary">+{p.v}</span>
-                </div>
-              ))}
+            <div className="mt-5 rounded-lg bg-background/60 p-4 text-center text-sm text-muted-foreground">
+              Cobranças, clientes e Pix aparecem aqui conforme você cadastra no sistema.
             </div>
           </Card>
         </div>

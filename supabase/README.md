@@ -12,7 +12,7 @@ No **Vercel**, configure as mesmas variáveis (incluindo `SUPABASE_SERVICE_ROLE_
 
 ```bash
 npx supabase login
-npx supabase link --project-ref ccyopjsjkfrxkzywdkwd
+npx supabase link --project-ref iahpasztutuhtsdfpknr
 npm run db:push
 ```
 

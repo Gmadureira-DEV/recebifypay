@@ -4,7 +4,7 @@
   "sideEffects": false,
   "type": "module",
   "scripts": {
-    "dev": "vinxi dev",
+    "dev": "vite dev",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "start": "vinxi start",
@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "db:push": "supabase db push",
+    "db:verify": "node scripts/verify-supabase.mjs",
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local > src/integrations/supabase/types.ts"
   },
@@ -89,6 +90,7 @@
     "prettier": "^3.7.3",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
+    "vinxi": "^0.5.11",
     "vite": "^7.3.1"
   }
 }
