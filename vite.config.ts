@@ -22,7 +22,7 @@ export default defineConfig(({ mode, command }) => {
     viteReact(),
     tsconfigPaths(),
     // Nitro dev worker fails on Windows (IPC/socket). Use only at build for Vercel.
-    ...(command === 'build' ? [nitro({ preset: 'vercel' })] : []),
+    ...(command === 'build' ? [nitro({ preset: 'vercel' } as any)] : []),
   ],
 };
 })

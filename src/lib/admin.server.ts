@@ -35,15 +35,19 @@ export async function logAdminAction(params: {
   targetEmail?: string | null;
   details?: Record<string, unknown>;
 }) {
-  const adminEmail = await getAdminEmail(params.adminId);
-  await supabaseAdmin.from("admin_logs").insert({
-    admin_id: params.adminId,
-    admin_email: adminEmail,
-    action: params.action,
-    target_user_id: params.targetUserId ?? null,
-    target_email: params.targetEmail ?? null,
-    details: (params.details ?? null) as never,
-  });
+  try {
+    const adminEmail = await getAdminEmail(params.adminId);
+    await supabaseAdmin.from("admin_logs").insert({
+      admin_id: params.adminId,
+      admin_email: adminEmail,
+      action: params.action,
+      target_user_id: params.targetUserId ?? null,
+      target_email: params.targetEmail ?? null,
+      details: (params.details ?? null) as never,
+    });
+  } catch (error) {
+    console.error("Non-blocking logAdminAction error swallowed:", error);
+  }
 }
 
 export async function logSecurityEvent(params: {
@@ -51,18 +55,22 @@ export async function logSecurityEvent(params: {
   action: string;
   details?: string;
 }) {
-  let ip: string | null = null;
   try {
-    ip = getRequestIP({ xForwardedFor: true }) ?? null;
-  } catch {
-    ip = null;
+    let ip: string | null = null;
+    try {
+      ip = getRequestIP({ xForwardedFor: true }) ?? null;
+    } catch {
+      ip = null;
+    }
+    await supabaseAdmin.from("security_events").insert({
+      ip,
+      user_id: params.userId ?? null,
+      action: params.action,
+      details: params.details ?? null,
+    });
+  } catch (error) {
+    console.error("Non-blocking logSecurityEvent error swallowed:", error);
   }
-  await supabaseAdmin.from("security_events").insert({
-    ip,
-    user_id: params.userId ?? null,
-    action: params.action,
-    details: params.details ?? null,
-  });
 }
 
 // Database-backed rate limiter using security_events
@@ -75,22 +83,41 @@ export async function checkRateLimit(action: string, maxPerMinute = 10) {
   }
   if (!ip) return;
   const since = new Date(Date.now() - 60_000).toISOString();
-  const { count } = await supabaseAdmin
-    .from("security_events")
-    .select("id", { count: "exact", head: true })
-    .eq("ip", ip)
-    .eq("action", action)
-    .gte("created_at", since);
-  if ((count ?? 0) >= maxPerMinute) {
-    await supabaseAdmin.from("security_events").insert({
-      ip,
-      action: `${action}_rate_limited`,
-      details: `Excedeu ${maxPerMinute}/min`,
-    });
+  
+  let count = 0;
+  try {
+    const { count: dbCount } = await supabaseAdmin
+      .from("security_events")
+      .select("id", { count: "exact", head: true })
+      .eq("ip", ip)
+      .eq("action", action)
+      .gte("created_at", since);
+    count = dbCount ?? 0;
+  } catch (err) {
+    console.error("Non-blocking checkRateLimit count query error swallowed:", err);
+  }
+
+  if (count >= maxPerMinute) {
+    try {
+      await supabaseAdmin.from("security_events").insert({
+        ip,
+        user_id: null,
+        action: `${action}_rate_limited`,
+        details: `Excedeu ${maxPerMinute}/min`,
+      });
+    } catch (e) {
+      console.error("Non-blocking checkRateLimit rate-limit log error swallowed:", e);
+    }
     throw new Error("Too many requests");
   }
-  await supabaseAdmin.from("security_events").insert({
-    ip,
-    action,
-  });
+
+  try {
+    await supabaseAdmin.from("security_events").insert({
+      ip,
+      user_id: null,
+      action,
+    });
+  } catch (e) {
+    console.error("Non-blocking checkRateLimit standard log error swallowed:", e);
+  }
 }

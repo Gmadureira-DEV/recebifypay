@@ -11,7 +11,7 @@ import {
 import { useAuth, type PlanType } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { getEffectiveUserId } from "@/lib/tenant";
+import { getEffectiveUserId, resolveEffectiveUserId } from "@/lib/tenant";
 
 export const Route = createFileRoute("/dashboard/")({
   component: DashboardHome,
@@ -35,7 +35,7 @@ const fmt = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 
 function DashboardHome() {
   const { user, profile } = useAuth();
-  const userId = getEffectiveUserId(user?.id);
+  const [resolvedUserId, setResolvedUserId] = useState<string | undefined>(undefined);
   const fullName = profile?.display_name ?? user?.email?.split("@")[0] ?? "por aí";
   const firstName = fullName.split(" ")[0];
   const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
@@ -43,14 +43,24 @@ function DashboardHome() {
   const [charges, setCharges] = useState<Charge[]>([]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (user?.id) {
+      resolveEffectiveUserId(user.id).then((uid) => {
+        setResolvedUserId(uid);
+      });
+    } else {
+      setResolvedUserId(undefined);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!resolvedUserId) return;
     supabase
       .from("charges")
       .select("id, description, amount, due_date, status, paid_at, created_at, client_id, clients(name)")
-      .eq("user_id", userId)
+      .eq("user_id", resolvedUserId)
       .order("created_at", { ascending: false })
       .then(({ data }) => setCharges((data as unknown as Charge[]) ?? []));
-  }, [userId]);
+  }, [resolvedUserId]);
 
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);

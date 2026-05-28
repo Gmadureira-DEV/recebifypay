@@ -7,7 +7,17 @@ import { supabase } from './client'
 export const attachSupabaseAuth = createMiddleware({ type: 'function' }).client(
   async ({ next }) => {
     const { data } = await supabase.auth.getSession()
-    const token = data.session?.access_token
+    let session = data.session
+    if (session && session.expires_at) {
+      const nowInSeconds = Math.floor(Date.now() / 1000)
+      if (session.expires_at - nowInSeconds < 60) {
+        const { data: refreshData, error } = await supabase.auth.refreshSession()
+        if (!error && refreshData.session) {
+          session = refreshData.session
+        }
+      }
+    }
+    const token = session?.access_token
     return next({
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })

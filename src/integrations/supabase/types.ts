@@ -1,0 +1,264 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          user_id: string
+          display_name: string | null
+          email: string | null
+          plan: string | null
+          business_name: string | null
+          business_type: string | null
+          clients_range: string | null
+          client_count: string | null
+          phone: string | null
+          pix_key_type: string | null
+          pix_key_value: string | null
+          whatsapp_connected: boolean | null
+          onboarded: boolean | null
+          onboarded_at: string | null
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          display_name?: string | null
+          email?: string | null
+          plan?: string | null
+          business_name?: string | null
+          business_type?: string | null
+          clients_range?: string | null
+          client_count?: string | null
+          phone?: string | null
+          pix_key_type?: string | null
+          pix_key_value?: string | null
+          whatsapp_connected?: boolean | null
+          onboarded?: boolean | null
+          onboarded_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          user_id?: string
+          display_name?: string | null
+          email?: string | null
+          plan?: string | null
+          business_name?: string | null
+          business_type?: string | null
+          clients_range?: string | null
+          client_count?: string | null
+          phone?: string | null
+          pix_key_type?: string | null
+          pix_key_value?: string | null
+          whatsapp_connected?: boolean | null
+          onboarded?: boolean | null
+          onboarded_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      clients: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          email: string | null
+          phone: string | null
+          plan_name: string | null
+          status: string
+          due_day: number | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          email?: string | null
+          phone?: string | null
+          plan_name?: string | null
+          status?: string
+          due_day?: number | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          name?: string
+          email?: string | null
+          phone?: string | null
+          plan_name?: string | null
+          status?: string
+          due_day?: number | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      charges: {
+        Row: {
+          id: string
+          user_id: string
+          client_id: string | null
+          description: string | null
+          amount: number
+          due_date: string | null
+          status: string
+          paid_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          client_id?: string | null
+          description?: string | null
+          amount: number
+          due_date?: string | null
+          status?: string
+          paid_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          client_id?: string | null
+          description?: string | null
+          amount?: number
+          due_date?: string | null
+          status?: string
+          paid_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "charges_client_id_fkey"
+            columns: ["client_id"]
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      user_roles: {
+        Row: {
+          id: string
+          user_id: string
+          role: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          role: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          role?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      admin_logs: {
+        Row: {
+          id: string
+          admin_id: string
+          admin_email: string | null
+          action: string
+          target_user_id: string | null
+          target_email: string | null
+          details: Json | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          admin_id: string
+          admin_email?: string | null
+          action: string
+          target_user_id?: string | null
+          target_email?: string | null
+          details?: Json | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          admin_id?: string
+          admin_email?: string | null
+          action?: string
+          target_user_id?: string | null
+          target_email?: string | null
+          details?: Json | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      security_events: {
+        Row: {
+          id: string
+          ip: string | null
+          user_id: string | null
+          action: string
+          details: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          ip?: string | null
+          user_id?: string | null
+          action: string
+          details?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          ip?: string | null
+          user_id?: string | null
+          action?: string
+          details?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      whatsapp_connections: {
+        Row: {
+          id: string
+          user_id: string
+          status: string
+          phone: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          status?: string
+          phone?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          status?: string
+          phone?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
