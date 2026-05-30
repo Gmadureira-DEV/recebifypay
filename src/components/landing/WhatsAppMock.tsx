@@ -22,9 +22,15 @@ export function WhatsAppMock() {
             Pague em segundos com o Pix abaixo:
             <div className="mt-2 grid place-items-center rounded-md bg-white p-3">
               <div className="grid grid-cols-8 gap-px">
-                {Array.from({ length: 64 }).map((_, i) => (
-                  <div key={i} className={`h-2 w-2 ${Math.random() > 0.5 ? "bg-foreground" : "bg-white"}`} />
-                ))}
+                {Array.from({ length: 64 }).map((_, i) => {
+                  const isForeground = ((i * 13 + (i % 8) * 7 + Math.floor(i / 8) * 11) % 5) < 3;
+                  return (
+                    <div
+                      key={i}
+                      className={`h-2 w-2 ${isForeground ? "bg-foreground" : "bg-white"}`}
+                    />
+                  );
+                })}
               </div>
               <p className="mt-2 text-[10px] font-mono text-foreground">R$ 149,90 · Pix copia e cola</p>
             </div>
@@ -46,9 +52,8 @@ function Bubble({ from, children, delay }: { from: "me" | "them"; children: Reac
   return (
     <div className={`flex animate-fade-up ${me ? "justify-end" : "justify-start"}`} style={{ animationDelay: delay }}>
       <div
-        className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs leading-relaxed shadow-soft ${
-          me ? "bg-[#dcf8c6] text-foreground rounded-br-sm" : "bg-white text-foreground rounded-bl-sm dark:bg-[#202c33] dark:text-foreground"
-        }`}
+        className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs leading-relaxed shadow-soft ${me ? "bg-[#dcf8c6] text-foreground rounded-br-sm" : "bg-white text-foreground rounded-bl-sm dark:bg-[#202c33] dark:text-foreground"
+          }`}
       >
         {children}
         <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-foreground/50">

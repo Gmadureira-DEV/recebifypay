@@ -31,13 +31,15 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         .from('profiles')
         .upsert({
           user_id: userId,
-          plan: 'free',
+          plan: 'starter',
         }, { onConflict: 'user_id', ignoreDuplicates: true })
-        .single();
+        .maybeSingle();
 
       if (insertErr) {
         console.error('Failed to create profile', insertErr);
-        throw new Error('Profile creation failed');
+        if (insertErr) {
+          throw new Error('Profile creation failed');
+        }
       }
 
       // Re-fetch the newly created profile
@@ -55,9 +57,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
     }
 
     // Ensure profile is defined before accessing its fields
-    if (!profile) {
-      throw new Error('Profile unavailable after creation');
-    }
+    if (!profile) return null;
     const email = profile.email ?? '';
     if (!email) {
       throw new Error('Usuário não possui e-mail cadastrado.');
@@ -76,6 +76,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
     }
 
     // 3. Resolve or Create Stripe Customer ID
+    if (!profile) return null;
     let stripeCustomerId = profile.stripe_customer_id;
     if (!stripeCustomerId) {
       const customer = await stripe.customers.create({
