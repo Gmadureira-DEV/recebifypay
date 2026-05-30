@@ -8,8 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, Sparkles } from "lucide-react";
 import { useAuth, type PlanType } from "@/hooks/use-auth";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { createCheckoutSession } from "@/lib/create-checkout";
 
 export const Route = createFileRoute("/planos")({
   component: PlanosPage,
@@ -51,15 +52,31 @@ function PlanosPage() {
 
   const current: PlanType = (profile?.plan as PlanType) ?? "starter";
 
+  const startCheckout = useServerFn(createCheckoutSession);
+
   const handleSelect = async (planId: PlanType) => {
     if (planId === current) return;
-    const { error } = await supabase
-      .from("profiles")
-      .update({ plan: planId } as never)
-      .eq("user_id", user.id);
-    if (error) return toast.error("Não foi possível atualizar o plano.");
-    await refreshProfile();
-    toast.success(`Plano alterado para ${planId.charAt(0).toUpperCase() + planId.slice(1)}!`);
+
+    if (planId === "starter") {
+      toast.info(
+        "Para retornar ao plano Starter (gratuito), por favor gerencie ou cancele sua assinatura ativa no painel da Stripe.",
+        { duration: 6000 }
+      );
+      return;
+    }
+
+    try {
+      toast.loading("Redirecionando para o checkout seguro da Stripe...", { id: "stripe-checkout" });
+      const res = await startCheckout({ data: { plan: planId } });
+      if (res?.url) {
+        window.location.href = res.url;
+      } else {
+        toast.error("Não foi possível obter a URL do checkout.", { id: "stripe-checkout" });
+      }
+    } catch (err: any) {
+      console.error("[Checkout Redirect Error]", err);
+      toast.error(err.message || "Falha ao gerar checkout da Stripe.", { id: "stripe-checkout" });
+    }
   };
 
   return (

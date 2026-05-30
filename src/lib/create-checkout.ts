@@ -1,0 +1,136 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { stripe } from "@/lib/stripe.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+const VALID_PLANS = ["pro", "business"] as const;
+
+export const createCheckoutSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({
+      plan: z.enum(VALID_PLANS),
+    }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const userId = context.userId;
+
+    // 1. Fetch current profile details
+    const { data: fetchedProfile, error: profileErr } = await supabaseAdmin
+      .from("profiles")
+      .select("email, stripe_customer_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    let profile = fetchedProfile;
+
+    // If profile does not exist, create a minimal one
+    if (!profile) {
+      const { error: insertErr } = await supabaseAdmin
+        .from('profiles')
+        .upsert({
+          user_id: userId,
+          plan: 'free',
+        }, { onConflict: 'user_id', ignoreDuplicates: true })
+        .single();
+
+      if (insertErr) {
+        console.error('Failed to create profile', insertErr);
+        throw new Error('Profile creation failed');
+      }
+
+      // Re-fetch the newly created profile
+      const { data: newProfile, error: newErr } = await supabaseAdmin
+        .from('profiles')
+        .select('email, stripe_customer_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (newErr || !newProfile) {
+        throw new Error('Profile not found after creation');
+      }
+
+      profile = newProfile;
+    }
+
+    // Ensure profile is defined before accessing its fields
+    if (!profile) {
+      throw new Error('Profile unavailable after creation');
+    }
+    const email = profile.email ?? '';
+    if (!email) {
+      throw new Error('Usuário não possui e-mail cadastrado.');
+    }
+
+    // Resolve price ID based on selected plan
+    let priceId = '';
+    if (data.plan === 'pro') {
+      priceId = process.env.STRIPE_PRICE_ID_PRO || '';
+    } else if (data.plan === 'business') {
+      priceId = process.env.STRIPE_PRICE_ID_BUSINESS || '';
+    }
+
+    if (!priceId) {
+      throw new Error(`O plano '${data.plan}' não possui Price ID configurado.`);
+    }
+
+    // 3. Resolve or Create Stripe Customer ID
+    let stripeCustomerId = profile.stripe_customer_id;
+    if (!stripeCustomerId) {
+      const customer = await stripe.customers.create({
+        email,
+        metadata: {
+          userId,
+        },
+      });
+      stripeCustomerId = customer.id;
+
+      // Update customer ID in Supabase immediately
+      const { error: updateErr } = await supabaseAdmin
+        .from("profiles")
+        .update({ stripe_customer_id: stripeCustomerId })
+        .eq("user_id", userId);
+
+      if (updateErr) {
+        console.error("Erro ao salvar stripe_customer_id no Supabase:", updateErr);
+      }
+    }
+
+    // 4. Determine Dynamic Success & Cancel redirect URLs
+    const request = getRequest();
+    const origin =
+      request?.headers?.get("origin") ||
+      request?.headers?.get("referer") ||
+      "http://localhost:3000";
+
+    const successUrl = `${origin}/dashboard?checkout=success`;
+    const cancelUrl = `${origin}/planos?checkout=cancel`;
+
+    // 5. Create Stripe Checkout Session
+    const session = await stripe.checkout.sessions.create({
+      customer: stripeCustomerId,
+      payment_method_types: ["card"],
+      line_items: [
+        {
+          price: priceId,
+          quantity: 1,
+        },
+      ],
+      mode: "subscription",
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+      subscription_data: {
+        metadata: {
+          userId,
+          plan: data.plan,
+        },
+      },
+      metadata: {
+        userId,
+        plan: data.plan,
+      },
+    });
+
+    return { url: session.url };
+  });

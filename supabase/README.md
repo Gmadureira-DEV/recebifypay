@@ -27,7 +27,7 @@ npm run db:push
 
 ## 3. Primeiro administrador
 
-Após criar sua conta, no SQL Editor do Supabase:
+Após criar sua conta, no SQL Editor do Supabase: Faça tal coisa
 
 ```sql
 INSERT INTO public.user_roles (user_id, role)

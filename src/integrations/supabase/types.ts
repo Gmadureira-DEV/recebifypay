@@ -14,7 +14,7 @@ export interface Database {
           user_id: string
           display_name: string | null
           email: string | null
-          plan: string | null
+          plan: string
           business_name: string | null
           business_type: string | null
           clients_range: string | null
@@ -26,6 +26,12 @@ export interface Database {
           onboarded: boolean | null
           onboarded_at: string | null
           created_at: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          stripe_price_id: string | null
+          stripe_current_period_end: string | null
+          subscription_status: string | null
+          current_plan: string | null
         }
         Insert: {
           user_id: string
@@ -43,12 +49,16 @@ export interface Database {
           onboarded?: boolean | null
           onboarded_at?: string | null
           created_at?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          subscription_status?: string | null
+          current_plan?: string | null
         }
         Update: {
           user_id?: string
           display_name?: string | null
           email?: string | null
-          plan?: string | null
+          plan?: string
           business_name?: string | null
           business_type?: string | null
           clients_range?: string | null
@@ -60,6 +70,12 @@ export interface Database {
           onboarded?: boolean | null
           onboarded_at?: string | null
           created_at?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          stripe_price_id?: string | null
+          stripe_current_period_end?: string | null
+          subscription_status?: string | null
+          current_plan?: string | null
         }
         Relationships: []
       }
