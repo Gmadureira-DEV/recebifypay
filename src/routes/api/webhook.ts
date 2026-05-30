@@ -1,10 +1,10 @@
 import { createServerFn } from '@tanstack/react-start'
 import { stripe } from '@/lib/stripe.server'
 import { supabaseAdmin } from '@/integrations/supabase/client.server'
-import { getWebRequest } from '@tanstack/react-start/server'
+import { getRequest } from '@tanstack/react-start/server'
 
 export const handleWebhook = createServerFn({ method: 'POST' }).handler(async () => {
-  const req = getWebRequest()
+  const req = getRequest()
   const signature = req?.headers.get('stripe-signature') ?? ''
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET!
 
@@ -20,45 +20,84 @@ export const handleWebhook = createServerFn({ method: 'POST' }).handler(async ()
         const session = event.data.object as any
         const userId = session.metadata?.userId
         const plan = session.metadata?.plan || 'pro'
+        const isTest = !event.livemode;
+
+        const updateData = isTest ? {
+          stripe_test_customer_id: session.customer,
+          stripe_test_subscription_id: session.subscription,
+          subscription_status: 'active',
+          plan,
+          current_plan: plan,
+        } : {
+          stripe_customer_id: session.customer,
+          stripe_subscription_id: session.subscription,
+          subscription_status: 'active',
+          plan,
+          current_plan: plan,
+        };
+
         if (userId) {
-          await supabaseAdmin.from('profiles').update({
-            stripe_customer_id: session.customer,
-            stripe_subscription_id: session.subscription,
-            subscription_status: 'active',
-            plan,
-            current_plan: plan,
-          }).eq('user_id', userId)
+          await supabaseAdmin.from('profiles').update(updateData).eq('user_id', userId)
         }
         break
       }
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted': {
         const sub = event.data.object as any
-        const priceId = sub.items?.data?.[0]?.price?.id
+        const priceId = sub.items?.data?.[0]?.price?.id;
+        const isPro = priceId === process.env.STRIPE_LIVE_PRICE_ID_PRO || 
+                      priceId === process.env.STRIPE_TEST_PRICE_ID_PRO || 
+                      priceId === process.env.STRIPE_PRICE_ID_PRO;
+                      
+        const isBusiness = priceId === process.env.STRIPE_LIVE_PRICE_ID_BUSINESS || 
+                           priceId === process.env.STRIPE_TEST_PRICE_ID_BUSINESS || 
+                           priceId === process.env.STRIPE_PRICE_ID_BUSINESS;
+
         let plan = 'starter'
-        if (priceId === process.env.STRIPE_PRICE_ID_PRO) plan = 'pro'
-        else if (priceId === process.env.STRIPE_PRICE_ID_BUSINESS) plan = 'business'
+        if (isPro) plan = 'pro'
+        else if (isBusiness) plan = 'business'
         const active = sub.status === 'active' || sub.status === 'trialing'
-        const updateData = {
+        
+        const isTest = !event.livemode;
+
+        const updateData = isTest ? {
+          stripe_test_subscription_id: sub.id,
+          subscription_status: sub.status,
+          plan: active ? plan : 'starter',
+          current_plan: active ? plan : 'starter',
+        } : {
           stripe_subscription_id: sub.id,
           subscription_status: sub.status,
           plan: active ? plan : 'starter',
           current_plan: active ? plan : 'starter',
-        }
+        };
+
         if (sub.metadata?.userId) {
           await supabaseAdmin.from('profiles').update(updateData).eq('user_id', sub.metadata.userId)
         } else {
-          await supabaseAdmin.from('profiles').update(updateData).eq('stripe_customer_id', sub.customer)
+          if (isTest) {
+            await supabaseAdmin.from('profiles').update(updateData).eq('stripe_test_customer_id', sub.customer)
+          } else {
+            await supabaseAdmin.from('profiles').update(updateData).eq('stripe_customer_id', sub.customer)
+          }
         }
         break
       }
       case 'invoice.paid':
       case 'invoice.payment_failed': {
         const invoice = event.data.object as any
+        const isTest = !event.livemode;
+        const status = event.type === 'invoice.paid' ? 'active' : 'past_due';
         if (invoice.subscription) {
-          await supabaseAdmin.from('profiles').update({
-            subscription_status: event.type === 'invoice.paid' ? 'active' : 'past_due',
-          }).eq('stripe_subscription_id', invoice.subscription)
+          if (isTest) {
+            await supabaseAdmin.from('profiles').update({
+              subscription_status: status,
+            }).eq('stripe_test_subscription_id', invoice.subscription)
+          } else {
+            await supabaseAdmin.from('profiles').update({
+              subscription_status: status,
+            }).eq('stripe_subscription_id', invoice.subscription)
+          }
         }
         break
       }

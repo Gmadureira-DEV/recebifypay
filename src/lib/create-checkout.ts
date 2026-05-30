@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { stripe } from "@/lib/stripe.server";
+import { stripe, isStripeTestMode } from "@/lib/stripe.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const VALID_PLANS = ["pro", "business"] as const;
@@ -20,7 +20,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
     // 1. Fetch current profile details
     const { data: fetchedProfile, error: profileErr } = await supabaseAdmin
       .from("profiles")
-      .select("email, stripe_customer_id")
+      .select("email, stripe_customer_id, stripe_test_customer_id")
       .eq("user_id", userId)
       .maybeSingle();
     let profile = fetchedProfile;
@@ -45,7 +45,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
       // Re-fetch the newly created profile
       const { data: newProfile, error: newErr } = await supabaseAdmin
         .from('profiles')
-        .select('email, stripe_customer_id')
+        .select('email, stripe_customer_id, stripe_test_customer_id')
         .eq('user_id', userId)
         .maybeSingle();
 
@@ -63,12 +63,18 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
       throw new Error('Usuário não possui e-mail cadastrado.');
     }
 
-    // Resolve price ID based on selected plan
+    // Resolve price ID based on selected plan & Stripe mode
+    const isTestMode = isStripeTestMode();
     let priceId = '';
+
     if (data.plan === 'pro') {
-      priceId = process.env.STRIPE_PRICE_ID_PRO || '';
+      priceId = isTestMode
+        ? (process.env.STRIPE_TEST_PRICE_ID_PRO || process.env.STRIPE_PRICE_ID_PRO || '')
+        : (process.env.STRIPE_LIVE_PRICE_ID_PRO || process.env.STRIPE_PRICE_ID_PRO || '');
     } else if (data.plan === 'business') {
-      priceId = process.env.STRIPE_PRICE_ID_BUSINESS || '';
+      priceId = isTestMode
+        ? (process.env.STRIPE_TEST_PRICE_ID_BUSINESS || process.env.STRIPE_PRICE_ID_BUSINESS || '')
+        : (process.env.STRIPE_LIVE_PRICE_ID_BUSINESS || process.env.STRIPE_PRICE_ID_BUSINESS || '');
     }
 
     if (!priceId) {
@@ -77,7 +83,10 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
 
     // 3. Resolve or Create Stripe Customer ID
     if (!profile) return null;
-    let stripeCustomerId = profile.stripe_customer_id;
+    const isTest = isStripeTestMode();
+    const customerIdField = isTest ? 'stripe_test_customer_id' : 'stripe_customer_id';
+    let stripeCustomerId = isTest ? profile.stripe_test_customer_id : profile.stripe_customer_id;
+
     if (!stripeCustomerId) {
       const customer = await stripe.customers.create({
         email,
@@ -88,13 +97,17 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
       stripeCustomerId = customer.id;
 
       // Update customer ID in Supabase immediately
+      const updateData = isTest
+        ? { stripe_test_customer_id: stripeCustomerId }
+        : { stripe_customer_id: stripeCustomerId };
+
       const { error: updateErr } = await supabaseAdmin
         .from("profiles")
-        .update({ stripe_customer_id: stripeCustomerId })
+        .update(updateData)
         .eq("user_id", userId);
 
       if (updateErr) {
-        console.error("Erro ao salvar stripe_customer_id no Supabase:", updateErr);
+        console.error(`Erro ao salvar stripe customer ID no Supabase:`, updateErr);
       }
     }
 
