@@ -37,6 +37,7 @@ export function DashboardSidebar() {
   const email = profile?.email ?? user?.email ?? "";
   const initials = name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
   const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
+  console.log("PLAN USED BY UI", plan);
 
   const handleLogout = async () => {
     await signOut();

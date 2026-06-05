@@ -60,6 +60,7 @@ function PlanosPage() {
   }
 
   const current: PlanType = (profile?.plan as PlanType) ?? "starter";
+  console.log("PLAN USED BY UI", current);
 
   const startCheckout = useServerFn(createCheckoutSession);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);

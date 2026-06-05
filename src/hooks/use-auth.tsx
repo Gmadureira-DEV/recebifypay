@@ -27,7 +27,7 @@ type AuthCtx = {
   profile: Profile;
   loading: boolean;
   signOut: () => Promise<void>;
-  refreshProfile: () => Promise<void>;
+  refreshProfile: () => Promise<Profile | null>;
 };
 
 const Ctx = createContext<AuthCtx | undefined>(undefined);
@@ -44,7 +44,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .select("display_name, email, plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end")
       .eq("user_id", uid)
       .maybeSingle();
+    console.log("PROFILE FROM DB", data);
     setProfile((data as Profile) ?? null);
+    return data as Profile;
   };
 
   useEffect(() => {
@@ -66,15 +68,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
+    supabase.auth.getSession().then(async ({ data: { session: s } }) => {
       setSession(s);
       setUser(s?.user ?? null);
-      if (s?.user) loadProfile(s.user.id);
+      if (s?.user) {
+        await loadProfile(s.user.id);
+      }
       setLoading(false);
     });
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // Realtime subscription to profiles table for the current user
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel(`profile-sync-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "profiles",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          console.log("REALTIME PROFILE UPDATE FROM DB", payload.new);
+          setProfile(payload.new as Profile);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user]);
 
   const signOut = async () => {
     if (typeof window !== "undefined") {
@@ -85,7 +115,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const refreshProfile = async () => {
-    if (user) await loadProfile(user.id);
+    if (user) return await loadProfile(user.id);
+    return null;
   };
 
   return (

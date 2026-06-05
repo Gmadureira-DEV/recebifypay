@@ -12,7 +12,7 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function DashboardLayout() {
-  const { user, loading } = useAuth();
+  const { user, loading, refreshProfile } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -21,6 +21,28 @@ function DashboardLayout() {
       navigate({ to: "/login" });
       return;
     }
+
+    if (typeof window !== "undefined" && window.location.search.includes("checkout=success")) {
+      refreshProfile().then(() => {
+        navigate({ to: "/dashboard", replace: true });
+      });
+
+      // Poll profile for 10 seconds (every 2s) to handle Stripe webhook propagation delay
+      let attempts = 0;
+      const interval = setInterval(async () => {
+        attempts++;
+        console.log(`[Checkout Sync] Polling profile update... Attempt ${attempts}`);
+        const p = await refreshProfile();
+        if (p && p.plan && p.plan !== "starter") {
+          console.log(`[Checkout Sync] Profile successfully updated to plan: ${p.plan}. Stopping poll.`);
+          clearInterval(interval);
+        }
+        if (attempts >= 5) {
+          clearInterval(interval);
+        }
+      }, 2000);
+    }
+
     // Skip onboarding redirect during admin simulation
     if (typeof window !== "undefined" && localStorage.getItem("admin_view_user_id")) return;
     supabase
@@ -31,7 +53,7 @@ function DashboardLayout() {
       .then(({ data }) => {
         if (data && data.onboarded === false) navigate({ to: "/onboarding" });
       });
-  }, [loading, user, navigate]);
+  }, [loading, user, navigate, refreshProfile]);
 
   if (loading || !user) {
     return (
