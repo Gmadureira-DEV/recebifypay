@@ -8,6 +8,7 @@ type Profile = {
   display_name: string | null;
   email: string | null;
   plan: PlanType | null;
+  current_plan: string | null;
   business_name: string | null;
   phone: string | null;
   pix_key_type: string | null;
@@ -41,10 +42,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = async (uid: string) => {
     const { data } = await supabase
       .from("profiles")
-      .select("display_name, email, plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end")
+      .select("display_name, email, plan, current_plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id")
       .eq("user_id", uid)
       .maybeSingle();
-    console.log("PROFILE FROM DB", data);
     setProfile((data as Profile) ?? null);
     return data as Profile;
   };
@@ -95,7 +95,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           filter: `user_id=eq.${user.id}`,
         },
         (payload) => {
-          console.log("REALTIME PROFILE UPDATE FROM DB", payload.new);
           setProfile(payload.new as Profile);
         }
       )

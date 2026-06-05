@@ -47,6 +47,11 @@ function PlanosPage() {
   const { user, loading, profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
 
+  const startCheckout = useServerFn(createCheckoutSession);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const cancelSub = useServerFn(cancelSubscription);
+
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/login" });
   }, [loading, user, navigate]);
@@ -60,12 +65,6 @@ function PlanosPage() {
   }
 
   const current: PlanType = (profile?.plan as PlanType) ?? "starter";
-  console.log("PLAN USED BY UI", current);
-
-  const startCheckout = useServerFn(createCheckoutSession);
-  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
-  const [isCancelling, setIsCancelling] = useState(false);
-  const cancelSub = useServerFn(cancelSubscription);
 
   const formattedPeriodEnd = profile?.stripe_current_period_end
     ? new Date(Number(profile.stripe_current_period_end) * 1000).toLocaleDateString('pt-BR')

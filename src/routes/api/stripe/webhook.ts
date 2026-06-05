@@ -20,6 +20,7 @@ export const Route = createFileRoute('/api/stripe/webhook')({
             case 'checkout.session.completed': {
               const session = event.data.object as any
               const userId = session.metadata?.userId
+              console.log("WEBHOOK USER ID", userId);
               const plan = session.metadata?.plan || 'pro'
               const isTest = !event.livemode;
 
@@ -79,8 +80,7 @@ export const Route = createFileRoute('/api/stripe/webhook')({
                 current_plan: active ? plan : 'starter',
               };
 
-              console.log(`[Webhook sub.${event.type === 'customer.subscription.created' ? 'created' : 'updated'}] atualizando usuário. Data:`, updateData);
-
+              console.log("WEBHOOK USER ID", sub.metadata?.userId || sub.customer);
               if (sub.metadata?.userId) {
                 await supabaseAdmin.from('profiles').update(updateData).eq('user_id', sub.metadata.userId)
               } else {

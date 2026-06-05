@@ -39,7 +39,6 @@ function DashboardHome() {
   const fullName = profile?.display_name ?? user?.email?.split("@")[0] ?? "por aí";
   const firstName = fullName.split(" ")[0];
   const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
-  console.log("PLAN USED BY UI", plan);
 
   const [charges, setCharges] = useState<Charge[]>([]);
 
