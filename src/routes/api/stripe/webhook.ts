@@ -43,8 +43,7 @@ export const Route = createFileRoute('/api/stripe/webhook')({
               break
             }
             case 'customer.subscription.created':
-            case 'customer.subscription.updated':
-            case 'customer.subscription.deleted': {
+            case 'customer.subscription.updated': {
               const sub = event.data.object as any
               const priceId = sub.items?.data?.[0]?.price?.id;
               const isPro = priceId === process.env.STRIPE_LIVE_PRICE_ID_PRO ||
@@ -62,17 +61,58 @@ export const Route = createFileRoute('/api/stripe/webhook')({
 
               const isTest = !event.livemode;
 
+              const statusToSave = sub.cancel_at_period_end ? 'canceled' : sub.status;
+
               const updateData = isTest ? {
                 stripe_test_subscription_id: sub.id,
-                subscription_status: sub.status,
+                subscription_status: statusToSave,
+                cancel_at_period_end: sub.cancel_at_period_end,
+                stripe_current_period_end: String(sub.current_period_end),
                 plan: active ? plan : 'starter',
                 current_plan: active ? plan : 'starter',
               } : {
                 stripe_subscription_id: sub.id,
-                subscription_status: sub.status,
+                subscription_status: statusToSave,
+                cancel_at_period_end: sub.cancel_at_period_end,
+                stripe_current_period_end: String(sub.current_period_end),
                 plan: active ? plan : 'starter',
                 current_plan: active ? plan : 'starter',
               };
+
+              console.log(`[Webhook sub.${event.type === 'customer.subscription.created' ? 'created' : 'updated'}] atualizando usuário. Data:`, updateData);
+
+              if (sub.metadata?.userId) {
+                await supabaseAdmin.from('profiles').update(updateData).eq('user_id', sub.metadata.userId)
+              } else {
+                if (isTest) {
+                  await supabaseAdmin.from('profiles').update(updateData).eq('stripe_test_customer_id', sub.customer)
+                } else {
+                  await supabaseAdmin.from('profiles').update(updateData).eq('stripe_customer_id', sub.customer)
+                }
+              }
+              break
+            }
+            case 'customer.subscription.deleted': {
+              const sub = event.data.object as any
+              const isTest = !event.livemode;
+
+              const updateData = isTest ? {
+                plan: 'starter',
+                current_plan: 'starter',
+                subscription_status: 'inactive',
+                cancel_at_period_end: false,
+                stripe_test_subscription_id: null,
+                stripe_current_period_end: null,
+              } : {
+                plan: 'starter',
+                current_plan: 'starter',
+                subscription_status: 'inactive',
+                cancel_at_period_end: false,
+                stripe_subscription_id: null,
+                stripe_current_period_end: null,
+              };
+
+              console.log(`[Webhook sub.deleted] limpando assinatura. Data:`, updateData);
 
               if (sub.metadata?.userId) {
                 await supabaseAdmin.from('profiles').update(updateData).eq('user_id', sub.metadata.userId)

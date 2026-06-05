@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { DashboardSidebar } from "@/components/dashboard/Sidebar";
 import { DashboardFooter } from "@/components/dashboard/Footer";
 import { DashboardHeader } from "@/components/dashboard/Header";
@@ -11,6 +11,15 @@ import { useAuth, type PlanType } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { createCheckoutSession } from "@/lib/create-checkout";
+import { cancelSubscription } from "@/lib/cancel-subscription";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/planos")({
   component: PlanosPage,
@@ -53,6 +62,35 @@ function PlanosPage() {
   const current: PlanType = (profile?.plan as PlanType) ?? "starter";
 
   const startCheckout = useServerFn(createCheckoutSession);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const cancelSub = useServerFn(cancelSubscription);
+
+  const formattedPeriodEnd = profile?.stripe_current_period_end
+    ? new Date(Number(profile.stripe_current_period_end) * 1000).toLocaleDateString('pt-BR')
+    : '';
+
+  const handleCancelSubscription = async () => {
+    setIsCancelling(true);
+    try {
+      const result = await cancelSub();
+      if (result?.success) {
+        toast.success(
+          `Assinatura cancelada com sucesso. Você continuará com acesso ao plano ${current === "pro" ? "Pro" : "Business"} até o final do período já pago.`,
+          { duration: 8000 }
+        );
+        setIsCancelModalOpen(false);
+        await refreshProfile();
+      } else {
+        toast.error(result?.message || "Ocorreu um erro ao cancelar a assinatura.");
+      }
+    } catch (err: any) {
+      console.error("[Cancel Client Error]", err);
+      toast.error(err.message || "Erro ao cancelar assinatura.");
+    } finally {
+      setIsCancelling(false);
+    }
+  };
 
   const handleSelect = async (planId: PlanType) => {
     if (planId === current) return;
@@ -102,9 +140,15 @@ function PlanosPage() {
                     }`}
                   >
                     {isCurrent && (
-                      <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 gradient-primary text-primary-foreground gap-1">
-                        <Sparkles className="h-3 w-3" /> Seu plano atual
-                      </Badge>
+                      profile?.cancel_at_period_end ? (
+                        <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-500 text-white gap-1 hover:bg-amber-600 border-0">
+                          Cancelamento agendado
+                        </Badge>
+                      ) : (
+                        <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 gradient-primary text-primary-foreground gap-1">
+                          <Sparkles className="h-3 w-3" /> Seu plano atual
+                        </Badge>
+                      )
                     )}
                     {!isCurrent && p.highlight && (
                       <Badge className="absolute -top-3 left-1/2 -translate-x-1/2" variant="secondary">
@@ -131,14 +175,76 @@ function PlanosPage() {
                       className={`mt-7 ${isUpgrade ? "gradient-primary text-primary-foreground" : ""}`}
                       variant={isCurrent ? "outline" : isUpgrade ? "default" : "outline"}
                     >
-                      {isCurrent ? "Plano atual" : isUpgrade ? "Fazer upgrade" : "Mudar para este plano"}
+                      {isCurrent 
+                        ? (profile?.cancel_at_period_end 
+                            ? `Ativo até ${formattedPeriodEnd}` 
+                            : "Plano atual") 
+                        : isUpgrade 
+                          ? "Fazer upgrade" 
+                          : "Mudar para este plano"}
                     </Button>
+                    {isCurrent && current !== "starter" && !profile?.cancel_at_period_end && (
+                      <Button
+                        onClick={() => setIsCancelModalOpen(true)}
+                        variant="ghost"
+                        className="mt-2 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                      >
+                        Cancelar Assinatura
+                      </Button>
+                    )}
                   </Card>
                 );
               })}
             </div>
           </div>
         </div>
+
+        <Dialog open={isCancelModalOpen} onOpenChange={setIsCancelModalOpen}>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Confirmar Cancelamento</DialogTitle>
+              <DialogDescription>
+                Você está prestes a agendar o cancelamento da sua assinatura.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4 text-sm">
+              <div>
+                <p className="font-semibold text-muted-foreground">Plano Atual</p>
+                <p className="text-base font-bold text-foreground capitalize">
+                  {current === "pro" ? "Pro" : current === "business" ? "Business" : current}
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold text-muted-foreground">Término do Ciclo Pago</p>
+                <p className="text-base font-bold text-foreground">
+                  {formattedPeriodEnd || "Carregando data..."}
+                </p>
+              </div>
+              <div className="rounded-lg bg-amber-500/10 p-3.5 border border-amber-500/20 text-amber-600 dark:text-amber-500">
+                <p className="font-medium leading-relaxed">
+                  Aviso: O seu acesso aos recursos do plano {current === "pro" ? "Pro" : "Business"} permanecerá ativo até o final do período já pago ({formattedPeriodEnd}). Após essa data, nenhuma cobrança adicional será feita e sua conta retornará ao plano Starter.
+                </p>
+              </div>
+            </div>
+            <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setIsCancelModalOpen(false)}
+                disabled={isCancelling}
+              >
+                Voltar
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={handleCancelSubscription}
+                disabled={isCancelling}
+              >
+                {isCancelling ? "Cancelando..." : "Confirmar Cancelamento"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         <DashboardFooter />
       </main>
     </div>

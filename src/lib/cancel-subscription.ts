@@ -1,0 +1,77 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { stripe, isStripeTestMode } from "@/lib/stripe.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+export const cancelSubscription = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const userId = context.userId;
+
+    // 1. Fetch user's profile to get stripe subscription ID
+    const { data: profile, error: profileErr } = await supabaseAdmin
+      .from("profiles")
+      .select("stripe_subscription_id, stripe_test_subscription_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (profileErr || !profile) {
+      console.error("[Cancel Sub] Profile fetch error:", profileErr);
+      throw new Error("Não foi possível carregar as informações do seu perfil.");
+    }
+
+    const isTest = isStripeTestMode();
+    const subscriptionId = isTest 
+      ? profile.stripe_test_subscription_id 
+      : profile.stripe_subscription_id;
+
+    if (!subscriptionId) {
+      throw new Error("Nenhuma assinatura ativa encontrada para este usuário.");
+    }
+
+    console.log(`[Cancel Sub] Iniciar cancelamento. Usuário: ${userId}, Subscription ID: ${subscriptionId}, Modo Teste: ${isTest}`);
+
+    // 2. Cancel subscription on Stripe (cancel_at_period_end = true)
+    let stripeResult;
+    try {
+      stripeResult = await stripe.subscriptions.update(subscriptionId, {
+        cancel_at_period_end: true,
+      });
+      console.log(`[Cancel Sub] Stripe cancelamento realizado:`, {
+        id: stripeResult.id,
+        status: stripeResult.status,
+        cancel_at_period_end: stripeResult.cancel_at_period_end,
+        current_period_end: stripeResult.current_period_end,
+      });
+    } catch (err: any) {
+      console.error("[Cancel Sub] Stripe API Error:", err);
+      throw new Error(err.message || "Erro de comunicação com a Stripe.");
+    }
+
+    // 3. Update profile in Supabase
+    const { data: updateData, error: updateErr } = await supabaseAdmin
+      .from("profiles")
+      .update({
+        subscription_status: "canceled",
+        cancel_at_period_end: true,
+      })
+      .eq("user_id", userId)
+      .select()
+      .maybeSingle();
+
+    if (updateErr) {
+      console.error("[Cancel Sub] Supabase update error:", updateErr);
+      throw new Error("Assinatura cancelada na Stripe, mas falhou ao atualizar o banco de dados local.");
+    }
+
+    console.log(`[Cancel Sub] Sucesso no Supabase. Perfil atualizado:`, {
+      user_id: updateData.user_id,
+      subscription_status: updateData.subscription_status,
+      cancel_at_period_end: updateData.cancel_at_period_end,
+    });
+
+    return {
+      success: true,
+      message: "Assinatura cancelada com sucesso.",
+    };
+  });

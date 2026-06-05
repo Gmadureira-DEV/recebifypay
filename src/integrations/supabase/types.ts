@@ -34,6 +34,7 @@ export interface Database {
           current_plan: string | null
           stripe_test_customer_id: string | null
           stripe_test_subscription_id: string | null
+          cancel_at_period_end: boolean | null
         }
         Insert: {
           user_id: string
@@ -57,6 +58,7 @@ export interface Database {
           current_plan?: string | null
           stripe_test_customer_id?: string | null
           stripe_test_subscription_id?: string | null
+          cancel_at_period_end?: boolean | null
         }
         Update: {
           user_id?: string
@@ -82,6 +84,7 @@ export interface Database {
           current_plan?: string | null
           stripe_test_customer_id?: string | null
           stripe_test_subscription_id?: string | null
+          cancel_at_period_end?: boolean | null
         }
         Relationships: []
       }
