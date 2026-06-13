@@ -1,4 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { canAccessFeatureServer } from "@/lib/gating.server";
+
 
 // Normalizes & validates Brazilian numbers (55 + DDD + number)
 export function validateBrazilianPhone(phone: string): string {
@@ -281,7 +283,7 @@ async function logMessage(
 
 export async function getWhatsAppInstanceStatus(
   userId: string
-): Promise<{ status: "connected" | "disconnected"; qrcode?: string; error?: string }> {
+): Promise<{ status: "connected" | "disconnected" | "connecting"; qrcode?: string; error?: string }> {
   const apiUrl = process.env.EVOLUTION_API_URL;
   const apiKey = process.env.EVOLUTION_API_KEY;
   if (!apiUrl || !apiKey) {
@@ -290,8 +292,14 @@ export async function getWhatsAppInstanceStatus(
 
   const instanceName = `recebify_${userId.replace(/-/g, "_")}`;
 
+  // Verify feature access (connect_whatsapp) before proceeding
+  const hasFeature = await canAccessFeatureServer(userId, "connect_whatsapp");
+  if (!hasFeature) {
+    return { status: "disconnected", error: "Plano não permite conectar WhatsApp." };
+  }
+
   try {
-    // 1. Check connection state
+    // 1. Check connection state on Evolution API
     const stateRes = await fetch(`${apiUrl}/instance/connectionState/${instanceName}`, {
       method: "GET",
       headers: { "apikey": apiKey }
@@ -299,6 +307,7 @@ export async function getWhatsAppInstanceStatus(
 
     if (stateRes.status === 404) {
       // Instance does not exist, let's create it
+      console.log(`[WhatsApp Server] Creating instance for tenant ${userId}: ${instanceName}`);
       const createRes = await fetch(`${apiUrl}/instance/create`, {
         method: "POST",
         headers: {
@@ -307,7 +316,7 @@ export async function getWhatsAppInstanceStatus(
         },
         body: JSON.stringify({
           instanceName,
-          token: userId,
+          integration: "WHATSAPP-BAILEYS",
           qrcode: true
         })
       });
@@ -319,13 +328,39 @@ export async function getWhatsAppInstanceStatus(
     } else if (stateRes.ok) {
       const stateData = await stateRes.json();
       const state = stateData?.instance?.state || stateData?.state;
+      
       if (state === "open" || state === "CONNECTED") {
         await updateWhatsAppConnectionStatus(userId, instanceName, "connected");
         return { status: "connected" };
       }
+      // Se estiver no estado connecting/CONNECTING, registramos no banco, mas não abortamos aqui.
+      // Permitimos que tente obter o QR Code para pareamento.
+      if (state === "connecting" || state === "CONNECTING") {
+        await updateWhatsAppConnectionStatus(userId, instanceName, "connecting");
+      }
     }
 
-    // 2. Fetch QR Code since it is not open/connected
+    // 2. If disconnected, check database cache to prevent rapid API calls
+    const { data: connection } = await supabaseAdmin
+      .from("whatsapp_connections")
+      .select("token, status")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (connection?.token) {
+      try {
+        const cache = JSON.parse(connection.token);
+        if (cache?.qrcode && cache?.expiresAt && cache.expiresAt > Date.now()) {
+          console.log(`[WhatsApp Server] Serving cached QR Code for tenant ${userId}`);
+          return { status: "disconnected", qrcode: cache.qrcode };
+        }
+      } catch (e) {
+        // Invalid json, ignore cache
+      }
+    }
+
+    // 3. Fetch QR Code since it is not connected/connecting and cache is expired/missing
+    console.log(`[WhatsApp Server] Fetching fresh QR Code from Evolution API for tenant ${userId}`);
     const connectRes = await fetch(`${apiUrl}/instance/connect/${instanceName}`, {
       method: "GET",
       headers: { "apikey": apiKey }
@@ -333,6 +368,11 @@ export async function getWhatsAppInstanceStatus(
 
     if (!connectRes.ok) {
       const txt = await connectRes.text();
+      const txtLower = txt.toLowerCase();
+      // Se a falha for porque já está conectando, conectada ou processando, retornamos status "connecting"
+      if (txtLower.includes("connecting") || txtLower.includes("already") || txtLower.includes("connected")) {
+        return { status: "connecting" };
+      }
       return { status: "disconnected", error: `Failed to fetch QR Code: ${txt}` };
     }
 
@@ -346,18 +386,83 @@ export async function getWhatsAppInstanceStatus(
       qrCodeBase64 = connectData.code;
     }
 
-    await updateWhatsAppConnectionStatus(userId, instanceName, "disconnected");
+    // Cache QR code in database for 40 seconds
+    const cachePayload = JSON.stringify({
+      qrcode: qrCodeBase64,
+      expiresAt: Date.now() + 40000 // 40 seconds validity
+    });
+
+    await updateWhatsAppConnectionStatus(userId, instanceName, "disconnected", cachePayload);
     return { status: "disconnected", qrcode: qrCodeBase64 };
   } catch (err: any) {
-    console.error("Error in getWhatsAppInstanceStatus:", err);
+    console.error(`Error in getWhatsAppInstanceStatus for tenant ${userId}:`, err);
     return { status: "disconnected", error: err.message };
+  }
+}
+
+export async function disconnectWhatsApp(
+  userId: string
+): Promise<{ success: boolean; error?: string }> {
+  const apiUrl = process.env.EVOLUTION_API_URL;
+  const apiKey = process.env.EVOLUTION_API_KEY;
+  if (!apiUrl || !apiKey) {
+    return { success: false, error: "WhatsApp API is not configured on the server." };
+  }
+
+  const instanceName = `recebify_${userId.replace(/-/g, "_")}`;
+  console.log(`[WhatsApp Server] Disconnecting/Deleting instance for tenant ${userId}`);
+
+  try {
+    // 1. Try to log out the instance first to notify WhatsApp
+    try {
+      await fetch(`${apiUrl}/instance/logout/${instanceName}`, {
+        method: "DELETE",
+        headers: { "apikey": apiKey }
+      });
+    } catch (e) {
+      // Ignore logout errors if session is already dead
+    }
+
+    // 2. Delete the instance completely to ensure clean state
+    const deleteRes = await fetch(`${apiUrl}/instance/delete/${instanceName}`, {
+      method: "DELETE",
+      headers: { "apikey": apiKey }
+    });
+
+    if (!deleteRes.ok && deleteRes.status !== 404) {
+      const txt = await deleteRes.text();
+      console.warn(`[WhatsApp Server] Delete warning for ${instanceName}: ${txt}`);
+    }
+
+    // 3. Clear database connection details
+    await supabaseAdmin
+      .from("profiles")
+      .update({ whatsapp_connected: false })
+      .eq("user_id", userId);
+
+    await supabaseAdmin
+      .from("whatsapp_connections")
+      .update({
+        status: "disconnected",
+        connected_at: null,
+        phone: null,
+        phone_number: null,
+        token: null // clears cached qr code too
+      })
+      .eq("user_id", userId);
+
+    return { success: true };
+  } catch (err: any) {
+    console.error(`Error disconnecting WhatsApp for tenant ${userId}:`, err);
+    return { success: false, error: err.message };
   }
 }
 
 async function updateWhatsAppConnectionStatus(
   userId: string,
   instanceName: string,
-  status: "connected" | "disconnected"
+  status: "connected" | "disconnected" | "connecting",
+  cacheToken: string | null = null
 ) {
   try {
     // Update profile
@@ -374,13 +479,17 @@ async function updateWhatsAppConnectionStatus(
       .maybeSingle();
 
     if (existing) {
+      const updatePayload: any = {
+        status,
+        instance_id: instanceName,
+        connected_at: status === "connected" ? new Date().toISOString() : null
+      };
+      if (cacheToken !== null || status === "connected") {
+        updatePayload.token = cacheToken; // store qr code or clear it
+      }
       await supabaseAdmin
         .from("whatsapp_connections")
-        .update({
-          status,
-          instance_id: instanceName,
-          connected_at: status === "connected" ? new Date().toISOString() : null
-        })
+        .update(updatePayload)
         .eq("user_id", userId);
     } else {
       await supabaseAdmin
@@ -389,10 +498,23 @@ async function updateWhatsAppConnectionStatus(
           user_id: userId,
           instance_id: instanceName,
           status,
+          token: cacheToken,
           connected_at: status === "connected" ? new Date().toISOString() : null
         });
     }
   } catch (err) {
     console.error("DB update of whatsapp connection status failed:", err);
   }
+}
+
+// -------------------------------------------------------------------
+// New function: initiate WhatsApp connection and return QR code for UI
+// -------------------------------------------------------------------
+export async function connectWhatsApp(userId: string): Promise<{ qrcode: string; error?: string }> {
+  // Directly reuse the logic from getWhatsAppInstanceStatus which handles QR creation & caching
+  const res = await getWhatsAppInstanceStatus(userId);
+  if (res.error) {
+    return { qrcode: "", error: res.error };
+  }
+  return { qrcode: res.qrcode || "" };
 }

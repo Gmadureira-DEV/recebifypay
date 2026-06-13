@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { sendWhatsAppMessage, getWhatsAppInstanceStatus } from "@/lib/server/whatsapp.server";
+import { sendWhatsAppMessage, getWhatsAppInstanceStatus, disconnectWhatsApp } from "@/lib/server/whatsapp.server";
 
 export const sendWhatsAppServerFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -30,3 +30,10 @@ export const getWhatsAppStatusFn = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     return await getWhatsAppInstanceStatus(context.userId);
   });
+
+export const disconnectWhatsAppFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    return await disconnectWhatsApp(context.userId);
+  });
+

@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { CheckCircle2, MessageCircle, CreditCard, QrCode, Users, Lock, Trash2, Palette } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CheckCircle2, MessageCircle, CreditCard, QrCode, Users, Lock, Trash2, Palette, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -24,6 +25,7 @@ import {
   saveCustomPaymentPageServerFn
 } from "@/lib/company";
 import { canAccessFeatureClient } from "@/lib/gating";
+import { getWhatsAppStatusFn, disconnectWhatsAppFn } from "@/lib/whatsapp";
 
 export const Route = createFileRoute("/dashboard/configuracoes")({
   component: ConfigPage,
@@ -53,6 +55,82 @@ function ConfigPage() {
   const [pixKey, setPixKey] = useState("");
   const [defaultMessageTemplate, setDefaultMessageTemplate] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // WhatsApp connection modal states
+  const [whatsappModalOpen, setWhatsappModalOpen] = useState(false);
+  const [whatsappStatus, setWhatsappStatus] = useState<"connected" | "disconnected" | "connecting">("disconnected");
+  const [whatsappQr, setWhatsappQr] = useState<string | null>(null);
+  const [whatsappLoading, setWhatsappLoading] = useState(false);
+  const [whatsappError, setWhatsappError] = useState<string | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
+
+  const getWhatsAppStatus = useServerFn(getWhatsAppStatusFn);
+  const disconnectWhatsApp = useServerFn(disconnectWhatsAppFn);
+
+  // Poll status when modal is open and not connected
+  useEffect(() => {
+    if (!whatsappModalOpen || whatsappStatus === "connected" || disconnecting) return;
+
+    let active = true;
+    const fetchStatus = async () => {
+      try {
+        const res = await getWhatsAppStatus();
+        if (!active) return;
+        
+        if (res.error) {
+          setWhatsappError(res.error);
+          return;
+        }
+
+        setWhatsappStatus(res.status);
+        if (res.status === "connected") {
+          setWhatsappQr(null);
+          setWhatsappError(null);
+          refreshProfile(); // refresh local profile state to show connected on settings card
+        } else {
+          if (res.qrcode) {
+            setWhatsappQr(res.qrcode);
+          }
+          setWhatsappError(null);
+        }
+      } catch (err: any) {
+        if (!active) return;
+        setWhatsappError(err.message || "Erro de conexão com o servidor.");
+      }
+    };
+
+    fetchStatus();
+    const interval = setInterval(fetchStatus, 3000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [whatsappModalOpen, whatsappStatus, disconnecting]);
+
+  const handleDisconnectWhatsApp = async () => {
+    if (!confirm("Tem certeza que deseja desconectar o WhatsApp atual? Isso irá invalidar a conexão e parar os disparos até que você conecte novamente.")) {
+      return;
+    }
+    setDisconnecting(true);
+    setWhatsappLoading(true);
+    try {
+      const res = await disconnectWhatsApp();
+      if (res.error) {
+        toast.error("Erro ao desconectar: " + res.error);
+      } else {
+        toast.success("WhatsApp desconectado com sucesso!");
+        setWhatsappStatus("disconnected");
+        setWhatsappQr(null);
+        refreshProfile();
+      }
+    } catch (err: any) {
+      toast.error("Erro de rede ao desconectar.");
+    } finally {
+      setDisconnecting(false);
+      setWhatsappLoading(false);
+    }
+  };
 
   // Company settings states
   const getCompanySettings = useServerFn(getCompanySettingsServerFn);
@@ -367,8 +445,9 @@ function ConfigPage() {
           <IntegrationCard
             icon={MessageCircle}
             title="WhatsApp"
-            desc={profile?.whatsapp_connected ? "Conectado no onboarding" : "Conecte no onboarding ou em breve aqui"}
+            desc={profile?.whatsapp_connected ? "Seu número está ativo e enviando cobranças." : "Conecte seu WhatsApp para enviar mensagens automáticas."}
             connected={!!profile?.whatsapp_connected}
+            onManage={() => setWhatsappModalOpen(true)}
           />
           <IntegrationCard
             icon={CreditCard}
@@ -666,32 +745,124 @@ function ConfigPage() {
           )}
         </Card>
       </div>
+
+      <Dialog open={whatsappModalOpen} onOpenChange={(open) => {
+        setWhatsappModalOpen(open);
+        if (!open) {
+          // Clean states when modal closes
+          setWhatsappQr(null);
+          setWhatsappError(null);
+        }
+      }}>
+        <DialogContent className="sm:max-w-[450px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-display text-base font-semibold">
+              <MessageCircle className="h-5 w-5 text-primary" /> Conexão do WhatsApp
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="py-6 flex flex-col items-center justify-center text-center">
+            {disconnecting ? (
+              <div className="space-y-3 py-4">
+                <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
+                <p className="text-sm font-medium">Desconectando número atual...</p>
+                <p className="text-xs text-muted-foreground">Limpando a sessão na API...</p>
+              </div>
+            ) : profile?.whatsapp_connected ? (
+              <div className="space-y-4 w-full">
+                <div className="mx-auto h-16 w-16 bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center">
+                  <CheckCircle2 className="h-10 w-10" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-base text-foreground">WhatsApp Conectado!</h3>
+                  <p className="text-xs text-muted-foreground mt-1 px-4">
+                    Sua conta de WhatsApp está ativa e pronta para enviar cobranças automáticas para seus clientes.
+                  </p>
+                </div>
+                <div className="pt-4 border-t w-full">
+                  <Button 
+                    variant="destructive" 
+                    onClick={handleDisconnectWhatsApp}
+                    className="w-full flex items-center justify-center gap-1.5 font-medium shadow-soft text-xs cursor-pointer"
+                    disabled={whatsappLoading}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Desconectar WhatsApp (Trocar Número)
+                  </Button>
+                </div>
+              </div>
+            ) : whatsappStatus === "connecting" ? (
+              <div className="space-y-3 py-4">
+                <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
+                <p className="text-sm font-medium">Estabelecendo conexão...</p>
+                <p className="text-xs text-muted-foreground">Aguarde enquanto autenticamos o aparelho.</p>
+              </div>
+            ) : (
+              <div className="space-y-4 w-full">
+                <div className="text-xs text-muted-foreground px-2">
+                  Abra o WhatsApp no seu celular, vá em <strong>Aparelhos conectados</strong> &gt; <strong>Conectar um aparelho</strong> e aponte a câmera para o QR Code abaixo.
+                </div>
+
+                {whatsappError && (
+                  <div className="p-3 bg-destructive/10 text-destructive text-xs rounded-lg border border-destructive/20 font-medium">
+                    {whatsappError}
+                  </div>
+                )}
+
+                <div className="relative mx-auto border rounded-xl p-3 bg-white shadow-soft flex items-center justify-center min-h-[200px] min-w-[200px]">
+                  {whatsappQr ? (
+                    <img src={whatsappQr} alt="WhatsApp QR Code" className="h-[200px] w-[200px] object-contain rounded-md" />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-2 py-8">
+                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                      <span className="text-[10px] text-muted-foreground font-medium">Gerando QR Code...</span>
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-[10px] text-muted-foreground italic">
+                  O QR code expira e se renova automaticamente a cada 40 segundos para sua segurança.
+                </p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
 
-function IntegrationCard({ icon: Icon, title, desc, connected }: {
+function IntegrationCard({ icon: Icon, title, desc, connected, onManage }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   desc: string;
   connected: boolean;
+  onManage?: () => void;
 }) {
   return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between">
-        <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
-          <Icon className="h-5 w-5" />
+    <Card className="p-5 flex flex-col justify-between">
+      <div>
+        <div className="flex items-start justify-between">
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Icon className="h-5 w-5" />
+          </div>
+          {connected && (
+            <Badge variant="secondary" className="gap-1 bg-primary/10 text-primary border-primary/20 bg-emerald-50 text-emerald-700 border-emerald-200">
+              <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Ativo
+            </Badge>
+          )}
         </div>
-        {connected && (
-          <Badge variant="secondary" className="gap-1 bg-primary/10 text-primary border-primary/20">
-            <CheckCircle2 className="h-3 w-3" /> Conectado
-          </Badge>
-        )}
+        <p className="mt-4 font-semibold">{title}</p>
+        <p className="text-xs text-muted-foreground mt-1">{desc}</p>
       </div>
-      <p className="mt-4 font-semibold">{title}</p>
-      <p className="text-xs text-muted-foreground">{desc}</p>
-      <Button variant="outline" size="sm" className="mt-4 w-full" disabled={!connected}>
-        Gerenciar
+      <Button 
+        variant="outline" 
+        size="sm" 
+        className="mt-4 w-full cursor-pointer hover:bg-primary/5 transition-all" 
+        onClick={onManage}
+        disabled={!onManage}
+      >
+        {connected ? "Gerenciar" : "Conectar"}
       </Button>
     </Card>
   );

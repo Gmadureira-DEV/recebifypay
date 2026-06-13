@@ -247,9 +247,12 @@ function ClientesPage() {
 
   const addClient = async () => {
     if (!userId) return;
-    if (!form.name.trim()) return toast.error("Informe o nome do cliente.");
-    if (!form.email.trim()) return toast.error("Informe o e-mail do cliente.");
-    if (!form.phone.trim()) return toast.error("Informe o telefone do cliente.");
+    const nameTrimmed = form.name.trim();
+    const phoneTrimmed = form.phone.trim();
+    const emailTrimmed = form.email.trim();
+
+    if (!nameTrimmed) return toast.error("Informe o nome do cliente.");
+    if (!phoneTrimmed) return toast.error("Informe o telefone do cliente.");
     if (!form.amount.trim() || isNaN(Number(form.amount))) {
       return toast.error("Informe um valor de cobrança válido.");
     }
@@ -259,12 +262,25 @@ function ClientesPage() {
     try {
       // 1. Check if client already exists under this user
       let clientId;
-      const { data: existing } = await supabase
-        .from("users_clients")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("email", form.email.trim())
-        .maybeSingle();
+      let existing = null;
+
+      if (emailTrimmed) {
+        const { data } = await supabase
+          .from("users_clients")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("email", emailTrimmed)
+          .maybeSingle();
+        existing = data;
+      } else {
+        const { data } = await supabase
+          .from("users_clients")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("phone", phoneTrimmed)
+          .maybeSingle();
+        existing = data;
+      }
 
       if (existing) {
         clientId = existing.id;
@@ -273,9 +289,9 @@ function ClientesPage() {
           .from("users_clients")
           .insert({
             user_id: userId,
-            name: form.name.trim(),
-            email: form.email.trim(),
-            phone: form.phone.trim(),
+            name: nameTrimmed,
+            email: emailTrimmed || null,
+            phone: phoneTrimmed,
           })
           .select("id")
           .single();
@@ -357,9 +373,12 @@ function ClientesPage() {
 
   const updateClient = async () => {
     if (!userId || !editingCharge) return;
-    if (!editForm.name.trim()) return toast.error("Informe o nome do cliente.");
-    if (!editForm.email.trim()) return toast.error("Informe o e-mail do cliente.");
-    if (!editForm.phone.trim()) return toast.error("Informe o telefone do cliente.");
+    const nameTrimmed = editForm.name.trim();
+    const phoneTrimmed = editForm.phone.trim();
+    const emailTrimmed = editForm.email.trim();
+
+    if (!nameTrimmed) return toast.error("Informe o nome do cliente.");
+    if (!phoneTrimmed) return toast.error("Informe o telefone do cliente.");
     if (!editForm.amount.trim() || isNaN(Number(editForm.amount))) {
       return toast.error("Informe um valor de cobrança válido.");
     }
@@ -373,9 +392,9 @@ function ClientesPage() {
         const { error: clientErr } = await supabase
           .from("users_clients")
           .update({
-            name: editForm.name.trim(),
-            email: editForm.email.trim(),
-            phone: editForm.phone.trim(),
+            name: nameTrimmed,
+            email: emailTrimmed || null,
+            phone: phoneTrimmed,
           })
           .eq("id", clientId)
           .eq("user_id", userId);

@@ -535,7 +535,7 @@ export interface Database {
           id: string
           user_id: string
           name: string
-          email: string
+          email: string | null
           phone: string
           created_at: string
         }
@@ -543,7 +543,7 @@ export interface Database {
           id?: string
           user_id: string
           name: string
-          email: string
+          email?: string | null
           phone: string
           created_at?: string
         }
@@ -551,7 +551,7 @@ export interface Database {
           id?: string
           user_id?: string
           name?: string
-          email?: string
+          email?: string | null
           phone?: string
           created_at?: string
         }

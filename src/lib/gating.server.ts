@@ -14,12 +14,17 @@ export async function canAccessFeatureServer(userId: string, featureName: Featur
 
   // Check if trial has expired for free/starter plans
   if (plan === "starter" || plan === "free") {
+    // Allow WhatsApp connection regardless of trial expiration
+    if (featureName === "connect_whatsapp") {
+      return true;
+    }
+
     const expDate = profile.trial_expiration_date
       ? new Date(profile.trial_expiration_date)
       : new Date(new Date(profile.created_at).getTime() + 15 * 24 * 60 * 60 * 1000);
       
     if (new Date() > expDate) {
-      return false; // Trial expired
+      return false; // Trial expired for other features
     }
     return FEATURES.FREE.includes(featureName as any);
   }

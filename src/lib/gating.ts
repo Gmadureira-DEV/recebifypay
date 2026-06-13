@@ -55,8 +55,12 @@ export function canAccessFeatureClient(
   
   // Free / Starter plan checks
   if (plan === "starter" || plan === "free") {
+    // Allow WhatsApp connection regardless of trial expiration
+    if (featureName === "connect_whatsapp") {
+      return true;
+    }
     if (isTrialExpired(profile)) {
-      return false; // Trial expired
+      return false; // Trial expired for other features
     }
     return FEATURES.FREE.includes(featureName as any);
   }
