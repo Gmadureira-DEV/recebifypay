@@ -68,10 +68,7 @@ async function runTest() {
       user_id: userId,
       name: testClientName,
       email: "teste@recebifypay.com",
-      phone: testPhone,
-      amount: 150.00,
-      status: "pending",
-      due_date: new Date(Date.now() + 86400000 * 5).toISOString().split("T")[0] // 5 days from now
+      phone: testPhone
     })
     .select()
     .maybeSingle();
@@ -82,6 +79,29 @@ async function runTest() {
   }
 
   console.log(`OK: Client created successfully. ID: ${client.id}`);
+
+  // Create a corresponding charge in the charges table
+  console.log(`Creating test charge for client ${client.id}...`);
+  const { data: charge, error: chargeErr } = await supabase
+    .from("charges")
+    .insert({
+      user_id: userId,
+      client_id: client.id,
+      amount: 150.00,
+      status: "pending",
+      due_date: new Date(Date.now() + 86400000 * 5).toISOString().split("T")[0] // 5 days from now
+    })
+    .select()
+    .maybeSingle();
+
+  if (chargeErr || !charge) {
+    console.error("FAIL: Creating charge failed:", chargeErr);
+    // Cleanup client first
+    await supabase.from("users_clients").delete().eq("id", client.id);
+    process.exit(1);
+  }
+
+  console.log(`OK: Charge created successfully. ID: ${charge.id}`);
 
   // 4. Send WhatsApp message
   const testMessage = "Olá! Esta é uma mensagem de teste enviada pelo RecebifyPay.";
@@ -119,7 +139,10 @@ async function runTest() {
     });
   }
 
-  // 6. Cleanup test client
+  // 6. Cleanup test client and charge
+  console.log(`Cleaning up test charge with ID ${charge.id}...`);
+  await supabase.from("charges").delete().eq("id", charge.id);
+
   console.log(`Cleaning up test client with ID ${client.id}...`);
   const { error: deleteErr } = await supabase
     .from("users_clients")

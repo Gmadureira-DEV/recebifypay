@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { createCheckoutSession } from "@/lib/create-checkout";
 import { cancelSubscription } from "@/lib/cancel-subscription";
+import { reactivateSubscription } from "@/lib/reactivate-subscription";
 import {
   Dialog,
   DialogContent,
@@ -176,6 +177,28 @@ function PlanosPage() {
     }
   };
 
+  const [isReactivating, setIsReactivating] = useState(false);
+  const reactivateSub = useServerFn(reactivateSubscription);
+
+  const handleReactivateSubscription = async () => {
+    setIsReactivating(true);
+    toast.loading("Reativando sua assinatura na Stripe...", { id: "reactivate-sub" });
+    try {
+      const result = await reactivateSub();
+      if (result?.success) {
+        toast.success("Assinatura reativada com sucesso! Seu faturamento automático foi restabelecido.", { id: "reactivate-sub" });
+        await refreshProfile();
+      } else {
+        toast.error(result?.message || "Ocorreu um erro ao reativar a assinatura.", { id: "reactivate-sub" });
+      }
+    } catch (err: any) {
+      console.error("[Reactivate Client Error]", err);
+      toast.error(err.message || "Erro ao reativar assinatura.", { id: "reactivate-sub" });
+    } finally {
+      setIsReactivating(false);
+    }
+  };
+
   const handleSelect = async (planId: PlanType) => {
     if (planId === current) return;
 
@@ -274,6 +297,16 @@ function PlanosPage() {
                         className="mt-2 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
                       >
                         Cancelar Assinatura
+                      </Button>
+                    )}
+                    {isCurrent && current !== "starter" && profile?.cancel_at_period_end && (
+                      <Button
+                        onClick={handleReactivateSubscription}
+                        disabled={isReactivating}
+                        variant="outline"
+                        className="mt-2 border-primary text-primary hover:bg-primary/10 cursor-pointer font-medium"
+                      >
+                        {isReactivating ? "Reativando..." : "Reativar assinatura"}
                       </Button>
                     )}
                   </Card>

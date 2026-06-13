@@ -229,10 +229,7 @@ function UsersTab() {
     } catch (e: any) { toast.error(e.message); }
   };
   const doSimulate = (u: UserRow) => {
-    localStorage.setItem("admin_view_user_id", u.user_id);
-    localStorage.setItem("admin_view_user_name", u.display_name ?? u.email ?? "Usuário");
-    toast.success("Simulação ativada");
-    navigate({ to: "/dashboard" });
+    toast.info("A simulação de acesso está desabilitada temporariamente para hardening de segurança multi-tenant.");
   };
   const doReset = async (u: UserRow) => {
     try { await resetOnb({ data: { targetUserId: u.user_id } }); toast.success("Onboarding resetado"); }

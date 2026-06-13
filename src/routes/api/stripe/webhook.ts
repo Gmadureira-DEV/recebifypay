@@ -45,7 +45,16 @@ export const Route = createFileRoute('/api/stripe/webhook')({
             }
             case 'customer.subscription.created':
             case 'customer.subscription.updated': {
-              const sub = event.data.object as any
+              const subEvent = event.data.object as any
+              // Fetch latest state from Stripe to resolve potential out-of-order delivery
+              let sub: any;
+              try {
+                sub = await stripe.subscriptions.retrieve(subEvent.id);
+              } catch (err) {
+                console.error("[Webhook] Failed to retrieve subscription from API, using event payload:", err);
+                sub = subEvent;
+              }
+
               const priceId = sub.items?.data?.[0]?.price?.id;
               const isPro = priceId === process.env.STRIPE_LIVE_PRICE_ID_PRO ||
                 priceId === process.env.STRIPE_TEST_PRICE_ID_PRO ||
@@ -96,6 +105,39 @@ export const Route = createFileRoute('/api/stripe/webhook')({
               const sub = event.data.object as any
               const isTest = !event.livemode;
 
+              // Validate that the subscription being deleted is the one currently saved in the database
+              // to prevent late deletion events from overwriting a newer active subscription (re-subscription)
+              const userId = sub.metadata?.userId;
+              let shouldClear = false;
+
+              if (userId) {
+                const { data: currentProfile } = await supabaseAdmin
+                  .from("profiles")
+                  .select("stripe_subscription_id, stripe_test_subscription_id")
+                  .eq("user_id", userId)
+                  .maybeSingle();
+                const savedSubId = isTest ? currentProfile?.stripe_test_subscription_id : currentProfile?.stripe_subscription_id;
+                if (savedSubId === sub.id) {
+                  shouldClear = true;
+                }
+              } else {
+                const customerId = sub.customer;
+                const { data: currentProfile } = await supabaseAdmin
+                  .from("profiles")
+                  .select("stripe_subscription_id, stripe_test_subscription_id, user_id")
+                  .eq(isTest ? "stripe_test_customer_id" : "stripe_customer_id", customerId)
+                  .maybeSingle();
+                const savedSubId = isTest ? currentProfile?.stripe_test_subscription_id : currentProfile?.stripe_subscription_id;
+                if (savedSubId === sub.id) {
+                  shouldClear = true;
+                }
+              }
+
+              if (!shouldClear) {
+                console.log(`[Webhook sub.deleted] Ignored. Subscription ID ${sub.id} is no longer the active subscription.`);
+                break;
+              }
+
               const updateData = isTest ? {
                 plan: 'starter',
                 current_plan: 'starter',
@@ -112,7 +154,7 @@ export const Route = createFileRoute('/api/stripe/webhook')({
                 stripe_current_period_end: null,
               };
 
-              console.log(`[Webhook sub.deleted] limpando assinatura. Data:`, updateData);
+              console.log(`[Webhook sub.deleted] clearing subscription. Data:`, updateData);
 
               if (sub.metadata?.userId) {
                 await supabaseAdmin.from('profiles').update(updateData).eq('user_id', sub.metadata.userId)

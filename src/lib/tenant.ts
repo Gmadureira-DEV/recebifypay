@@ -1,20 +1,39 @@
 import { supabase } from "@/integrations/supabase/client";
 
+let cachedUserId: string | null = null;
+let cachedIsAdmin: boolean | null = null;
+
 /** User id for data queries — respects admin “view as user” simulation. */
 export function getEffectiveUserId(authUserId: string | undefined): string | undefined {
   if (!authUserId) return undefined;
   if (typeof window === "undefined") return authUserId;
+
+  // If we haven't verified the role yet or user changed, do not apply simulation
+  if (cachedUserId !== authUserId || cachedIsAdmin !== true) {
+    return authUserId;
+  }
+
   const simulated = localStorage.getItem("admin_view_user_id");
   return simulated || authUserId;
 }
 
 export async function resolveEffectiveUserId(authUserId: string | undefined): Promise<string | undefined> {
-  if (!authUserId) return undefined;
+  if (!authUserId) {
+    cachedUserId = null;
+    cachedIsAdmin = null;
+    return undefined;
+  }
   if (typeof window === "undefined") return authUserId;
-  
-  const simulated = localStorage.getItem("admin_view_user_id");
-  if (!simulated) return authUserId;
-  
+
+  // Return from memory cache if already verified for this user
+  if (cachedUserId === authUserId && cachedIsAdmin !== null) {
+    if (cachedIsAdmin) {
+      const simulated = localStorage.getItem("admin_view_user_id");
+      return simulated || authUserId;
+    }
+    return authUserId;
+  }
+
   try {
     const { data, error } = await supabase
       .from("user_roles")
@@ -24,13 +43,18 @@ export async function resolveEffectiveUserId(authUserId: string | undefined): Pr
       .maybeSingle();
       
     if (!error && data?.role === "admin") {
-      return simulated;
+      cachedUserId = authUserId;
+      cachedIsAdmin = true;
+      const simulated = localStorage.getItem("admin_view_user_id");
+      return simulated || authUserId;
     }
   } catch (err) {
     console.error("Error validating admin role for user simulation:", err);
   }
   
   // If not admin or error, clean up simulation to prevent leakage
+  cachedUserId = authUserId;
+  cachedIsAdmin = false;
   localStorage.removeItem("admin_view_user_id");
   localStorage.removeItem("admin_view_user_name");
   return authUserId;

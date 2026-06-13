@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { resolveEffectiveUserId } from "@/lib/tenant";
 
 export type PlanType = "starter" | "pro" | "business";
 
@@ -46,6 +47,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const loadProfile = async (uid: string) => {
+    // Warm up the effective user simulation cache asynchronously
+    resolveEffectiveUserId(uid).catch((err) => {
+      console.error("Failed to warm up simulation cache", err);
+    });
+
     const { data } = await supabase
       .from("profiles")
       .select("display_name, email, plan, current_plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date")
