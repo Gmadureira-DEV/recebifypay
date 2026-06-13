@@ -19,6 +19,7 @@ import { getEffectiveUserId } from "@/lib/tenant";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { sendWhatsAppServerFn } from "@/lib/whatsapp";
+import { canAccessFeatureClient } from "@/lib/gating";
 
 export const Route = createFileRoute("/dashboard/clientes")({
   component: ClientesPage,
@@ -44,7 +45,7 @@ type ChargeWithClient = {
 };
 
 function ClientesPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const userId = getEffectiveUserId(user?.id);
   const [charges, setCharges] = useState<ChargeWithClient[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,6 +53,10 @@ function ClientesPage() {
   const [filter, setFilter] = useState<"all" | "pending" | "sent" | "paid" | "overdue" | "cancelled">("all");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Tags & Recurring states
+  const [clientTags, setClientTags] = useState<Record<string, string[]>>({});
+  const [recurringTemplates, setRecurringTemplates] = useState<Record<string, { amount: number; due_day: number; status: string }>>({});
 
   const sendWhatsApp = useServerFn(sendWhatsAppServerFn);
   const [billingClientId, setBillingClientId] = useState<string | null>(null);
@@ -63,6 +68,9 @@ function ClientesPage() {
     amount: "",
     due_date: "",
     status: "pending",
+    isRecurring: false,
+    due_day_recurring: "10",
+    tags: "",
   });
 
   const [editingCharge, setEditingCharge] = useState<ChargeWithClient | null>(null);
@@ -73,7 +81,14 @@ function ClientesPage() {
     amount: "",
     due_date: "",
     status: "pending",
+    isRecurring: false,
+    due_day_recurring: "10",
+    tags: "",
   });
+
+  const hasTagsAccess = canAccessFeatureClient(profile, "client_tags");
+  const hasRecurringAccess = canAccessFeatureClient(profile, "recurring_billing");
+  const hasExportAccess = canAccessFeatureClient(profile, "export_excel");
 
   const load = async () => {
     if (!userId) return;
@@ -119,6 +134,49 @@ function ClientesPage() {
 
       if (error) throw error;
       setCharges((data as any) ?? []);
+
+      // 3. Load tags for all clients
+      const { data: tagsData } = await supabase
+        .from("client_tags")
+        .select(`
+          client_id,
+          tags (
+            name
+          )
+        `);
+      
+      const tagMap: Record<string, string[]> = {};
+      if (tagsData) {
+        tagsData.forEach((item: any) => {
+          const cid = item.client_id;
+          const tagName = item.tags?.name;
+          if (cid && tagName) {
+            if (!tagMap[cid]) tagMap[cid] = [];
+            tagMap[cid].push(tagName);
+          }
+        });
+      }
+      setClientTags(tagMap);
+
+      // 4. Load recurring templates
+      const { data: recurringData } = await supabase
+        .from("recurring_templates")
+        .select("client_id, amount, due_day, status");
+
+      const recurMap: Record<string, { amount: number; due_day: number; status: string }> = {};
+      if (recurringData) {
+        recurringData.forEach((item: any) => {
+          if (item.client_id) {
+            recurMap[item.client_id] = {
+              amount: item.amount,
+              due_day: item.due_day,
+              status: item.status
+            };
+          }
+        });
+      }
+      setRecurringTemplates(recurMap);
+
     } catch (err: any) {
       console.error(err);
       toast.error("Não foi possível carregar cobranças.");
@@ -139,6 +197,53 @@ function ClientesPage() {
       return true;
     });
   }, [charges, search, filter]);
+
+  const saveClientTags = async (clientId: string, tagsString: string) => {
+    if (!userId) return;
+    // Delete existing client tags link
+    await supabase
+      .from("client_tags")
+      .delete()
+      .eq("client_id", clientId);
+
+    const tagNames = tagsString
+      .split(",")
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0);
+
+    if (tagNames.length === 0) return;
+
+    for (const name of tagNames) {
+      // Find or insert tag
+      const { data: existingTag } = await supabase
+        .from("tags")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("name", name)
+        .maybeSingle();
+
+      let tagId;
+      if (existingTag) {
+        tagId = existingTag.id;
+      } else {
+        const { data: newTag, error: insertErr } = await supabase
+          .from("tags")
+          .insert({ user_id: userId, name })
+          .select("id")
+          .single();
+        if (!insertErr && newTag) {
+          tagId = newTag.id;
+        }
+      }
+
+      // Link client to tag
+      if (tagId) {
+        await supabase
+          .from("client_tags")
+          .insert({ client_id: clientId, tag_id: tagId });
+      }
+    }
+  };
 
   const addClient = async () => {
     if (!userId) return;
@@ -194,8 +299,36 @@ function ClientesPage() {
 
       if (chargeErr) throw chargeErr;
 
+      // 3. Save tags (Pro)
+      if (hasTagsAccess && form.tags.trim()) {
+        await saveClientTags(clientId, form.tags);
+      }
+
+      // 4. Save recurring template (Business)
+      if (hasRecurringAccess && form.isRecurring) {
+        await supabase
+          .from("recurring_templates")
+          .insert({
+            user_id: userId,
+            client_id: clientId,
+            amount: Number(form.amount),
+            due_day: Number(form.due_day_recurring || 10),
+            status: "active"
+          });
+      }
+
       toast.success("Cliente e cobrança registrados com sucesso!");
-      setForm({ name: "", phone: "", email: "", amount: "", due_date: "", status: "pending" });
+      setForm({
+        name: "",
+        phone: "",
+        email: "",
+        amount: "",
+        due_date: "",
+        status: "pending",
+        isRecurring: false,
+        due_day_recurring: "10",
+        tags: ""
+      });
       setOpen(false);
       load();
     } catch (err: any) {
@@ -207,6 +340,7 @@ function ClientesPage() {
   };
 
   const startEdit = (charge: ChargeWithClient) => {
+    const clientRecur = recurringTemplates[charge.client_id || ""];
     setEditingCharge(charge);
     setEditForm({
       name: charge.users_clients?.name || "",
@@ -215,6 +349,9 @@ function ClientesPage() {
       amount: String(charge.amount),
       due_date: charge.due_date || "",
       status: charge.status,
+      isRecurring: !!clientRecur,
+      due_day_recurring: clientRecur ? String(clientRecur.due_day) : "10",
+      tags: clientTags[charge.client_id || ""]?.join(", ") || "",
     });
   };
 
@@ -230,8 +367,9 @@ function ClientesPage() {
 
     setSaving(true);
     try {
+      const clientId = editingCharge.client_id;
       // 1. Update client cadastral details
-      if (editingCharge.client_id) {
+      if (clientId) {
         const { error: clientErr } = await supabase
           .from("users_clients")
           .update({
@@ -239,10 +377,52 @@ function ClientesPage() {
             email: editForm.email.trim(),
             phone: editForm.phone.trim(),
           })
-          .eq("id", editingCharge.client_id)
+          .eq("id", clientId)
           .eq("user_id", userId);
 
         if (clientErr) throw clientErr;
+
+        // Save tags (Pro)
+        if (hasTagsAccess) {
+          await saveClientTags(clientId, editForm.tags);
+        }
+
+        // Save recurring templates (Business)
+        if (hasRecurringAccess) {
+          if (editForm.isRecurring) {
+            const { data: existingRecur } = await supabase
+              .from("recurring_templates")
+              .select("id")
+              .eq("client_id", clientId)
+              .maybeSingle();
+
+            if (existingRecur) {
+              await supabase
+                .from("recurring_templates")
+                .update({
+                  amount: Number(editForm.amount),
+                  due_day: Number(editForm.due_day_recurring || 10),
+                  status: "active"
+                })
+                .eq("id", existingRecur.id);
+            } else {
+              await supabase
+                .from("recurring_templates")
+                .insert({
+                  user_id: userId,
+                  client_id: clientId,
+                  amount: Number(editForm.amount),
+                  due_day: Number(editForm.due_day_recurring || 10),
+                  status: "active"
+                });
+            }
+          } else {
+            await supabase
+              .from("recurring_templates")
+              .delete()
+              .eq("client_id", clientId);
+          }
+        }
       }
 
       // 2. Update charge details
@@ -367,92 +547,211 @@ function ClientesPage() {
     return new Date(val).toLocaleDateString("pt-BR");
   };
 
+  const handleExportCSV = () => {
+    if (!hasExportAccess) {
+      toast.error("A exportação de dados (Excel/CSV) é exclusiva para os planos PRO e Business.");
+      return;
+    }
+
+    if (charges.length === 0) {
+      toast.error("Nenhuma cobrança para exportar.");
+      return;
+    }
+
+    const headers = ["Cliente", "Telefone", "E-mail", "Valor", "Status", "Vencimento", "Recorrente", "Tags"];
+    const rows = charges.map((c) => {
+      const isRecur = recurringTemplates[c.client_id || ""] ? "Sim" : "Não";
+      const tags = clientTags[c.client_id || ""]?.join("; ") || "";
+      return [
+        c.users_clients?.name ?? "",
+        c.users_clients?.phone ?? "",
+        c.users_clients?.email ?? "",
+        c.amount,
+        c.status,
+        c.due_date ?? "",
+        isRecur,
+        tags
+      ];
+    });
+
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+
+    const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `recebifypay_cobrancas_${new Date().toISOString().split("T")[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success("Cobranças exportadas com sucesso!");
+  };
+
   return (
     <>
       <DashboardHeader
         title="Clientes"
         subtitle={loading ? "Carregando…" : `${list.length} ${list.length === 1 ? "cobrança" : "cobranças"}`}
         action={
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" className="gradient-primary text-primary-foreground shadow-soft">
-                <Plus className="mr-1 h-4 w-4" /> Novo cliente
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
-              <DialogHeader><DialogTitle>Novo cliente e cobrança</DialogTitle></DialogHeader>
-              <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label className="text-right">Nome</Label>
-                  <Input
-                    className="col-span-3"
-                    value={form.name}
-                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="Nome completo"
-                  />
-                </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label className="text-right">E-mail</Label>
-                  <Input
-                    className="col-span-3"
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                    placeholder="cliente@email.com"
-                  />
-                </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label className="text-right">Telefone</Label>
-                  <Input
-                    className="col-span-3"
-                    value={form.phone}
-                    onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                    placeholder="DDD + número"
-                  />
-                </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label className="text-right">Valor</Label>
-                  <Input
-                    className="col-span-3"
-                    type="number"
-                    step="0.01"
-                    value={form.amount}
-                    onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
-                    placeholder="0.00"
-                  />
-                </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label className="text-right">Vencimento</Label>
-                  <Input
-                    className="col-span-3"
-                    type="date"
-                    value={form.due_date}
-                    onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value }))}
-                  />
-                </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label className="text-right">Status</Label>
-                  <select
-                    className="col-span-3 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                    value={form.status}
-                    onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
-                  >
-                    <option value="pending">Pendente</option>
-                    <option value="sent">Enviado</option>
-                    <option value="paid">Pago</option>
-                    <option value="overdue">Atrasado</option>
-                    <option value="cancelled">Cancelado</option>
-                  </select>
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-                <Button disabled={saving} onClick={addClient} className="gradient-primary text-primary-foreground">
-                  {saving ? "Salvando…" : "Salvar"}
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleExportCSV}
+              className="border-primary/40 text-primary hover:bg-primary/10 transition-all font-medium inline-flex items-center gap-1 cursor-pointer"
+            >
+              Exportar CSV
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm" className="gradient-primary text-primary-foreground shadow-soft">
+                  <Plus className="mr-1 h-4 w-4" /> Novo cliente
                 </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[500px]">
+                <DialogHeader><DialogTitle>Novo cliente e cobrança</DialogTitle></DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label className="text-right">Nome</Label>
+                    <Input
+                      className="col-span-3"
+                      value={form.name}
+                      onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                      placeholder="Nome completo"
+                    />
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label className="text-right">E-mail</Label>
+                    <Input
+                      className="col-span-3"
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                      placeholder="cliente@email.com"
+                    />
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label className="text-right">Telefone</Label>
+                    <Input
+                      className="col-span-3"
+                      value={form.phone}
+                      onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                      placeholder="DDD + número"
+                    />
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label className="text-right">Valor</Label>
+                    <Input
+                      className="col-span-3"
+                      type="number"
+                      step="0.01"
+                      value={form.amount}
+                      onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+                      placeholder="0.00"
+                    />
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label className="text-right">Vencimento</Label>
+                    <Input
+                      className="col-span-3"
+                      type="date"
+                      value={form.due_date}
+                      onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value }))}
+                    />
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label className="text-right">Status</Label>
+                    <select
+                      className="col-span-3 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                      value={form.status}
+                      onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+                    >
+                      <option value="pending">Pendente</option>
+                      <option value="sent">Enviado</option>
+                      <option value="paid">Pago</option>
+                      <option value="overdue">Atrasado</option>
+                      <option value="cancelled">Cancelado</option>
+                    </select>
+                  </div>
+
+                  {/* Visual Gating: Tags Input */}
+                  {hasTagsAccess ? (
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label className="text-right">Etiquetas</Label>
+                      <Input
+                        className="col-span-3"
+                        value={form.tags}
+                        onChange={(e) => setForm((f) => ({ ...f, tags: e.target.value }))}
+                        placeholder="VIP, Mensalista, Academia (separadas por vírgula)"
+                      />
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-4 items-center gap-4 opacity-60">
+                      <Label className="text-right">Etiquetas</Label>
+                      <Input
+                        className="col-span-3"
+                        disabled
+                        placeholder="🔒 Etiquetas (Disponível no plano PRO)"
+                      />
+                    </div>
+                  )}
+
+                  {/* Visual Gating: Recurrence Check */}
+                  {hasRecurringAccess ? (
+                    <>
+                      <div className="grid grid-cols-4 items-center gap-4">
+                        <Label className="text-right">Recorrente</Label>
+                        <div className="col-span-3 flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            id="isRecurring"
+                            className="h-4 w-4 rounded-sm border-primary"
+                            checked={form.isRecurring}
+                            onChange={(e) => setForm((f) => ({ ...f, isRecurring: e.target.checked }))}
+                          />
+                          <Label htmlFor="isRecurring" className="cursor-pointer text-sm">Gerar automaticamente todo mês</Label>
+                        </div>
+                      </div>
+                      {form.isRecurring && (
+                        <div className="grid grid-cols-4 items-center gap-4">
+                          <Label className="text-right">Vencimento (Dia)</Label>
+                          <Input
+                            className="col-span-3"
+                            type="number"
+                            min="1"
+                            max="31"
+                            value={form.due_day_recurring}
+                            onChange={(e) => setForm((f) => ({ ...f, due_day_recurring: e.target.value }))}
+                            placeholder="10"
+                          />
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="grid grid-cols-4 items-center gap-4 opacity-60">
+                      <Label className="text-right">Recorrente</Label>
+                      <div className="col-span-3 flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          disabled
+                          className="h-4 w-4 rounded-sm"
+                        />
+                        <Label className="text-muted-foreground text-sm">🔒 Cobrança Recorrente (Plano BUSINESS)</Label>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
+                  <Button disabled={saving} onClick={addClient} className="gradient-primary text-primary-foreground">
+                    {saving ? "Salvando…" : "Salvar"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
         }
       />
       
@@ -511,10 +810,26 @@ function ClientesPage() {
                   </TableRow>
                 ) : list.map((c) => (
                   <TableRow key={c.id}>
-                    <TableCell className="font-medium">{c.users_clients?.name ?? "—"}</TableCell>
+                    <TableCell className="font-medium">
+                      <div>{c.users_clients?.name ?? "—"}</div>
+                      {clientTags[c.client_id || ""]?.length > 0 && (
+                        <div className="flex gap-1 mt-1 flex-wrap">
+                          {clientTags[c.client_id || ""].map((tag) => (
+                            <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 py-0 bg-primary/10 text-primary border-primary/20">
+                              {tag}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{c.users_clients?.phone ?? "—"}</TableCell>
                     <TableCell className="text-muted-foreground">{c.users_clients?.email ?? "—"}</TableCell>
-                    <TableCell className="font-medium">{formatCurrency(c.amount)}</TableCell>
+                    <TableCell className="font-medium">
+                      <div>{formatCurrency(c.amount)}</div>
+                      {recurringTemplates[c.client_id || ""] && (
+                        <div className="text-[10px] text-primary font-semibold mt-0.5">Recorrência ativa (Dia {recurringTemplates[c.client_id!].due_day})</div>
+                      )}
+                    </TableCell>
                     <TableCell>
                       {c.status === "paid" && (
                         <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0 font-medium inline-flex items-center gap-1">
@@ -654,6 +969,73 @@ function ClientesPage() {
                 <option value="cancelled">Cancelado</option>
               </select>
             </div>
+
+            {/* Visual Gating: Tags Input */}
+            {hasTagsAccess ? (
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label className="text-right">Etiquetas</Label>
+                <Input
+                  className="col-span-3"
+                  value={editForm.tags}
+                  onChange={(e) => setEditForm((f) => ({ ...f, tags: e.target.value }))}
+                  placeholder="VIP, Mensalista, Academia (separadas por vírgula)"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 items-center gap-4 opacity-60">
+                <Label className="text-right">Etiquetas</Label>
+                <Input
+                  className="col-span-3"
+                  disabled
+                  placeholder="🔒 Etiquetas (Disponível no plano PRO)"
+                />
+              </div>
+            )}
+
+            {/* Visual Gating: Recurrence Check */}
+            {hasRecurringAccess ? (
+              <>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label className="text-right">Recorrente</Label>
+                  <div className="col-span-3 flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="isRecurringEdit"
+                      className="h-4 w-4 rounded-sm border-primary"
+                      checked={editForm.isRecurring}
+                      onChange={(e) => setEditForm((f) => ({ ...f, isRecurring: e.target.checked }))}
+                    />
+                    <Label htmlFor="isRecurringEdit" className="cursor-pointer text-sm">Gerar automaticamente todo mês</Label>
+                  </div>
+                </div>
+                {editForm.isRecurring && (
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label className="text-right">Vencimento (Dia)</Label>
+                    <Input
+                      className="col-span-3"
+                      type="number"
+                      min="1"
+                      max="31"
+                      value={editForm.due_day_recurring}
+                      onChange={(e) => setEditForm((f) => ({ ...f, due_day_recurring: e.target.value }))}
+                      placeholder="10"
+                    />
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="grid grid-cols-4 items-center gap-4 opacity-60">
+                <Label className="text-right">Recorrente</Label>
+                <div className="col-span-3 flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    disabled
+                    className="h-4 w-4 rounded-sm"
+                  />
+                  <Label className="text-muted-foreground text-sm">🔒 Cobrança Recorrente (Plano BUSINESS)</Label>
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditingCharge(null)}>Cancelar</Button>
@@ -666,3 +1048,4 @@ function ClientesPage() {
     </>
   );
 }
+

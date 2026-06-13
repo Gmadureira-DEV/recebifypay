@@ -5,6 +5,7 @@ import { SimulationBanner } from "@/components/dashboard/SimulationBanner";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/dashboard")({
   component: DashboardLayout,
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function DashboardLayout() {
-  const { user, loading, refreshProfile } = useAuth();
+  const { user, profile, loading, refreshProfile } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -20,6 +21,20 @@ function DashboardLayout() {
     if (!user) {
       navigate({ to: "/login" });
       return;
+    }
+
+    if (profile) {
+      const isExpired = (profile.plan === "starter" || !profile.plan) && (
+        profile.trial_expiration_date
+          ? new Date() > new Date(profile.trial_expiration_date)
+          : new Date() > new Date(new Date(profile.created_at).getTime() + 15 * 24 * 60 * 60 * 1000)
+      );
+
+      if (isExpired) {
+        toast.error("Seu período de teste de 15 dias expirou. Faça o upgrade de seu plano para continuar acessando o sistema.", { id: "trial-expired-toast" });
+        navigate({ to: "/planos" });
+        return;
+      }
     }
 
     if (typeof window !== "undefined" && window.location.search.includes("checkout=success")) {

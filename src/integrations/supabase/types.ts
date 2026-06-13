@@ -39,6 +39,7 @@ export interface Database {
           pix_key: string | null
           whatsapp_instance_name: string | null
           default_message_template: string | null
+          trial_expiration_date: string | null
         }
         Insert: {
           user_id: string
@@ -67,6 +68,7 @@ export interface Database {
           pix_key?: string | null
           whatsapp_instance_name?: string | null
           default_message_template?: string | null
+          trial_expiration_date?: string | null
         }
         Update: {
           user_id?: string
@@ -97,6 +99,7 @@ export interface Database {
           pix_key?: string | null
           whatsapp_instance_name?: string | null
           default_message_template?: string | null
+          trial_expiration_date?: string | null
         }
         Relationships: []
       }
@@ -213,6 +216,198 @@ export interface Database {
           pix_key_type?: string
           pix_key?: string
           pix_receiver_name?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      cron_locks: {
+        Row: {
+          id: string
+          created_at: string
+        }
+        Insert: {
+          id: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      team_members: {
+        Row: {
+          id: string
+          owner_id: string
+          member_id: string
+          role: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          owner_id: string
+          member_id: string
+          role: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          member_id?: string
+          role?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      recurring_templates: {
+        Row: {
+          id: string
+          user_id: string
+          client_id: string
+          amount: number
+          due_day: number
+          last_generated_month: string | null
+          status: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          client_id: string
+          amount: number
+          due_day: number
+          last_generated_month?: string | null
+          status?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          client_id?: string
+          amount?: number
+          due_day?: number
+          last_generated_month?: string | null
+          status?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_templates_client_id_fkey"
+            columns: ["client_id"]
+            referencedRelation: "users_clients"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      charge_reminder_logs: {
+        Row: {
+          id: string
+          charge_id: string
+          reminder_type: string
+          sent_at: string
+        }
+        Insert: {
+          id?: string
+          charge_id: string
+          reminder_type: string
+          sent_at?: string
+        }
+        Update: {
+          id?: string
+          charge_id?: string
+          reminder_type?: string
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "charge_reminder_logs_charge_id_fkey"
+            columns: ["charge_id"]
+            referencedRelation: "charges"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      tags: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          name?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      client_tags: {
+        Row: {
+          client_id: string
+          tag_id: string
+        }
+        Insert: {
+          client_id: string
+          tag_id: string
+        }
+        Update: {
+          client_id?: string
+          tag_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_tags_client_id_fkey"
+            columns: ["client_id"]
+            referencedRelation: "users_clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_tags_tag_id_fkey"
+            columns: ["tag_id"]
+            referencedRelation: "tags"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      custom_payment_pages: {
+        Row: {
+          id: string
+          user_id: string
+          company_name: string
+          logo_url: string | null
+          theme_color: string
+          layout: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          company_name: string
+          logo_url?: string | null
+          theme_color?: string
+          layout?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          company_name?: string
+          logo_url?: string | null
+          theme_color?: string
+          layout?: string
           created_at?: string
           updated_at?: string
         }

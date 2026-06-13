@@ -31,6 +31,7 @@ import { Route as DashboardClientesRouteImport } from './routes/dashboard.client
 import { Route as DashboardAutomacoesRouteImport } from './routes/dashboard.automacoes'
 import { Route as ApiWhatsappSendRouteImport } from './routes/api/whatsapp/send'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
+import { Route as ApiCronSendRemindersRouteImport } from './routes/api/cron/send-reminders'
 
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
@@ -142,6 +143,11 @@ const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   path: '/api/stripe/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronSendRemindersRoute = ApiCronSendRemindersRouteImport.update({
+  id: '/api/cron/send-reminders',
+  path: '/api/cron/send-reminders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -164,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/pix': typeof DashboardPixRoute
   '/dashboard/whatsapp': typeof DashboardWhatsappRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/api/cron/send-reminders': typeof ApiCronSendRemindersRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/whatsapp/send': typeof ApiWhatsappSendRoute
 }
@@ -187,6 +194,7 @@ export interface FileRoutesByTo {
   '/dashboard/pix': typeof DashboardPixRoute
   '/dashboard/whatsapp': typeof DashboardWhatsappRoute
   '/dashboard': typeof DashboardIndexRoute
+  '/api/cron/send-reminders': typeof ApiCronSendRemindersRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/whatsapp/send': typeof ApiWhatsappSendRoute
 }
@@ -212,6 +220,7 @@ export interface FileRoutesById {
   '/dashboard/pix': typeof DashboardPixRoute
   '/dashboard/whatsapp': typeof DashboardWhatsappRoute
   '/dashboard/': typeof DashboardIndexRoute
+  '/api/cron/send-reminders': typeof ApiCronSendRemindersRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/whatsapp/send': typeof ApiWhatsappSendRoute
 }
@@ -238,6 +247,7 @@ export interface FileRouteTypes {
     | '/dashboard/pix'
     | '/dashboard/whatsapp'
     | '/dashboard/'
+    | '/api/cron/send-reminders'
     | '/api/stripe/webhook'
     | '/api/whatsapp/send'
   fileRoutesByTo: FileRoutesByTo
@@ -261,6 +271,7 @@ export interface FileRouteTypes {
     | '/dashboard/pix'
     | '/dashboard/whatsapp'
     | '/dashboard'
+    | '/api/cron/send-reminders'
     | '/api/stripe/webhook'
     | '/api/whatsapp/send'
   id:
@@ -285,6 +296,7 @@ export interface FileRouteTypes {
     | '/dashboard/pix'
     | '/dashboard/whatsapp'
     | '/dashboard/'
+    | '/api/cron/send-reminders'
     | '/api/stripe/webhook'
     | '/api/whatsapp/send'
   fileRoutesById: FileRoutesById
@@ -301,6 +313,7 @@ export interface RootRouteChildren {
   PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermosRoute: typeof TermosRoute
+  ApiCronSendRemindersRoute: typeof ApiCronSendRemindersRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiWhatsappSendRoute: typeof ApiWhatsappSendRoute
 }
@@ -461,6 +474,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/send-reminders': {
+      id: '/api/cron/send-reminders'
+      path: '/api/cron/send-reminders'
+      fullPath: '/api/cron/send-reminders'
+      preLoaderRoute: typeof ApiCronSendRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -504,6 +524,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TermosRoute: TermosRoute,
+  ApiCronSendRemindersRoute: ApiCronSendRemindersRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiWhatsappSendRoute: ApiWhatsappSendRoute,
 }

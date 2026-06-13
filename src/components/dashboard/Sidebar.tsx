@@ -16,7 +16,7 @@ const items = [
 ];
 
 const planLabels: Record<PlanType, string> = {
-  starter: "Starter",
+  starter: "Teste Grátis",
   pro: "Pro",
   business: "Business",
 };
