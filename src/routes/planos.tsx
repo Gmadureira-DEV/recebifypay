@@ -21,25 +21,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+import { PLANS } from "@/lib/plans";
+
 export const Route = createFileRoute("/planos")({
   component: PlanosPage,
   head: () => ({ meta: [{ title: "Planos — Recebify Pay" }] }),
 });
 
-const plans: { id: PlanType; name: string; price: string; desc: string; features: string[]; highlight?: boolean }[] = [
-  {
-    id: "starter", name: "Starter", price: "0", desc: "Para começar a automatizar.",
-    features: ["Até 30 cobranças/mês", "1 conta WhatsApp", "Pix integrado", "IA básica de cobrança"],
-  },
-  {
-    id: "pro", name: "Pro", price: "79", desc: "Para negócios em crescimento.", highlight: true,
-    features: ["Cobranças ilimitadas", "3 contas WhatsApp", "Automações avançadas", "IA premium", "Relatórios completos"],
-  },
-  {
-    id: "business", name: "Business", price: "199", desc: "Para times e operações maiores.",
-    features: ["Tudo do Pro", "Equipe ilimitada", "API completa", "Suporte prioritário", "Gerente dedicado"],
-  },
-];
+const plans = PLANS;
 
 const order: Record<PlanType, number> = { starter: 0, pro: 1, business: 2 };
 

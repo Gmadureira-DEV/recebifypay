@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
+import { PLANS } from "@/lib/plans";
 import { Navbar } from "@/components/landing/Navbar";
 import { WhatsAppMock } from "@/components/landing/WhatsAppMock";
 import { Logo } from "@/components/Logo";
@@ -379,20 +380,14 @@ const testimonials = [
   { name: "Marcos Oliveira", role: "Studio de Pilates", city: "Campinas, SP", quote: "Em 3 semanas recuperei R$ 2.400 em cobranças que eu tinha desistido. O WhatsApp automático faz milagre." },
 ];
 
-const plans = [
-  {
-    name: "Starter", slug: "starter" as const, price: "0", desc: "Para começar a automatizar.",
-    features: ["Até 30 cobranças/mês", "1 conta WhatsApp", "Pix integrado", "IA básica de cobrança"],
-  },
-  {
-    name: "Pro", slug: "pro" as const, price: "79", desc: "Para negócios em crescimento.", highlight: true,
-    features: ["Cobranças ilimitadas", "3 contas WhatsApp", "Automações avançadas", "IA premium", "Relatórios completos"],
-  },
-  {
-    name: "Business", slug: "business" as const, price: "199", desc: "Para times e operações maiores.",
-    features: ["Tudo do Pro", "Equipe ilimitada", "API completa", "Suporte prioritário", "Gerente dedicado"],
-  },
-];
+const plans = PLANS.map(p => ({
+  name: p.name.split(" (")[0], // Clean name "Starter" instead of "Starter (Teste Grátis)"
+  slug: p.id as "starter" | "pro" | "business",
+  price: p.price,
+  desc: p.desc,
+  features: p.features,
+  highlight: p.highlight
+}));
 
 const faqs = [
   { q: "Como funciona a integração com o WhatsApp?", a: "Conectamos via WhatsApp Business API. Após criar sua conta, você escaneia um QR Code e sua conta fica vinculada em menos de 1 minuto. As cobranças saem do seu próprio número." },

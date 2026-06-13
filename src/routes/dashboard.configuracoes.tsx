@@ -220,7 +220,7 @@ function ConfigPage() {
     if (!inviteEmail.trim()) return;
     setInviting(true);
     try {
-      await addTeamMember({ email: inviteEmail.trim(), role: inviteRole });
+      await addTeamMember({ data: { email: inviteEmail.trim(), role: inviteRole } });
       toast.success("Membro adicionado com sucesso!");
       setInviteEmail("");
       // Refresh list
@@ -237,7 +237,7 @@ function ConfigPage() {
     if (!confirm("Tem certeza que deseja remover este membro da equipe?")) return;
     setRemovingId(memberId);
     try {
-      await removeTeamMember({ memberId });
+      await removeTeamMember({ data: { memberId } });
       toast.success("Membro removido.");
       setTeamMembers((prev) => prev.filter((m) => m.id !== memberId));
     } catch (err: any) {
@@ -255,10 +255,12 @@ function ConfigPage() {
     setSavingCustomPaymentPage(true);
     try {
       await saveCustomPaymentPage({
-        companyName: customCompanyName.trim(),
-        logoUrl: customLogoUrl.trim() || null,
-        themeColor: customThemeColor,
-        layout: customLayout
+        data: {
+          companyName: customCompanyName.trim(),
+          logoUrl: customLogoUrl.trim() || null,
+          themeColor: customThemeColor,
+          layout: customLayout
+        }
       });
       toast.success("Página de pagamento personalizada salva com sucesso!");
     } catch (err: any) {
