@@ -135,21 +135,23 @@ function ClientesPage() {
       if (error) throw error;
       setCharges((data as any) ?? []);
 
-      // 3. Load tags for all clients
+      // 3. Load tags for clients of this user
       const { data: tagsData } = await supabase
         .from("client_tags")
         .select(`
           client_id,
-          tags (
-            name
+          tags!inner (
+            name,
+            user_id
           )
-        `);
+        `)
+        .eq("tags.user_id", userId);
       
       const tagMap: Record<string, string[]> = {};
       if (tagsData) {
         tagsData.forEach((item: any) => {
           const cid = item.client_id;
-          const tagName = item.tags?.name;
+          const tagName = (item.tags as any)?.name;
           if (cid && tagName) {
             if (!tagMap[cid]) tagMap[cid] = [];
             tagMap[cid].push(tagName);
@@ -161,7 +163,8 @@ function ClientesPage() {
       // 4. Load recurring templates
       const { data: recurringData } = await supabase
         .from("recurring_templates")
-        .select("client_id, amount, due_day, status");
+        .select("client_id, amount, due_day, status")
+        .eq("user_id", userId);
 
       const recurMap: Record<string, { amount: number; due_day: number; status: string }> = {};
       if (recurringData) {

@@ -106,6 +106,20 @@ export async function sendWhatsAppMessage(
   let finalMessage = message;
   let finalClientId = clientId;
 
+  // Verify clientId ownership to prevent cross-tenant message mapping
+  if (clientId) {
+    const { data: clientCheck } = await supabaseAdmin
+      .from("users_clients")
+      .select("id")
+      .eq("id", clientId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    
+    if (!clientCheck) {
+      finalClientId = undefined;
+    }
+  }
+
   // --- 1. Load Dynamic Template & Variables if chargeId is provided ---
   if (chargeId) {
     try {
@@ -114,6 +128,7 @@ export async function sendWhatsAppMessage(
         .from("charges")
         .select("amount, due_date, pix_copy_paste, client_id, users_clients:client_id(name)")
         .eq("id", chargeId)
+        .eq("user_id", userId)
         .maybeSingle();
 
       if (chargeErr || !charge) {

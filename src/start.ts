@@ -8,6 +8,37 @@ const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
+const securityHeadersMiddleware = createMiddleware().server(async ({ next }) => {
+  const response = await next();
+  if (response instanceof Response) {
+    try {
+      response.headers.set(
+        "Content-Security-Policy",
+        "default-src 'self' https: http: data: blob: 'unsafe-inline' 'unsafe-eval';"
+      );
+      response.headers.set("X-Frame-Options", "DENY");
+      response.headers.set("X-Content-Type-Options", "nosniff");
+      response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    } catch (e) {
+      // Fallback if headers are immutable
+      const headers = new Headers(response.headers);
+      headers.set(
+        "Content-Security-Policy",
+        "default-src 'self' https: http: data: blob: 'unsafe-inline' 'unsafe-eval';"
+      );
+      headers.set("X-Frame-Options", "DENY");
+      headers.set("X-Content-Type-Options", "nosniff");
+      headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    }
+  }
+  return response;
+});
+
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
     return await next();
@@ -26,6 +57,6 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
 });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [csrfMiddleware, errorMiddleware],
+  requestMiddleware: [csrfMiddleware, securityHeadersMiddleware, errorMiddleware],
   functionMiddleware: [attachSupabaseAuth],
 }));
