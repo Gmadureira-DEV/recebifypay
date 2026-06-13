@@ -185,6 +185,39 @@ export interface Database {
           }
         ]
       }
+      company_settings: {
+        Row: {
+          id: string
+          user_id: string
+          company_name: string
+          pix_key_type: string
+          pix_key: string
+          pix_receiver_name: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          company_name: string
+          pix_key_type: string
+          pix_key: string
+          pix_receiver_name: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          company_name?: string
+          pix_key_type?: string
+          pix_key?: string
+          pix_receiver_name?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string

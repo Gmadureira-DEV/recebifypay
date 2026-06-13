@@ -32,7 +32,8 @@ export function formatBillingMessage(
   amount: number,
   dueDate: string,
   pixCopyPaste?: string | null,
-  pixKey?: string | null
+  pixKey?: string | null,
+  pixReceiverName?: string | null
 ): string {
   const valorStr = Number(amount).toFixed(2).replace(".", ",");
 
@@ -48,17 +49,42 @@ export function formatBillingMessage(
   if (pixCopyPaste) {
     pixInfo = `Pix Copia e Cola:\n${pixCopyPaste}`;
   } else if (pixKey) {
-    pixInfo = `Chave Pix para pagamento: ${pixKey}`;
+    if (pixReceiverName) {
+      pixInfo = `Chave Pix para pagamento: ${pixKey}\nFavorecido: ${pixReceiverName}`;
+    } else {
+      pixInfo = `Chave Pix para pagamento: ${pixKey}`;
+    }
   }
 
-  const baseTemplate = template || `Olá {cliente_nome}.\n\nAqui é {company_name}.\n\nIdentificamos uma cobrança pendente no valor de R$ {valor} com vencimento em {vencimento}.\n\n{pix_information}\n\nCaso já tenha efetuado o pagamento, desconsidere esta mensagem.\n\nAtenciosamente,\n{company_name}`;
+  const baseTemplate = template || `Olá {{nome_cliente}}.\n\nAqui é {{company_name}}.\n\nIdentificamos uma cobrança pendente no valor de R$ {{valor}} com vencimento em {{vencimento}}.\n\nChave Pix para pagamento: {{pix_key}}\nFavorecido: {{pix_receiver_name}}\n\nCaso já tenha efetuado o pagamento, desconsidere esta mensagem.\n\nAtenciosamente,\n{{company_name}}`;
 
-  return baseTemplate
+  let result = baseTemplate;
+
+  // Replace double braces
+  result = result
+    .replace(/{{nome_cliente}}/g, clientName)
+    .replace(/{{cliente_nome}}/g, clientName)
+    .replace(/{{company_name}}/g, companyName)
+    .replace(/{{nome_empresa}}/g, companyName)
+    .replace(/{{valor}}/g, valorStr)
+    .replace(/{{vencimento}}/g, vencimentoStr)
+    .replace(/{{pix_key}}/g, pixKey || "")
+    .replace(/{{pix_receiver_name}}/g, pixReceiverName || "")
+    .replace(/{{pix_information}}/g, pixInfo);
+
+  // Replace single braces (for backward compatibility)
+  result = result
+    .replace(/{nome_cliente}/g, clientName)
     .replace(/{cliente_nome}/g, clientName)
     .replace(/{company_name}/g, companyName)
+    .replace(/{nome_empresa}/g, companyName)
     .replace(/{valor}/g, valorStr)
     .replace(/{vencimento}/g, vencimentoStr)
+    .replace(/{pix_key}/g, pixKey || "")
+    .replace(/{pix_receiver_name}/g, pixReceiverName || "")
     .replace(/{pix_information}/g, pixInfo);
+
+  return result;
 }
 
 export async function sendWhatsAppMessage(
@@ -98,15 +124,23 @@ export async function sendWhatsAppMessage(
 
       const clientName = (charge.users_clients as any)?.name || "Cliente";
 
-      // Fetch user's corporate profile details
-      const { data: profile, error: profileErr } = await supabaseAdmin
+      // Fetch user's company settings
+      const { data: companySettings } = await supabaseAdmin
+        .from("company_settings")
+        .select("company_name, pix_key, pix_receiver_name")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      // Fetch user's corporate profile details (as fallback/template source)
+      const { data: profile } = await supabaseAdmin
         .from("profiles")
         .select("company_name, business_name, pix_key, pix_key_value, default_message_template")
         .eq("user_id", userId)
         .maybeSingle();
 
-      const companyName = profile?.company_name || profile?.business_name || "Nossa Empresa";
-      const pixKey = profile?.pix_key || profile?.pix_key_value || "";
+      const companyName = companySettings?.company_name || profile?.company_name || profile?.business_name || "Nossa Empresa";
+      const pixKey = companySettings?.pix_key || profile?.pix_key || profile?.pix_key_value || "";
+      const pixReceiverName = companySettings?.pix_receiver_name || "";
       const template = profile?.default_message_template || "";
 
       // Compile message using helper
@@ -117,7 +151,8 @@ export async function sendWhatsAppMessage(
         charge.amount,
         charge.due_date || "",
         charge.pix_copy_paste,
-        pixKey
+        pixKey,
+        pixReceiverName
       );
     } catch (err: any) {
       console.error("Failed to compile billing message template:", err);

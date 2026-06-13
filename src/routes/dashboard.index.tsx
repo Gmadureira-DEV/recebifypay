@@ -66,6 +66,7 @@ function DashboardHome() {
           .lt("due_date", todayStr)
           .neq("status", "paid")
           .neq("status", "canceled")
+          .neq("status", "cancelled")
           .neq("status", "overdue");
 
         // 2. Fetch the charges
@@ -89,9 +90,11 @@ function DashboardHome() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const in7 = new Date(); in7.setDate(in7.getDate() + 7);
 
-  const paidMonth = charges.filter(c => c.status === "paid" && c.paid_at && new Date(c.paid_at) >= monthStart);
-  const pending = charges.filter(c => c.status === "pending" || c.status === "sent");
-  const overdue = charges.filter(c => c.status === "overdue");
+  const paidCharges = charges.filter(c => c.status === "paid");
+  const pendingCharges = charges.filter(c => c.status === "pending" || c.status === "sent");
+  const overdueCharges = charges.filter(c => c.status === "overdue");
+  const cancelledCharges = charges.filter(c => c.status === "cancelled" || c.status === "canceled");
+
   const upcoming = charges
     .filter(c => c.due_date && (c.status === "pending" || c.status === "sent"))
     .filter(c => {
@@ -102,6 +105,17 @@ function DashboardHome() {
     .slice(0, 5);
   const recent = charges.slice(0, 5);
   const sum = (arr: Charge[]) => arr.reduce((s, c) => s + Number(c.amount), 0);
+  
+  const paidSum = sum(paidCharges);
+  const pendingSum = sum(pendingCharges);
+  const overdueSum = sum(overdueCharges);
+  
+  const valorRecebido = paidSum;
+  const valorPendente = pendingSum + overdueSum;
+  
+  const totalBase = paidSum + overdueSum + pendingSum;
+  const inadimplenciaRate = totalBase > 0 ? (overdueSum / totalBase) * 100 : 0;
+
   const starterUsed = charges.filter(c => new Date(c.created_at) >= monthStart).length;
 
   return (
@@ -118,32 +132,32 @@ function DashboardHome() {
       <div className="space-y-6 p-4 sm:p-6 lg:p-8">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Kpi 
-            label="Total a Receber" 
-            value={fmt(sum(charges.filter(c => c.status === "pending" || c.status === "sent" || c.status === "overdue")))} 
-            delta={`${charges.filter(c => c.status === "pending" || c.status === "sent" || c.status === "overdue").length} faturas`} 
-            trend="neutral" 
-            icon={Wallet} 
-          />
-          <Kpi 
-            label="Recebido no Mês" 
-            value={fmt(sum(paidMonth))} 
-            delta={`${paidMonth.length} faturas pagas`} 
+            label="Valor Recebido (Total)" 
+            value={fmt(valorRecebido)} 
+            delta={`${paidCharges.length} faturas pagas`} 
             trend="up" 
             icon={TrendingUp} 
           />
           <Kpi 
-            label="Pendentes" 
-            value={String(pending.length)} 
-            delta={`${fmt(sum(pending))} pendentes`} 
+            label="Valor Pendente (A Receber)" 
+            value={fmt(valorPendente)} 
+            delta={`${pendingCharges.length + overdueCharges.length} faturas pendentes`} 
             trend="neutral" 
-            icon={Clock} 
+            icon={Wallet} 
           />
           <Kpi 
-            label="Atrasados" 
-            value={String(overdue.length)} 
-            delta={`${fmt(sum(overdue))} atrasados`} 
-            trend="down" 
-            icon={AlertCircle} 
+            label="Taxa de Inadimplência" 
+            value={`${inadimplenciaRate.toFixed(1)}%`} 
+            delta={`${overdueCharges.length} faturas atrasadas`} 
+            trend={inadimplenciaRate > 10 ? "down" : "neutral"} 
+            icon={TrendingDown} 
+          />
+          <Kpi 
+            label="Total de Cobranças" 
+            value={String(charges.length)} 
+            delta={`${paidCharges.length} pagas, ${pendingCharges.length} pend., ${overdueCharges.length} atr., ${cancelledCharges.length} canc.`} 
+            trend="neutral" 
+            icon={Clock} 
           />
         </div>
 
@@ -278,6 +292,7 @@ export function StatusBadge({ status }: { status: string }) {
   const isPending = status === "Pendente" || status === "pending";
   const isSent = status === "Enviado" || status === "sent";
   const isOverdue = status === "Atrasado" || status === "overdue";
+  const isCancelled = status === "Cancelado" || status === "cancelled" || status === "canceled";
 
   if (isPaid) {
     return (
@@ -308,6 +323,14 @@ export function StatusBadge({ status }: { status: string }) {
       <Badge className="bg-destructive/15 text-destructive hover:bg-destructive/15 border-0 font-medium inline-flex items-center gap-1">
         <span className="h-1.5 w-1.5 rounded-full bg-destructive animate-pulse" />
         Atrasado
+      </Badge>
+    );
+  }
+  if (isCancelled) {
+    return (
+      <Badge className="bg-slate-500/15 text-slate-700 hover:bg-slate-500/15 border-0 font-medium inline-flex items-center gap-1">
+        <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
+        Cancelado
       </Badge>
     );
   }

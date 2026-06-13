@@ -13,6 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { getEffectiveUserId } from "@/lib/tenant";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { getCompanySettingsServerFn, saveCompanySettingsServerFn } from "@/lib/company";
 
 export const Route = createFileRoute("/dashboard/configuracoes")({
   component: ConfigPage,
@@ -29,6 +31,15 @@ function ConfigPage() {
   const [defaultMessageTemplate, setDefaultMessageTemplate] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // Company settings states
+  const getCompanySettings = useServerFn(getCompanySettingsServerFn);
+  const saveCompanySettings = useServerFn(saveCompanySettingsServerFn);
+  const [companyName, setCompanyName] = useState("");
+  const [pixReceiverName, setPixReceiverName] = useState("");
+  const [pixKeyType, setPixKeyType] = useState("cpf");
+  const [newPixKey, setNewPixKey] = useState("");
+  const [savingCompany, setSavingCompany] = useState(false);
+
   useEffect(() => {
     setDisplayName(profile?.display_name ?? "");
     setEmail(profile?.email ?? user?.email ?? "");
@@ -38,6 +49,24 @@ function ConfigPage() {
     setDefaultMessageTemplate(profile?.default_message_template ?? "");
   }, [profile, user]);
 
+  useEffect(() => {
+    if (!userId) return;
+    const fetchCompanySettings = async () => {
+      try {
+        const settings = await getCompanySettings({});
+        if (settings) {
+          setCompanyName(settings.company_name);
+          setPixReceiverName(settings.pix_receiver_name);
+          setPixKeyType(settings.pix_key_type);
+          setNewPixKey(settings.pix_key);
+        }
+      } catch (err) {
+        console.error("Erro ao carregar configurações de recebimento:", err);
+      }
+    };
+    fetchCompanySettings();
+  }, [userId]);
+
   const initials = (displayName || email || "U")
     .split(" ")
     .map((n) => n[0])
@@ -45,7 +74,9 @@ function ConfigPage() {
     .slice(0, 2)
     .toUpperCase();
 
-  const pixLabel = pixKey
+  const pixLabel = newPixKey
+    ? `Manual · ${newPixKey}`
+    : pixKey
     ? `Manual · ${pixKey}`
     : "Não configurada";
 
@@ -74,6 +105,32 @@ function ConfigPage() {
     toast.success("Perfil atualizado.");
   };
 
+  const handleSaveCompanySettings = async () => {
+    if (!userId) return;
+    if (!companyName.trim()) return toast.error("Nome da empresa é obrigatório.");
+    if (!pixReceiverName.trim()) return toast.error("Favorecido é obrigatório.");
+    if (!pixKeyType.trim()) return toast.error("Tipo da chave PIX é obrigatório.");
+    if (!newPixKey.trim()) return toast.error("Chave PIX é obrigatória.");
+
+    setSavingCompany(true);
+    try {
+      await saveCompanySettings({
+        data: {
+          companyName: companyName.trim(),
+          pixReceiverName: pixReceiverName.trim(),
+          pixKeyType: pixKeyType.trim(),
+          pixKey: newPixKey.trim(),
+        },
+      });
+      toast.success("Configurações de recebimento salvas com sucesso!");
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Não foi possível salvar as configurações.");
+    } finally {
+      setSavingCompany(false);
+    }
+  };
+
   return (
     <>
       <DashboardHeader title="Configurações" subtitle="Personalize sua conta e integrações." />
@@ -94,22 +151,75 @@ function ConfigPage() {
                 <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" />
               </div>
               <div className="space-y-1.5">
-                <Label>Empresa</Label>
+                <Label>Empresa (Nome do Negócio)</Label>
                 <Input value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Nome do negócio" />
               </div>
               <div className="space-y-1.5">
                 <Label>WhatsApp</Label>
                 <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 99999-9999" />
               </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>Chave Pix para Recebimento</Label>
-                <Input value={pixKey} onChange={(e) => setPixKey(e.target.value)} placeholder="Sua chave Pix (CPF, CNPJ, E-mail ou Telefone)" />
-              </div>
             </div>
           </div>
           <div className="mt-4 flex justify-end">
             <Button disabled={saving} onClick={save} className="gradient-primary text-primary-foreground shadow-soft">
               {saving ? "Salvando…" : "Salvar perfil"}
+            </Button>
+          </div>
+        </Card>
+
+        {/* NEW Configuration of Recebimento Card */}
+        <Card className="p-6">
+          <h2 className="font-display text-base font-semibold">Configurações de Recebimento (PIX Manual)</h2>
+          <p className="text-xs text-muted-foreground mt-1">
+            Configure os dados de recebimento do Pix da sua empresa. Estes dados serão enviados automaticamente nas mensagens de cobrança aos seus clientes.
+          </p>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>Nome da Empresa (exibido na cobrança)</Label>
+              <Input
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="Nome da sua Empresa"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Favorecido (Recebedor do PIX)</Label>
+              <Input
+                value={pixReceiverName}
+                onChange={(e) => setPixReceiverName(e.target.value)}
+                placeholder="Nome completo do beneficiário"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Tipo da Chave PIX</Label>
+              <select
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                value={pixKeyType}
+                onChange={(e) => setPixKeyType(e.target.value)}
+              >
+                <option value="cnpj">CNPJ</option>
+                <option value="cpf">CPF</option>
+                <option value="phone">Celular</option>
+                <option value="email">E-mail</option>
+                <option value="random">Chave Aleatória</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Chave PIX</Label>
+              <Input
+                value={newPixKey}
+                onChange={(e) => setNewPixKey(e.target.value)}
+                placeholder="Sua chave PIX"
+              />
+            </div>
+          </div>
+          <div className="mt-4 flex justify-end">
+            <Button
+              disabled={savingCompany}
+              onClick={handleSaveCompanySettings}
+              className="gradient-primary text-primary-foreground shadow-soft"
+            >
+              {savingCompany ? "Salvando…" : "Salvar Configurações"}
             </Button>
           </div>
         </Card>
@@ -131,14 +241,14 @@ function ConfigPage() {
             icon={QrCode}
             title="Chave Pix"
             desc={pixLabel}
-            connected={!!pixKey}
+            connected={!!newPixKey || !!pixKey}
           />
         </div>
 
         <Card className="p-6">
           <h2 className="font-display text-base font-semibold">Mensagem de Cobrança Personalizada (WhatsApp)</h2>
-          <p className="text-xs text-muted-foreground">
-            Defina o modelo de texto enviado no WhatsApp. Use variáveis como {"{cliente_nome}"}, {"{company_name}"}, {"{valor}"}, {"{vencimento}"} e {"{pix_information}"}.
+          <p className="text-xs text-muted-foreground mt-1">
+            Defina o modelo de texto enviado no WhatsApp. Use variáveis como {"{{nome_cliente}}"}, {"{{company_name}}"}, {"{{valor}}"}, {"{{vencimento}}"}, {"{{pix_key}}"} e {"{{pix_receiver_name}}"}.
           </p>
           <div className="mt-5 space-y-4">
             <div className="space-y-1.5">
@@ -147,7 +257,7 @@ function ConfigPage() {
                 rows={5}
                 value={defaultMessageTemplate}
                 onChange={(e) => setDefaultMessageTemplate(e.target.value)}
-                placeholder={`Olá {cliente_nome}.\n\nAqui é {company_name}.\n\nIdentificamos uma cobrança pendente no valor de R$ {valor} com vencimento em {vencimento}.\n\n{pix_information}\n\nCaso já tenha efetuado o pagamento, desconsidere esta mensagem.\n\nAtenciosamente,\n{company_name}`}
+                placeholder={`Olá {{nome_cliente}}.\n\nAqui é {{company_name}}.\n\nIdentificamos uma cobrança pendente no valor de R$ {{valor}} com vencimento em {{vencimento}}.\n\nChave Pix: {{pix_key}}\nFavorecido: {{pix_receiver_name}}\n\nCaso já tenha efetuado o pagamento, desconsidere esta mensagem.\n\nAtenciosamente,\n{{company_name}}`}
               />
             </div>
           </div>
@@ -183,3 +293,4 @@ function IntegrationCard({ icon: Icon, title, desc, connected }: {
     </Card>
   );
 }
+

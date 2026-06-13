@@ -49,7 +49,7 @@ function ClientesPage() {
   const [charges, setCharges] = useState<ChargeWithClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "pending" | "sent" | "paid" | "overdue">("all");
+  const [filter, setFilter] = useState<"all" | "pending" | "sent" | "paid" | "overdue" | "cancelled">("all");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -90,6 +90,7 @@ function ClientesPage() {
         .lt("due_date", todayStr)
         .neq("status", "paid")
         .neq("status", "canceled")
+        .neq("status", "cancelled")
         .neq("status", "overdue");
 
       // 2. Load the charges joined with their clients
@@ -440,6 +441,7 @@ function ClientesPage() {
                     <option value="sent">Enviado</option>
                     <option value="paid">Pago</option>
                     <option value="overdue">Atrasado</option>
+                    <option value="cancelled">Cancelado</option>
                   </select>
                 </div>
               </div>
@@ -473,6 +475,7 @@ function ClientesPage() {
                 ["sent", "Enviados"],
                 ["paid", "Pagos"],
                 ["overdue", "Atrasados"],
+                ["cancelled", "Cancelados"],
               ] as const).map(([k, l]) => (
                 <Badge
                   key={k}
@@ -537,11 +540,19 @@ function ClientesPage() {
                           Atrasado
                         </Badge>
                       )}
+                      {(c.status === "cancelled" || c.status === "canceled") && (
+                        <Badge className="bg-slate-500/15 text-slate-700 hover:bg-slate-500/15 border-0 font-medium inline-flex items-center gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
+                          Cancelado
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDate(c.due_date)}</TableCell>
                     <TableCell className="text-right">
                       {c.status === "paid" ? (
                         <span className="text-xs font-semibold text-emerald-600 mr-2 bg-emerald-500/10 px-2.5 py-1 rounded-md">Paga</span>
+                      ) : c.status === "cancelled" || c.status === "canceled" ? (
+                        <span className="text-xs font-semibold text-slate-500 mr-2 bg-slate-500/10 px-2.5 py-1 rounded-md">Cancelada</span>
                       ) : (
                         <>
                           <Button
@@ -640,6 +651,7 @@ function ClientesPage() {
                 <option value="sent">Enviado</option>
                 <option value="paid">Pago</option>
                 <option value="overdue">Atrasado</option>
+                <option value="cancelled">Cancelado</option>
               </select>
             </div>
           </div>
