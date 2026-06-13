@@ -12,13 +12,6 @@ import { toast } from "sonner";
 const items = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/dashboard/clientes", label: "Clientes", icon: Users },
-  { to: "/dashboard/cobrancas", label: "Cobranças", icon: Receipt },
-  { to: "/dashboard/pix", label: "Pix", icon: QrCode },
-  { to: "/dashboard/automacoes", label: "Automações", icon: Workflow },
-  { to: "/dashboard/whatsapp", label: "WhatsApp", icon: MessageCircle },
-  { to: "/dashboard/financeiro", label: "Financeiro", icon: LineChart },
-  { to: "/dashboard/ia", label: "IA de cobrança", icon: Sparkles, badge: "novo" },
-  { to: "/planos", label: "Planos", icon: CreditCard },
   { to: "/dashboard/configuracoes", label: "Configurações", icon: Settings },
 ];
 
@@ -64,11 +57,6 @@ export function DashboardSidebar() {
             >
               <item.icon className={`h-4 w-4 ${active ? "text-primary" : ""}`} />
               <span className="flex-1">{item.label}</span>
-              {item.badge && (
-                <Badge variant="secondary" className="h-5 px-1.5 text-[10px] gradient-primary text-primary-foreground border-0">
-                  {item.badge}
-                </Badge>
-              )}
             </Link>
           );
         })}

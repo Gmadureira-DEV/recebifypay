@@ -54,12 +54,36 @@ function DashboardHome() {
 
   useEffect(() => {
     if (!resolvedUserId) return;
-    supabase
-      .from("charges")
-      .select("id, description, amount, due_date, status, paid_at, created_at, client_id, clients(name)")
-      .eq("user_id", resolvedUserId)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => setCharges((data as unknown as Charge[]) ?? []));
+
+    const loadDashboardData = async () => {
+      try {
+        const todayStr = new Date().toISOString().split("T")[0];
+
+        // 1. Auto-update overdue client statuses in the database to sync with charges
+        await supabase
+          .from("users_clients")
+          .update({ status: "overdue" })
+          .eq("user_id", resolvedUserId)
+          .lt("due_date", todayStr)
+          .neq("status", "paid")
+          .neq("status", "canceled")
+          .neq("status", "overdue");
+
+        // 2. Fetch the charges
+        const { data, error } = await supabase
+          .from("charges")
+          .select("id, description, amount, due_date, status, paid_at, created_at, client_id, clients(name)")
+          .eq("user_id", resolvedUserId)
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+        setCharges((data as unknown as Charge[]) ?? []);
+      } catch (err) {
+        console.error("Erro ao carregar dados do dashboard:", err);
+      }
+    };
+
+    loadDashboardData();
   }, [resolvedUserId]);
 
   const now = new Date();
@@ -88,16 +112,40 @@ function DashboardHome() {
         subtitle="Aqui está o resumo da sua operação."
         action={
           <Button asChild size="sm" className="gradient-primary text-primary-foreground shadow-soft">
-            <Link to="/dashboard/cobrancas"><Plus className="mr-1 h-4 w-4" /> Nova cobrança</Link>
+            <Link to="/dashboard/clientes"><Plus className="mr-1 h-4 w-4" /> Novo cliente</Link>
           </Button>
         }
       />
       <div className="space-y-6 p-4 sm:p-6 lg:p-8">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Kpi label="Total a receber" value={fmt(sum(charges.filter(c => c.status === "pending" || c.status === "sent" || c.status === "overdue")))} delta={`${charges.filter(c => c.status === "pending" || c.status === "sent" || c.status === "overdue").length} faturas`} trend="neutral" icon={Wallet} />
-          <Kpi label="Cobranças pendentes" value={String(pending.length)} delta={`${fmt(sum(pending))} pendentes`} trend="neutral" icon={Clock} />
-          <Kpi label="Cobranças pagas" value={String(charges.filter(c => c.status === "paid").length)} delta={`${fmt(sum(charges.filter(c => c.status === "paid")))} total`} trend="up" icon={CheckCircle2} />
-          <Kpi label="Valor recebido no mês" value={fmt(sum(paidMonth))} delta={`${paidMonth.length} faturas pagas`} trend="up" icon={TrendingUp} />
+          <Kpi 
+            label="Total a Receber" 
+            value={fmt(sum(charges.filter(c => c.status === "pending" || c.status === "sent" || c.status === "overdue")))} 
+            delta={`${charges.filter(c => c.status === "pending" || c.status === "sent" || c.status === "overdue").length} faturas`} 
+            trend="neutral" 
+            icon={Wallet} 
+          />
+          <Kpi 
+            label="Recebido no Mês" 
+            value={fmt(sum(paidMonth))} 
+            delta={`${paidMonth.length} faturas pagas`} 
+            trend="up" 
+            icon={TrendingUp} 
+          />
+          <Kpi 
+            label="Pendentes" 
+            value={String(pending.length)} 
+            delta={`${fmt(sum(pending))} pendentes`} 
+            trend="neutral" 
+            icon={Clock} 
+          />
+          <Kpi 
+            label="Atrasados" 
+            value={String(overdue.length)} 
+            delta={`${fmt(sum(overdue))} atrasados`} 
+            trend="down" 
+            icon={AlertCircle} 
+          />
         </div>
 
         {plan === "starter" && (
@@ -122,8 +170,9 @@ function DashboardHome() {
           </Card>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Card className="p-6 lg:col-span-2">
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* Próximos vencimentos */}
+          <Card className="p-6">
             <h3 className="font-display text-base font-semibold">Próximos vencimentos (7 dias)</h3>
             {upcoming.length === 0 ? (
               <p className="mt-4 text-sm text-muted-foreground">Nenhuma cobrança vencendo nos próximos 7 dias.</p>
@@ -152,72 +201,57 @@ function DashboardHome() {
             )}
           </Card>
 
+          {/* Atividade recente */}
           <Card className="p-6">
-            <h3 className="font-display text-base font-semibold">Resumo</h3>
-            <div className="mt-4 space-y-3 text-sm">
-              <div className="flex justify-between"><span className="text-muted-foreground">Total cobranças</span><span className="font-semibold">{charges.length}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Pagas</span><span className="font-semibold text-primary">{charges.filter(c => c.status === "paid").length}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Pendentes</span><span className="font-semibold">{pending.length}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Atrasadas</span><span className="font-semibold text-destructive">{overdue.length}</span></div>
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-semibold">Atividade recente</h3>
+              <Button asChild variant="ghost" size="sm" className="text-xs">
+                <Link to="/dashboard/clientes">Ver todos <ArrowUpRight className="ml-1 h-3 w-3" /></Link>
+              </Button>
             </div>
+            {recent.length === 0 ? (
+              <p className="mt-4 text-sm text-muted-foreground">Nenhuma cobrança criada ainda.</p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-xs uppercase text-muted-foreground">
+                      <th className="pb-2 font-medium">Cliente</th>
+                      <th className="pb-2 font-medium">Valor</th>
+                      <th className="pb-2 font-medium">Status</th>
+                      <th className="pb-2 font-medium">Data</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recent.map((a) => {
+                      const name = a.clients?.name ?? "—";
+                      return (
+                        <tr key={a.id} className="border-b last:border-0">
+                          <td className="py-3">
+                            <div className="flex items-center gap-2.5">
+                              <Avatar className="h-7 w-7">
+                                <AvatarFallback className="bg-muted text-[10px]">{name[0]?.toUpperCase() ?? "?"}</AvatarFallback>
+                              </Avatar>
+                              <span className="font-medium truncate max-w-[120px] inline-block">{name}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 font-semibold">{fmt(Number(a.amount))}</td>
+                          <td className="py-3"><StatusBadge status={a.status} /></td>
+                          <td className="py-3 text-muted-foreground text-xs">
+                            {new Date(a.created_at).toLocaleDateString("pt-BR")}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
         </div>
-
-        <Card className="p-6">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-base font-semibold">Atividade recente</h3>
-            <Button asChild variant="ghost" size="sm" className="text-xs">
-              <Link to="/dashboard/cobrancas">Ver tudo <ArrowUpRight className="ml-1 h-3 w-3" /></Link>
-            </Button>
-          </div>
-          {recent.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">Nenhuma cobrança criada ainda.</p>
-          ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs uppercase text-muted-foreground">
-                    <th className="pb-2 font-medium">Cliente</th>
-                    <th className="pb-2 font-medium">Descrição</th>
-                    <th className="pb-2 font-medium">Valor</th>
-                    <th className="pb-2 font-medium">Status</th>
-                    <th className="pb-2 font-medium">Data</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recent.map((a) => {
-                    const name = a.clients?.name ?? "—";
-                    return (
-                      <tr key={a.id} className="border-b last:border-0">
-                        <td className="py-3">
-                          <div className="flex items-center gap-2.5">
-                            <Avatar className="h-7 w-7">
-                              <AvatarFallback className="bg-muted text-[10px]">{name[0]?.toUpperCase() ?? "?"}</AvatarFallback>
-                            </Avatar>
-                            <span className="font-medium">{name}</span>
-                          </div>
-                        </td>
-                        <td className="py-3 text-muted-foreground">{a.description ?? "—"}</td>
-                        <td className="py-3 font-semibold">{fmt(Number(a.amount))}</td>
-                        <td className="py-3"><StatusBadge status={statusLabel(a.status)} /></td>
-                        <td className="py-3 text-muted-foreground text-xs">
-                          {new Date(a.created_at).toLocaleDateString("pt-BR")}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
       </div>
     </>
   );
-}
-
-function statusLabel(s: string) {
-  return { pending: "Pendente", sent: "Enviado", paid: "Pago", overdue: "Atrasado" }[s] ?? s;
 }
 
 function Kpi({ label, value, delta, trend, icon: Icon }: any) {
@@ -241,11 +275,43 @@ function Kpi({ label, value, delta, trend, icon: Icon }: any) {
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, string> = {
-    Pago: "bg-primary/15 text-primary border-primary/30",
-    Pendente: "bg-warning/15 text-warning-foreground border-warning/30",
-    Atrasado: "bg-destructive/15 text-destructive border-destructive/30",
-    Enviado: "bg-accent text-accent-foreground border-border",
-  };
-  return <Badge variant="outline" className={`rounded-full text-[10px] font-medium ${map[status] ?? ""}`}>{status}</Badge>;
+  const isPaid = status === "Pago" || status === "paid";
+  const isPending = status === "Pendente" || status === "pending";
+  const isSent = status === "Enviado" || status === "sent";
+  const isOverdue = status === "Atrasado" || status === "overdue";
+
+  if (isPaid) {
+    return (
+      <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0 font-medium inline-flex items-center gap-1">
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+        Pago
+      </Badge>
+    );
+  }
+  if (isPending) {
+    return (
+      <Badge className="bg-amber-500/15 text-amber-700 hover:bg-amber-500/15 border-0 font-medium inline-flex items-center gap-1">
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+        Pendente
+      </Badge>
+    );
+  }
+  if (isSent) {
+    return (
+      <Badge className="bg-blue-500/15 text-blue-700 hover:bg-blue-500/15 border-0 font-medium inline-flex items-center gap-1">
+        <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+        Enviado
+      </Badge>
+    );
+  }
+  if (isOverdue) {
+    return (
+      <Badge className="bg-destructive/15 text-destructive hover:bg-destructive/15 border-0 font-medium inline-flex items-center gap-1">
+        <span className="h-1.5 w-1.5 rounded-full bg-destructive animate-pulse" />
+        Atrasado
+      </Badge>
+    );
+  }
+  return <Badge variant="outline" className="rounded-full text-[10px] font-medium">{status}</Badge>;
 }
+

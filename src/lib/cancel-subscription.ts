@@ -41,7 +41,7 @@ export const cancelSubscription = createServerFn({ method: "POST" })
         id: stripeResult.id,
         status: stripeResult.status,
         cancel_at_period_end: stripeResult.cancel_at_period_end,
-        current_period_end: stripeResult.current_period_end,
+        current_period_end: (stripeResult as any).current_period_end,
       });
     } catch (err: any) {
       console.error("[Cancel Sub] Stripe API Error:", err);
@@ -59,8 +59,8 @@ export const cancelSubscription = createServerFn({ method: "POST" })
       .select()
       .maybeSingle();
 
-    if (updateErr) {
-      console.error("[Cancel Sub] Supabase update error:", updateErr);
+    if (updateErr || !updateData) {
+      console.error("[Cancel Sub] Supabase update error or missing data:", updateErr);
       throw new Error("Assinatura cancelada na Stripe, mas falhou ao atualizar o banco de dados local.");
     }
 

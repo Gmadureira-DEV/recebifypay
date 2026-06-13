@@ -11,7 +11,7 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Plus, Search, Edit, Send } from "lucide-react";
+import { Plus, Search, Edit, Send, Check, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -41,7 +41,7 @@ function ClientesPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "pending" | "paid" | "sent" | "canceled">("all");
+  const [filter, setFilter] = useState<"all" | "pending" | "sent" | "paid" | "overdue">("all");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -70,17 +70,35 @@ function ClientesPage() {
   const load = async () => {
     if (!userId) return;
     setLoading(true);
-    const { data, error } = await supabase
-      .from("users_clients")
-      .select("id, name, phone, email, amount, status, due_date, created_at")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false });
-    setLoading(false);
-    if (error) {
+    
+    try {
+      const todayStr = new Date().toISOString().split("T")[0];
+      
+      // 1. Auto-update overdue client statuses in the database
+      await supabase
+        .from("users_clients")
+        .update({ status: "overdue" })
+        .eq("user_id", userId)
+        .lt("due_date", todayStr)
+        .neq("status", "paid")
+        .neq("status", "canceled")
+        .neq("status", "overdue");
+
+      // 2. Load the updated list
+      const { data, error } = await supabase
+        .from("users_clients")
+        .select("id, name, phone, email, amount, status, due_date, created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      setClients((data as Client[]) ?? []);
+    } catch (err: any) {
+      console.error(err);
       toast.error("Não foi possível carregar clientes.");
-      return;
+    } finally {
+      setLoading(false);
     }
-    setClients((data as Client[]) ?? []);
   };
 
   useEffect(() => {
@@ -198,6 +216,47 @@ function ClientesPage() {
     }
   };
 
+  const handleMarcarComoPago = async (client: Client) => {
+    if (!userId) return;
+    toast.loading("Registrando pagamento...", { id: "paid-action" });
+    try {
+      const { error } = await supabase
+        .from("users_clients")
+        .update({ status: "paid" })
+        .eq("id", client.id)
+        .eq("user_id", userId);
+
+      if (error) throw error;
+      toast.success(`Pagamento do cliente "${client.name}" registrado!`, { id: "paid-action" });
+      load();
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Erro ao registrar pagamento.", { id: "paid-action" });
+    }
+  };
+
+  const handleDelete = async (client: Client) => {
+    if (!userId) return;
+    if (!confirm(`Tem certeza que deseja excluir o cliente "${client.name}"? Esta ação também removerá todas as cobranças vinculadas.`)) {
+      return;
+    }
+    toast.loading("Excluindo cliente...", { id: "delete-action" });
+    try {
+      const { error } = await supabase
+        .from("users_clients")
+        .delete()
+        .eq("id", client.id)
+        .eq("user_id", userId);
+
+      if (error) throw error;
+      toast.success("Cliente excluído com sucesso!", { id: "delete-action" });
+      load();
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Erro ao excluir cliente.", { id: "delete-action" });
+    }
+  };
+
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
   };
@@ -282,9 +341,9 @@ function ClientesPage() {
                     onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
                   >
                     <option value="pending">Pendente</option>
-                    <option value="paid">Pago</option>
                     <option value="sent">Enviado</option>
-                    <option value="canceled">Cancelado</option>
+                    <option value="paid">Pago</option>
+                    <option value="overdue">Atrasado</option>
                   </select>
                 </div>
               </div>
@@ -317,7 +376,7 @@ function ClientesPage() {
                 ["pending", "Pendentes"],
                 ["sent", "Enviados"],
                 ["paid", "Pagos"],
-                ["canceled", "Cancelados"],
+                ["overdue", "Atrasados"],
               ] as const).map(([k, l]) => (
                 <Badge
                   key={k}
@@ -341,7 +400,7 @@ function ClientesPage() {
                   <TableHead>Valor</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Vencimento</TableHead>
-                  <TableHead className="w-[180px] text-right">Ações</TableHead>
+                  <TableHead className="w-[240px] text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -359,36 +418,62 @@ function ClientesPage() {
                     <TableCell className="font-medium">{formatCurrency(c.amount)}</TableCell>
                     <TableCell>
                       {c.status === "paid" && (
-                        <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0">Pago</Badge>
+                        <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0 font-medium inline-flex items-center gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          Pago
+                        </Badge>
                       )}
                       {c.status === "pending" && (
-                        <Badge className="bg-amber-500/15 text-amber-700 hover:bg-amber-500/15 border-0">Pendente</Badge>
+                        <Badge className="bg-amber-500/15 text-amber-700 hover:bg-amber-500/15 border-0 font-medium inline-flex items-center gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                          Pendente
+                        </Badge>
                       )}
                       {c.status === "sent" && (
-                        <Badge className="bg-blue-500/15 text-blue-700 hover:bg-blue-500/15 border-0">Enviado</Badge>
+                        <Badge className="bg-blue-500/15 text-blue-700 hover:bg-blue-500/15 border-0 font-medium inline-flex items-center gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                          Enviado
+                        </Badge>
                       )}
-                      {c.status === "canceled" && (
-                        <Badge className="bg-slate-500/15 text-slate-700 hover:bg-slate-500/15 border-0">Cancelado</Badge>
+                      {c.status === "overdue" && (
+                        <Badge className="bg-destructive/15 text-destructive hover:bg-destructive/15 border-0 font-medium inline-flex items-center gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-destructive animate-pulse" />
+                          Atrasado
+                        </Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDate(c.due_date)}</TableCell>
                     <TableCell className="text-right">
                       {c.status === "paid" ? (
-                        <span className="text-xs font-semibold text-emerald-600 mr-2 bg-emerald-500/10 px-2 py-1 rounded-md">Paga</span>
+                        <span className="text-xs font-semibold text-emerald-600 mr-2 bg-emerald-500/10 px-2.5 py-1 rounded-md">Paga</span>
                       ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 border-primary/40 text-primary hover:bg-primary/15 hover:text-primary transition-all mr-2 px-2 text-xs font-medium cursor-pointer inline-flex items-center gap-1"
-                          onClick={() => handleCobrar(c)}
-                          disabled={billingClientId === c.id}
-                        >
-                          <Send className="h-3 w-3" />
-                          {billingClientId === c.id ? "Enviando" : "Cobrar"}
-                        </Button>
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 border-primary/40 text-primary hover:bg-primary/15 hover:text-primary transition-all mr-1.5 px-2 text-xs font-medium cursor-pointer inline-flex items-center gap-1"
+                            onClick={() => handleCobrar(c)}
+                            disabled={billingClientId === c.id}
+                          >
+                            <Send className="h-3 w-3" />
+                            {billingClientId === c.id ? "Enviando" : "Cobrar"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/15 hover:text-emerald-600 transition-all mr-1.5 px-2 text-xs font-medium cursor-pointer inline-flex items-center gap-1"
+                            onClick={() => handleMarcarComoPago(c)}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            Recebi
+                          </Button>
+                        </>
                       )}
-                      <Button variant="ghost" size="icon" onClick={() => startEdit(c)}>
+                      <Button variant="ghost" size="icon" onClick={() => startEdit(c)} className="mr-1">
                         <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => handleDelete(c)} className="text-destructive hover:text-destructive hover:bg-destructive/10">
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -456,8 +541,8 @@ function ClientesPage() {
                 onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value }))}
               >
                 <option value="pending">Pendente</option>
-                <option value="paid">Pago</option>
                 <option value="sent">Enviado</option>
+                <option value="paid">Pago</option>
                 <option value="canceled">Cancelado</option>
               </select>
             </div>
