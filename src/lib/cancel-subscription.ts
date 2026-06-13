@@ -54,6 +54,7 @@ export const cancelSubscription = createServerFn({ method: "POST" })
       .update({
         subscription_status: "canceled",
         cancel_at_period_end: true,
+        stripe_current_period_end: String((stripeResult as any).current_period_end),
       })
       .eq("user_id", userId)
       .select()

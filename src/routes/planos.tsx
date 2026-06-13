@@ -6,7 +6,9 @@ import { DashboardHeader } from "@/components/dashboard/Header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2, Sparkles, Calendar, CreditCard, User, Mail, Clock, Copy, AlertTriangle } from "lucide-react";
+import { getSubscriptionDetails, type SubscriptionDetails } from "@/lib/get-subscription-details";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth, type PlanType } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -40,6 +42,99 @@ function PlanosPage() {
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const cancelSub = useServerFn(cancelSubscription);
+
+  const [subDetails, setSubDetails] = useState<SubscriptionDetails | null>(null);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+  const getSubDetails = useServerFn(getSubscriptionDetails);
+
+  useEffect(() => {
+    if (isCancelModalOpen) {
+      const loadDetails = async () => {
+        setIsLoadingDetails(true);
+        try {
+          const details = await getSubDetails();
+          setSubDetails(details);
+        } catch (err) {
+          console.error("Erro ao carregar detalhes da assinatura:", err);
+          toast.error("Não foi possível carregar as informações em tempo real da Stripe.");
+        } finally {
+          setIsLoadingDetails(false);
+        }
+      };
+      loadDetails();
+    }
+  }, [isCancelModalOpen, getSubDetails]);
+
+  const copyToClipboard = (text: string) => {
+    if (!text || text === "Nenhuma informação encontrada") return;
+    navigator.clipboard.writeText(text);
+    toast.success("ID da assinatura copiado com sucesso!");
+  };
+
+  const formatDate = (isoString: string | null | undefined): string => {
+    if (!isoString || isoString === "Nenhuma informação encontrada") {
+      return "Nenhuma informação encontrada";
+    }
+    try {
+      const date = new Date(isoString);
+      if (isNaN(date.getTime())) return "Nenhuma informação encontrada";
+      return date.toLocaleDateString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      });
+    } catch {
+      return "Nenhuma informação encontrada";
+    }
+  };
+
+  const formatCurrency = (value: number | null | undefined): string => {
+    if (value === null || value === undefined) return "Nenhuma informação encontrada";
+    return new Intl.NumberFormat("pt-BR", {
+      style: "currency",
+      currency: "BRL"
+    }).format(value);
+  };
+
+  const renderStatusBadge = (status: string) => {
+    switch (status) {
+      case "active":
+        return (
+          <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 gap-1.5 font-medium px-2.5 py-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Ativo
+          </Badge>
+        );
+      case "trialing":
+        return (
+          <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-500/20 gap-1.5 font-medium px-2.5 py-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+            Período de Teste
+          </Badge>
+        );
+      case "past_due":
+        return (
+          <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20 gap-1.5 font-medium px-2.5 py-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
+            Pendente / Atrasado
+          </Badge>
+        );
+      case "cancel_at_period_end":
+      case "canceled":
+        return (
+          <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20 gap-1.5 font-medium px-2.5 py-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+            Cancelamento Agendado
+          </Badge>
+        );
+      default:
+        return (
+          <Badge variant="outline" className="bg-muted text-muted-foreground border-muted-foreground/20 gap-1.5 font-medium px-2.5 py-1">
+            Nenhuma informação encontrada
+          </Badge>
+        );
+    }
+  };
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/login" });
@@ -189,33 +284,210 @@ function PlanosPage() {
         </div>
 
         <Dialog open={isCancelModalOpen} onOpenChange={setIsCancelModalOpen}>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle>Confirmar Cancelamento</DialogTitle>
-              <DialogDescription>
-                Você está prestes a agendar o cancelamento da sua assinatura.
-              </DialogDescription>
+          <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
+            <DialogHeader className="pb-4 border-b">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-lg bg-destructive/10 text-destructive flex-shrink-0">
+                  <AlertTriangle className="h-5.5 w-5.5" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-bold tracking-tight text-foreground">
+                    Cancelar Assinatura
+                  </DialogTitle>
+                  <DialogDescription className="text-sm mt-0.5">
+                    Revise as informações de cobrança e os termos de cancelamento antes de prosseguir.
+                  </DialogDescription>
+                </div>
+              </div>
             </DialogHeader>
-            <div className="space-y-4 py-4 text-sm">
-              <div>
-                <p className="font-semibold text-muted-foreground">Plano Atual</p>
-                <p className="text-base font-bold text-foreground capitalize">
-                  {current === "pro" ? "Pro" : current === "business" ? "Business" : current}
-                </p>
+
+            {isLoadingDetails ? (
+              <div className="space-y-6 py-4 animate-pulse">
+                {/* Section 1: Client Data Skeleton */}
+                <div className="space-y-2">
+                  <div className="h-4 w-32 bg-primary/10 rounded" />
+                  <div className="grid grid-cols-2 gap-4 rounded-xl border p-4 bg-muted/50">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="space-y-2">
+                        <div className="h-3 w-16 bg-primary/10 rounded" />
+                        <div className="h-4 w-32 bg-primary/10 rounded" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {/* Section 2: Current Plan Skeleton */}
+                <div className="space-y-2">
+                  <div className="h-4 w-24 bg-primary/10 rounded" />
+                  <div className="rounded-xl border p-4 bg-muted/50 flex items-center justify-between">
+                    <div className="space-y-2">
+                      <div className="h-5 w-20 bg-primary/10 rounded" />
+                      <div className="h-4 w-28 bg-primary/10 rounded" />
+                    </div>
+                    <div className="h-6 w-16 bg-primary/10 rounded-full" />
+                  </div>
+                </div>
+                {/* Section 3: Billing Info Skeleton */}
+                <div className="space-y-2">
+                  <div className="h-4 w-36 bg-primary/10 rounded" />
+                  <div className="grid grid-cols-2 gap-3">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="rounded-xl border p-3.5 bg-muted/50 space-y-2">
+                        <div className="h-3 w-20 bg-primary/10 rounded" />
+                        <div className="h-4 w-24 bg-primary/10 rounded" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="font-semibold text-muted-foreground">Término do Ciclo Pago</p>
-                <p className="text-base font-bold text-foreground">
-                  {formattedPeriodEnd || "Carregando data..."}
-                </p>
-              </div>
-              <div className="rounded-lg bg-amber-500/10 p-3.5 border border-amber-500/20 text-amber-600 dark:text-amber-500">
-                <p className="font-medium leading-relaxed">
-                  Aviso: O seu acesso aos recursos do plano {current === "pro" ? "Pro" : "Business"} permanecerá ativo até o final do período já pago ({formattedPeriodEnd}). Após essa data, nenhuma cobrança adicional será feita e sua conta retornará ao plano Starter.
-                </p>
-              </div>
-            </div>
-            <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            ) : (
+              (() => {
+                const nameVal = subDetails?.userName || profile?.display_name || "Nenhuma informação encontrada";
+                const emailVal = subDetails?.userEmail || profile?.email || "Nenhuma informação encontrada";
+                const subIdVal = subDetails?.subscriptionId || profile?.stripe_subscription_id || profile?.stripe_test_subscription_id || "Nenhuma informação encontrada";
+                const createdAtVal = subDetails?.createdAt && subDetails.createdAt !== "Nenhuma informação encontrada"
+                  ? formatDate(subDetails.createdAt)
+                  : "Nenhuma informação encontrada";
+
+                const planNameVal = subDetails?.planName || (current === "pro" ? "Pro" : current === "business" ? "Business" : "Starter");
+                const monthlyAmountVal = subDetails?.monthlyAmount ?? (current === "pro" ? 79 : current === "business" ? 199 : 0);
+                const statusVal = subDetails?.status || (profile?.cancel_at_period_end ? "cancel_at_period_end" : profile?.subscription_status || "active");
+
+                const nextBillingDateVal = subDetails?.nextBillingDate ? formatDate(subDetails.nextBillingDate) : "Nenhuma nova cobrança";
+                const currentCycleEndVal = subDetails?.currentCycleEnd ? formatDate(subDetails.currentCycleEnd) : (formattedPeriodEnd || "Nenhuma informação encontrada");
+                const remainingDaysVal = subDetails?.remainingDays ?? 0;
+                const nextBillingAmountVal = subDetails?.nextBillingAmount ?? 0;
+
+                return (
+                  <div className="space-y-5 py-4 text-sm">
+                    {/* CLIENT DATA */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        Dados do Cliente
+                      </h4>
+                      <div className="grid grid-cols-2 gap-3.5 rounded-xl border bg-card p-4 shadow-sm">
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                            <User className="h-3.5 w-3.5" /> Nome do usuário
+                          </span>
+                          <p className="text-sm font-semibold text-foreground truncate">{nameVal}</p>
+                        </div>
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                            <Mail className="h-3.5 w-3.5" /> Email
+                          </span>
+                          <p className="text-sm font-semibold text-foreground truncate" title={emailVal}>{emailVal}</p>
+                        </div>
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                            <CreditCard className="h-3.5 w-3.5" /> ID da assinatura
+                          </span>
+                          <div className="flex items-center gap-1.5 group">
+                            <p className="text-sm font-mono font-semibold text-foreground truncate max-w-[130px]" title={subIdVal}>{subIdVal}</p>
+                            {subIdVal !== "Nenhuma informação encontrada" && (
+                              <button
+                                type="button"
+                                onClick={() => copyToClipboard(subIdVal)}
+                                className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors opacity-60 group-hover:opacity-100 cursor-pointer"
+                              >
+                                <Copy className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                            <Calendar className="h-3.5 w-3.5" /> Data de criação
+                          </span>
+                          <p className="text-sm font-semibold text-foreground">{createdAtVal}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* CURRENT PLAN */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        Plano Atual
+                      </h4>
+                      <div className="rounded-xl border bg-card p-4 shadow-sm flex items-center justify-between">
+                        <div>
+                          <p className="text-base font-bold text-foreground">{planNameVal}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {formatCurrency(monthlyAmountVal)} /mês
+                          </p>
+                        </div>
+                        <div>{renderStatusBadge(statusVal)}</div>
+                      </div>
+                    </div>
+
+                    {/* BILLING INFO */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        Informações de Cobrança
+                      </h4>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="rounded-xl border bg-card p-3.5 shadow-sm space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5" /> Próxima cobrança
+                          </span>
+                          <p className="text-sm font-bold text-foreground">
+                            {statusVal === "cancel_at_period_end" || statusVal === "canceled" ? "Nenhuma nova cobrança" : nextBillingDateVal}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border bg-card p-3.5 shadow-sm space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                            <Calendar className="h-3.5 w-3.5" /> Data final do ciclo atual
+                          </span>
+                          <p className="text-sm font-bold text-foreground">{currentCycleEndVal}</p>
+                        </div>
+                        <div className="rounded-xl border bg-card p-3.5 shadow-sm space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5" /> Dias restantes
+                          </span>
+                          <p className="text-sm font-bold text-foreground">
+                            {remainingDaysVal > 0 ? `${remainingDaysVal} ${remainingDaysVal === 1 ? 'dia' : 'dias'}` : "0 dias"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border bg-card p-3.5 shadow-sm space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                            <CreditCard className="h-3.5 w-3.5" /> Valor da próxima cobrança
+                          </span>
+                          <p className="text-sm font-bold text-foreground">
+                            {statusVal === "cancel_at_period_end" || statusVal === "canceled" ? "R$ 0,00" : formatCurrency(nextBillingAmountVal)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* AFTER CANCELLATION */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        Após o Cancelamento
+                      </h4>
+                      <div className="rounded-xl bg-amber-500/5 dark:bg-amber-500/10 border border-amber-500/20 p-4 space-y-2.5">
+                        <div className="flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+                          <span className="flex-shrink-0 text-amber-600 dark:text-amber-500 font-bold">✓</span>
+                          <span>Seu acesso continuará ativo até <strong className="font-semibold">{currentCycleEndVal}</strong></span>
+                        </div>
+                        <div className="flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+                          <span className="flex-shrink-0 text-amber-600 dark:text-amber-500 font-bold">✓</span>
+                          <span>Nenhuma nova cobrança será realizada</span>
+                        </div>
+                        <div className="flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+                          <span className="flex-shrink-0 text-amber-600 dark:text-amber-500 font-bold">✓</span>
+                          <span>Após essa data sua conta retornará automaticamente para o plano <strong className="font-semibold">Starter</strong></span>
+                        </div>
+                        <div className="flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+                          <span className="flex-shrink-0 text-amber-600 dark:text-amber-500 font-bold">✓</span>
+                          <span>Seus clientes e histórico permanecerão salvos</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+
+            <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 border-t pt-4">
               <Button
                 variant="outline"
                 onClick={() => setIsCancelModalOpen(false)}
@@ -226,7 +498,7 @@ function PlanosPage() {
               <Button
                 variant="destructive"
                 onClick={handleCancelSubscription}
-                disabled={isCancelling}
+                disabled={isCancelling || isLoadingDetails}
               >
                 {isCancelling ? "Cancelando..." : "Confirmar Cancelamento"}
               </Button>
