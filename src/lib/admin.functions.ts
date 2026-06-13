@@ -39,7 +39,7 @@ export const adminGetOverview = createServerFn({ method: "GET" })
       await Promise.all([
         supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
         supabaseAdmin.from("profiles").select("plan"),
-        supabaseAdmin.from("clients").select("id", { count: "exact", head: true }),
+        supabaseAdmin.from("users_clients").select("id", { count: "exact", head: true }),
         supabaseAdmin.from("charges").select("id", { count: "exact", head: true }),
         supabaseAdmin.from("charges").select("id", { count: "exact", head: true }).eq("status", "paid"),
       ]);
@@ -154,7 +154,7 @@ export const adminDeleteUser = createServerFn({ method: "POST" })
       .eq("user_id", data.targetUserId)
       .maybeSingle();
     await supabaseAdmin.from("charges").delete().eq("user_id", data.targetUserId);
-    await supabaseAdmin.from("clients").delete().eq("user_id", data.targetUserId);
+    await supabaseAdmin.from("users_clients").delete().eq("user_id", data.targetUserId);
     await supabaseAdmin.from("whatsapp_connections").delete().eq("user_id", data.targetUserId);
     await supabaseAdmin.from("user_roles").delete().eq("user_id", data.targetUserId);
     await supabaseAdmin.from("profiles").delete().eq("user_id", data.targetUserId);
@@ -202,7 +202,7 @@ export const adminGetUserData = createServerFn({ method: "GET" })
     await assertAdmin(context.userId);
     const [{ data: profile }, { data: clients }, { data: charges }] = await Promise.all([
       supabaseAdmin.from("profiles").select("*").eq("user_id", data.targetUserId).maybeSingle(),
-      supabaseAdmin.from("clients").select("*").eq("user_id", data.targetUserId),
+      supabaseAdmin.from("users_clients").select("*").eq("user_id", data.targetUserId),
       supabaseAdmin.from("charges").select("*").eq("user_id", data.targetUserId),
     ]);
     await logAdminAction({

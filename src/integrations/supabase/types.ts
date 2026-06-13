@@ -162,7 +162,7 @@ export interface Database {
           {
             foreignKeyName: "charges_client_id_fkey"
             columns: ["client_id"]
-            referencedRelation: "clients"
+            referencedRelation: "users_clients"
             referencedColumns: ["id"]
           }
         ]
@@ -271,6 +271,88 @@ export interface Database {
           created_at?: string
         }
         Relationships: []
+      }
+      users_clients: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          email: string
+          phone: string
+          amount: number
+          status: string
+          due_date: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          email: string
+          phone: string
+          amount: number
+          status?: string
+          due_date: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          name?: string
+          email?: string
+          phone?: string
+          amount?: number
+          status?: string
+          due_date?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      whatsapp_message_logs: {
+        Row: {
+          id: string
+          user_id: string
+          client_id: string | null
+          phone: string
+          message: string
+          status: string
+          error_message: string | null
+          message_id: string | null
+          created_at: string
+          sent_at: string | null
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          client_id?: string | null
+          phone: string
+          message: string
+          status?: string
+          error_message?: string | null
+          message_id?: string | null
+          created_at?: string
+          sent_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          client_id?: string | null
+          phone?: string
+          message?: string
+          status?: string
+          error_message?: string | null
+          message_id?: string | null
+          created_at?: string
+          sent_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_message_logs_client_id_fkey"
+            columns: ["client_id"]
+            referencedRelation: "users_clients"
+            referencedColumns: ["id"]
+          }
+        ]
       }
     }
     Views: {

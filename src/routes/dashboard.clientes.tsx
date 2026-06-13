@@ -11,7 +11,7 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Edit } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -25,11 +25,12 @@ export const Route = createFileRoute("/dashboard/clientes")({
 type Client = {
   id: string;
   name: string;
-  phone: string | null;
-  email: string | null;
-  plan_name: string | null;
+  phone: string;
+  email: string;
+  amount: number;
   status: string;
-  due_day: number | null;
+  due_date: string;
+  created_at: string;
 };
 
 function ClientesPage() {
@@ -38,17 +39,35 @@ function ClientesPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "active" | "overdue">("all");
+  const [filter, setFilter] = useState<"all" | "pending" | "paid" | "canceled">("all");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", email: "", plan_name: "" });
+  
+  const [form, setForm] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    amount: "",
+    due_date: "",
+    status: "pending",
+  });
+
+  const [editingClient, setEditingClient] = useState<Client | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    amount: "",
+    due_date: "",
+    status: "pending",
+  });
 
   const load = async () => {
     if (!userId) return;
     setLoading(true);
     const { data, error } = await supabase
-      .from("clients")
-      .select("id, name, phone, email, plan_name, status, due_day")
+      .from("users_clients")
+      .select("id, name, phone, email, amount, status, due_date, created_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     setLoading(false);
@@ -56,7 +75,7 @@ function ClientesPage() {
       toast.error("Não foi possível carregar clientes.");
       return;
     }
-    setClients(data ?? []);
+    setClients((data as Client[]) ?? []);
   };
 
   useEffect(() => {
@@ -72,22 +91,87 @@ function ClientesPage() {
   }, [clients, search, filter]);
 
   const addClient = async () => {
-    if (!userId || !form.name.trim()) return toast.error("Informe o nome do cliente.");
+    if (!userId) return;
+    if (!form.name.trim()) return toast.error("Informe o nome do cliente.");
+    if (!form.email.trim()) return toast.error("Informe o e-mail do cliente.");
+    if (!form.phone.trim()) return toast.error("Informe o telefone do cliente.");
+    if (!form.amount.trim() || isNaN(Number(form.amount))) {
+      return toast.error("Informe um valor de cobrança válido.");
+    }
+    if (!form.due_date) return toast.error("Informe a data de vencimento.");
+
     setSaving(true);
-    const { error } = await supabase.from("clients").insert({
+    const { error } = await supabase.from("users_clients").insert({
       user_id: userId,
       name: form.name.trim(),
-      phone: form.phone.trim() || null,
-      email: form.email.trim() || null,
-      plan_name: form.plan_name.trim() || null,
-      status: "active",
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      amount: Number(form.amount),
+      status: form.status,
+      due_date: form.due_date,
     });
     setSaving(false);
-    if (error) return toast.error("Não foi possível salvar o cliente.");
+    if (error) return toast.error("Não foi possível salvar o cliente: " + error.message);
     toast.success("Cliente adicionado.");
-    setForm({ name: "", phone: "", email: "", plan_name: "" });
+    setForm({ name: "", phone: "", email: "", amount: "", due_date: "", status: "pending" });
     setOpen(false);
     load();
+  };
+
+  const startEdit = (client: Client) => {
+    setEditingClient(client);
+    setEditForm({
+      name: client.name,
+      phone: client.phone,
+      email: client.email,
+      amount: String(client.amount),
+      due_date: client.due_date,
+      status: client.status,
+    });
+  };
+
+  const updateClient = async () => {
+    if (!userId || !editingClient) return;
+    if (!editForm.name.trim()) return toast.error("Informe o nome do cliente.");
+    if (!editForm.email.trim()) return toast.error("Informe o e-mail do cliente.");
+    if (!editForm.phone.trim()) return toast.error("Informe o telefone do cliente.");
+    if (!editForm.amount.trim() || isNaN(Number(editForm.amount))) {
+      return toast.error("Informe um valor de cobrança válido.");
+    }
+    if (!editForm.due_date) return toast.error("Informe a data de vencimento.");
+
+    setSaving(true);
+    const { error } = await supabase
+      .from("users_clients")
+      .update({
+        name: editForm.name.trim(),
+        email: editForm.email.trim(),
+        phone: editForm.phone.trim(),
+        amount: Number(editForm.amount),
+        status: editForm.status,
+        due_date: editForm.due_date,
+      })
+      .eq("id", editingClient.id)
+      .eq("user_id", userId);
+    setSaving(false);
+    if (error) return toast.error("Não foi possível atualizar o cliente: " + error.message);
+    toast.success("Cliente atualizado.");
+    setEditingClient(null);
+    load();
+  };
+
+  const formatCurrency = (val: number) => {
+    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
+  };
+
+  const formatDate = (val: string) => {
+    if (!val) return "—";
+    // Avoid timezone shift by splitting components
+    const parts = val.split("-");
+    if (parts.length === 3) {
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+    return new Date(val).toLocaleDateString("pt-BR");
   };
 
   return (
@@ -102,24 +186,68 @@ function ClientesPage() {
                 <Plus className="mr-1 h-4 w-4" /> Novo cliente
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-[500px]">
               <DialogHeader><DialogTitle>Novo cliente</DialogTitle></DialogHeader>
-              <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <Label>Nome</Label>
-                  <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required />
+              <div className="grid gap-4 py-4">
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label className="text-right">Nome</Label>
+                  <Input
+                    className="col-span-3"
+                    value={form.name}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                    placeholder="Nome completo"
+                  />
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Telefone</Label>
-                  <Input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label className="text-right">E-mail</Label>
+                  <Input
+                    className="col-span-3"
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                    placeholder="cliente@email.com"
+                  />
                 </div>
-                <div className="space-y-1.5">
-                  <Label>E-mail</Label>
-                  <Input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label className="text-right">Telefone</Label>
+                  <Input
+                    className="col-span-3"
+                    value={form.phone}
+                    onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                    placeholder="DDD + número"
+                  />
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Plano</Label>
-                  <Input value={form.plan_name} onChange={(e) => setForm((f) => ({ ...f, plan_name: e.target.value }))} />
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label className="text-right">Valor</Label>
+                  <Input
+                    className="col-span-3"
+                    type="number"
+                    step="0.01"
+                    value={form.amount}
+                    onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+                    placeholder="0.00"
+                  />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label className="text-right">Vencimento</Label>
+                  <Input
+                    className="col-span-3"
+                    type="date"
+                    value={form.due_date}
+                    onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value }))}
+                  />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label className="text-right">Status</Label>
+                  <select
+                    className="col-span-3 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                    value={form.status}
+                    onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+                  >
+                    <option value="pending">Pendente</option>
+                    <option value="paid">Pago</option>
+                    <option value="canceled">Cancelado</option>
+                  </select>
                 </div>
               </div>
               <DialogFooter>
@@ -132,6 +260,7 @@ function ClientesPage() {
           </Dialog>
         }
       />
+      
       <div className="space-y-5 p-4 sm:p-6 lg:p-8">
         <Card className="p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -144,9 +273,12 @@ function ClientesPage() {
                 className="pl-9"
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               {([
-                ["all", "Todos"], ["active", "Ativos"], ["overdue", "Inadimplentes"],
+                ["all", "Todos"],
+                ["pending", "Pendentes"],
+                ["paid", "Pagos"],
+                ["canceled", "Cancelados"],
               ] as const).map(([k, l]) => (
                 <Badge
                   key={k}
@@ -167,32 +299,42 @@ function ClientesPage() {
                   <TableHead>Nome</TableHead>
                   <TableHead>Telefone</TableHead>
                   <TableHead>E-mail</TableHead>
-                  <TableHead>Plano</TableHead>
+                  <TableHead>Valor</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Vencimento (dia)</TableHead>
+                  <TableHead>Vencimento</TableHead>
+                  <TableHead className="w-[100px] text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {list.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
-                      {loading ? "Carregando…" : "Nenhum cliente cadastrado. Adicione o primeiro."}
+                    <TableCell colSpan={7} className="text-center text-sm text-muted-foreground py-8">
+                      {loading ? "Carregando…" : "Nenhum cliente cadastrado."}
                     </TableCell>
                   </TableRow>
                 ) : list.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell className="font-medium">{c.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.phone ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.email ?? "—"}</TableCell>
-                    <TableCell>{c.plan_name ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{c.phone}</TableCell>
+                    <TableCell className="text-muted-foreground">{c.email}</TableCell>
+                    <TableCell className="font-medium">{formatCurrency(c.amount)}</TableCell>
                     <TableCell>
-                      {c.status === "active" ? (
-                        <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0">Ativo</Badge>
-                      ) : (
-                        <Badge className="bg-destructive/15 text-destructive hover:bg-destructive/15 border-0">Inadimplente</Badge>
+                      {c.status === "paid" && (
+                        <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0">Pago</Badge>
+                      )}
+                      {c.status === "pending" && (
+                        <Badge className="bg-amber-500/15 text-amber-700 hover:bg-amber-500/15 border-0">Pendente</Badge>
+                      )}
+                      {c.status === "canceled" && (
+                        <Badge className="bg-slate-500/15 text-slate-700 hover:bg-slate-500/15 border-0">Cancelado</Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{c.due_day ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(c.due_date)}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon" onClick={() => startEdit(c)}>
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -200,6 +342,77 @@ function ClientesPage() {
           </div>
         </Card>
       </div>
+
+      {/* Edit Client Dialog */}
+      <Dialog open={!!editingClient} onOpenChange={(open) => !open && setEditingClient(null)}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader><DialogTitle>Editar cliente</DialogTitle></DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">Nome</Label>
+              <Input
+                className="col-span-3"
+                value={editForm.name}
+                onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">E-mail</Label>
+              <Input
+                className="col-span-3"
+                type="email"
+                value={editForm.email}
+                onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">Telefone</Label>
+              <Input
+                className="col-span-3"
+                value={editForm.phone}
+                onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">Valor</Label>
+              <Input
+                className="col-span-3"
+                type="number"
+                step="0.01"
+                value={editForm.amount}
+                onChange={(e) => setEditForm((f) => ({ ...f, amount: e.target.value }))}
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">Vencimento</Label>
+              <Input
+                className="col-span-3"
+                type="date"
+                value={editForm.due_date}
+                onChange={(e) => setEditForm((f) => ({ ...f, due_date: e.target.value }))}
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">Status</Label>
+              <select
+                className="col-span-3 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                value={editForm.status}
+                onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value }))}
+              >
+                <option value="pending">Pendente</option>
+                <option value="paid">Pago</option>
+                <option value="canceled">Cancelado</option>
+              </select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingClient(null)}>Cancelar</Button>
+            <Button disabled={saving} onClick={updateClient} className="gradient-primary text-primary-foreground">
+              {saving ? "Salvando…" : "Salvar Alterações"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
