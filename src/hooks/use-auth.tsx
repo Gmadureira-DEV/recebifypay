@@ -20,6 +20,10 @@ type Profile = {
   stripe_subscription_id: string | null;
   stripe_test_subscription_id: string | null;
   stripe_current_period_end: string | null;
+  company_name: string | null;
+  pix_key: string | null;
+  whatsapp_instance_name: string | null;
+  default_message_template: string | null;
 } | null;
 
 type AuthCtx = {
@@ -42,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = async (uid: string) => {
     const { data } = await supabase
       .from("profiles")
-      .select("display_name, email, plan, current_plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id")
+      .select("display_name, email, plan, current_plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, company_name, pix_key, whatsapp_instance_name, default_message_template")
       .eq("user_id", uid)
       .maybeSingle();
     setProfile((data as Profile) ?? null);

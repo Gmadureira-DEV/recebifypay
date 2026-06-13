@@ -25,11 +25,48 @@ export function validateBrazilianPhone(phone: string): string {
   return formatted;
 }
 
+export function formatBillingMessage(
+  template: string,
+  clientName: string,
+  companyName: string,
+  amount: number,
+  dueDate: string,
+  pixCopyPaste?: string | null,
+  pixKey?: string | null
+): string {
+  const valorStr = Number(amount).toFixed(2).replace(".", ",");
+
+  let vencimentoStr = dueDate;
+  if (dueDate) {
+    const parts = dueDate.split("-");
+    if (parts.length === 3) {
+      vencimentoStr = `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+  }
+
+  let pixInfo = "";
+  if (pixCopyPaste) {
+    pixInfo = `Pix Copia e Cola:\n${pixCopyPaste}`;
+  } else if (pixKey) {
+    pixInfo = `Chave Pix para pagamento: ${pixKey}`;
+  }
+
+  const baseTemplate = template || `Olá {cliente_nome}.\n\nAqui é {company_name}.\n\nIdentificamos uma cobrança pendente no valor de R$ {valor} com vencimento em {vencimento}.\n\n{pix_information}\n\nCaso já tenha efetuado o pagamento, desconsidere esta mensagem.\n\nAtenciosamente,\n{company_name}`;
+
+  return baseTemplate
+    .replace(/{cliente_nome}/g, clientName)
+    .replace(/{company_name}/g, companyName)
+    .replace(/{valor}/g, valorStr)
+    .replace(/{vencimento}/g, vencimentoStr)
+    .replace(/{pix_information}/g, pixInfo);
+}
+
 export async function sendWhatsAppMessage(
   userId: string,
   rawPhone: string,
   message: string,
-  clientId?: string
+  clientId?: string,
+  chargeId?: string
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
   let validatedPhone: string;
   try {
@@ -38,7 +75,57 @@ export async function sendWhatsAppMessage(
     return { success: false, error: err.message };
   }
 
-  // --- 1. Rate Limit Checks ---
+  let finalMessage = message;
+  let finalClientId = clientId;
+
+  // --- 1. Load Dynamic Template & Variables if chargeId is provided ---
+  if (chargeId) {
+    try {
+      // Fetch charge and client details
+      const { data: charge, error: chargeErr } = await supabaseAdmin
+        .from("charges")
+        .select("amount, due_date, pix_copy_paste, client_id, users_clients:client_id(name)")
+        .eq("id", chargeId)
+        .maybeSingle();
+
+      if (chargeErr || !charge) {
+        return { success: false, error: "Cobrança não encontrada." };
+      }
+
+      if (charge.client_id) {
+        finalClientId = charge.client_id;
+      }
+
+      const clientName = (charge.users_clients as any)?.name || "Cliente";
+
+      // Fetch user's corporate profile details
+      const { data: profile, error: profileErr } = await supabaseAdmin
+        .from("profiles")
+        .select("company_name, business_name, pix_key, pix_key_value, default_message_template")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      const companyName = profile?.company_name || profile?.business_name || "Nossa Empresa";
+      const pixKey = profile?.pix_key || profile?.pix_key_value || "";
+      const template = profile?.default_message_template || "";
+
+      // Compile message using helper
+      finalMessage = formatBillingMessage(
+        template,
+        clientName,
+        companyName,
+        charge.amount,
+        charge.due_date || "",
+        charge.pix_copy_paste,
+        pixKey
+      );
+    } catch (err: any) {
+      console.error("Failed to compile billing message template:", err);
+      return { success: false, error: "Erro ao gerar a mensagem de cobrança." };
+    }
+  }
+
+  // --- 2. Rate Limit Checks ---
 
   // Check duplicate message to the same phone in the last 10 seconds
   const { data: recentDup } = await supabaseAdmin
@@ -50,7 +137,7 @@ export async function sendWhatsAppMessage(
     .limit(1);
 
   if (recentDup && recentDup.length > 0) {
-    await logMessage(userId, validatedPhone, message, "rate_limited", "Duplicate message within 10 seconds", clientId);
+    await logMessage(userId, validatedPhone, finalMessage, "rate_limited", "Duplicate message within 10 seconds", finalClientId);
     return { success: false, error: "Limite de envio: mensagem duplicada nos últimos 10 segundos." };
   }
 
@@ -63,37 +150,43 @@ export async function sendWhatsAppMessage(
 
   const MAX_MESSAGES_PER_MINUTE = 30;
   if (count !== null && count >= MAX_MESSAGES_PER_MINUTE) {
-    await logMessage(userId, validatedPhone, message, "rate_limited", "Burst limit exceeded (30 msgs/min)", clientId);
+    await logMessage(userId, validatedPhone, finalMessage, "rate_limited", "Burst limit exceeded (30 msgs/min)", finalClientId);
     return { success: false, error: "Limite de taxa atingido. Máximo de 30 mensagens por minuto." };
   }
 
-  // --- 2. Call Evolution API ---
+  // --- 3. Enforce Connection Check & Load Evolution API ---
   const apiUrl = process.env.EVOLUTION_API_URL;
   const apiKey = process.env.EVOLUTION_API_KEY;
-  let instance = process.env.EVOLUTION_INSTANCE_NAME || "recebify";
-
-  try {
-    const { data: conn } = await supabaseAdmin
-      .from("whatsapp_connections")
-      .select("instance_id, status")
-      .eq("user_id", userId)
-      .eq("status", "connected")
-      .maybeSingle();
-
-    if (conn && conn.instance_id) {
-      instance = conn.instance_id;
-    }
-  } catch (err) {
-    console.error("Failed to load user custom instance connection:", err);
-  }
 
   if (!apiUrl || !apiKey) {
     const errorMsg = "Serviço de WhatsApp não configurado no servidor.";
     console.error("Evolution API Missing Env Variables:", { apiUrl, hasKey: !!apiKey });
-    await logMessage(userId, validatedPhone, message, "failed", errorMsg, clientId);
+    await logMessage(userId, validatedPhone, finalMessage, "failed", errorMsg, finalClientId);
     return { success: false, error: errorMsg };
   }
 
+  // Enforce individual instance name based on userId (no fallback to default recebify number)
+  const instance = `recebify_${userId.replace(/-/g, "_")}`;
+
+  try {
+    const { data: conn } = await supabaseAdmin
+      .from("whatsapp_connections")
+      .select("status")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (!conn || conn.status !== "connected") {
+      const errorMsg = "WhatsApp não conectado. Por favor, conecte seu WhatsApp nas Configurações antes de enviar cobranças.";
+      await logMessage(userId, validatedPhone, finalMessage, "failed", errorMsg, finalClientId);
+      return { success: false, error: errorMsg };
+    }
+  } catch (err: any) {
+    console.error("Failed to check WhatsApp connection status:", err);
+    await logMessage(userId, validatedPhone, finalMessage, "failed", "Erro ao verificar status do WhatsApp", finalClientId);
+    return { success: false, error: "Erro de rede ao validar conexão do WhatsApp." };
+  }
+
+  // --- 4. Call API ---
   try {
     const response = await fetch(`${apiUrl}/message/sendText/${instance}`, {
       method: "POST",
@@ -103,25 +196,25 @@ export async function sendWhatsAppMessage(
       },
       body: JSON.stringify({
         number: validatedPhone,
-        text: message
+        text: finalMessage
       })
     });
 
     if (!response.ok) {
       const responseText = await response.text();
       const errorDetail = `Status ${response.status}: ${responseText}`;
-      await logMessage(userId, validatedPhone, message, "failed", errorDetail, clientId);
+      await logMessage(userId, validatedPhone, finalMessage, "failed", errorDetail, finalClientId);
       return { success: false, error: `Falha no envio da Evolution API (${response.status})` };
     }
 
     const data = await response.json();
     const messageId = data?.key?.id || data?.messageId;
 
-    await logMessage(userId, validatedPhone, message, "sent", undefined, clientId, messageId);
+    await logMessage(userId, validatedPhone, finalMessage, "sent", undefined, finalClientId, messageId);
     return { success: true, messageId };
   } catch (err: any) {
     console.error("Evolution API Exception:", err);
-    await logMessage(userId, validatedPhone, message, "failed", err.message || "Unknown error", clientId);
+    await logMessage(userId, validatedPhone, finalMessage, "failed", err.message || "Unknown error", finalClientId);
     return { success: false, error: "Erro de rede ao conectar à API de WhatsApp." };
   }
 }

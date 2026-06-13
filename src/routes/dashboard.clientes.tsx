@@ -24,21 +24,29 @@ export const Route = createFileRoute("/dashboard/clientes")({
   component: ClientesPage,
 });
 
-type Client = {
+type ChargeWithClient = {
   id: string;
-  name: string;
-  phone: string;
-  email: string;
+  client_id: string | null;
   amount: number;
   status: string;
   due_date: string;
+  paid_at: string | null;
+  mercadopago_payment_id: string | null;
+  pix_copy_paste: string | null;
+  pix_qr_code: string | null;
   created_at: string;
+  users_clients: {
+    id: string;
+    name: string;
+    phone: string;
+    email: string;
+  } | null;
 };
 
 function ClientesPage() {
   const { user } = useAuth();
   const userId = getEffectiveUserId(user?.id);
-  const [clients, setClients] = useState<Client[]>([]);
+  const [charges, setCharges] = useState<ChargeWithClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "pending" | "sent" | "paid" | "overdue">("all");
@@ -57,7 +65,7 @@ function ClientesPage() {
     status: "pending",
   });
 
-  const [editingClient, setEditingClient] = useState<Client | null>(null);
+  const [editingCharge, setEditingCharge] = useState<ChargeWithClient | null>(null);
   const [editForm, setEditForm] = useState({
     name: "",
     phone: "",
@@ -74,9 +82,9 @@ function ClientesPage() {
     try {
       const todayStr = new Date().toISOString().split("T")[0];
       
-      // 1. Auto-update overdue client statuses in the database
+      // 1. Auto-update overdue charge statuses in the database
       await supabase
-        .from("users_clients")
+        .from("charges")
         .update({ status: "overdue" })
         .eq("user_id", userId)
         .lt("due_date", todayStr)
@@ -84,18 +92,35 @@ function ClientesPage() {
         .neq("status", "canceled")
         .neq("status", "overdue");
 
-      // 2. Load the updated list
+      // 2. Load the charges joined with their clients
       const { data, error } = await supabase
-        .from("users_clients")
-        .select("id, name, phone, email, amount, status, due_date, created_at")
+        .from("charges")
+        .select(`
+          id,
+          client_id,
+          amount,
+          status,
+          due_date,
+          paid_at,
+          mercadopago_payment_id,
+          pix_copy_paste,
+          pix_qr_code,
+          created_at,
+          users_clients (
+            id,
+            name,
+            phone,
+            email
+          )
+        `)
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setClients((data as Client[]) ?? []);
+      setCharges((data as any) ?? []);
     } catch (err: any) {
       console.error(err);
-      toast.error("Não foi possível carregar clientes.");
+      toast.error("Não foi possível carregar cobranças.");
     } finally {
       setLoading(false);
     }
@@ -106,12 +131,13 @@ function ClientesPage() {
   }, [userId]);
 
   const list = useMemo(() => {
-    return clients.filter((c) => {
+    return charges.filter((c) => {
       if (filter !== "all" && c.status !== filter) return false;
-      if (search.trim() && !c.name.toLowerCase().includes(search.toLowerCase())) return false;
+      const clientName = c.users_clients?.name || "";
+      if (search.trim() && !clientName.toLowerCase().includes(search.toLowerCase())) return false;
       return true;
     });
-  }, [clients, search, filter]);
+  }, [charges, search, filter]);
 
   const addClient = async () => {
     if (!userId) return;
@@ -124,37 +150,75 @@ function ClientesPage() {
     if (!form.due_date) return toast.error("Informe a data de vencimento.");
 
     setSaving(true);
-    const { error } = await supabase.from("users_clients").insert({
-      user_id: userId,
-      name: form.name.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      amount: Number(form.amount),
-      status: form.status,
-      due_date: form.due_date,
-    });
-    setSaving(false);
-    if (error) return toast.error("Não foi possível salvar o cliente: " + error.message);
-    toast.success("Cliente adicionado.");
-    setForm({ name: "", phone: "", email: "", amount: "", due_date: "", status: "pending" });
-    setOpen(false);
-    load();
+    try {
+      // 1. Check if client already exists under this user
+      let clientId;
+      const { data: existing } = await supabase
+        .from("users_clients")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("email", form.email.trim())
+        .maybeSingle();
+
+      if (existing) {
+        clientId = existing.id;
+      } else {
+        const { data: newClient, error: clientErr } = await supabase
+          .from("users_clients")
+          .insert({
+            user_id: userId,
+            name: form.name.trim(),
+            email: form.email.trim(),
+            phone: form.phone.trim(),
+          })
+          .select("id")
+          .single();
+
+        if (clientErr) throw clientErr;
+        clientId = newClient.id;
+      }
+
+      // 2. Create the charge linked to the client
+      const isPaidStatus = form.status === "paid";
+      const { error: chargeErr } = await supabase
+        .from("charges")
+        .insert({
+          user_id: userId,
+          client_id: clientId,
+          amount: Number(form.amount),
+          status: form.status,
+          due_date: form.due_date,
+          paid_at: isPaidStatus ? new Date().toISOString() : null,
+        });
+
+      if (chargeErr) throw chargeErr;
+
+      toast.success("Cliente e cobrança registrados com sucesso!");
+      setForm({ name: "", phone: "", email: "", amount: "", due_date: "", status: "pending" });
+      setOpen(false);
+      load();
+    } catch (err: any) {
+      console.error(err);
+      toast.error("Erro ao salvar dados: " + (err.message || err));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const startEdit = (client: Client) => {
-    setEditingClient(client);
+  const startEdit = (charge: ChargeWithClient) => {
+    setEditingCharge(charge);
     setEditForm({
-      name: client.name,
-      phone: client.phone,
-      email: client.email,
-      amount: String(client.amount),
-      due_date: client.due_date,
-      status: client.status,
+      name: charge.users_clients?.name || "",
+      phone: charge.users_clients?.phone || "",
+      email: charge.users_clients?.email || "",
+      amount: String(charge.amount),
+      due_date: charge.due_date || "",
+      status: charge.status,
     });
   };
 
   const updateClient = async () => {
-    if (!userId || !editingClient) return;
+    if (!userId || !editingCharge) return;
     if (!editForm.name.trim()) return toast.error("Informe o nome do cliente.");
     if (!editForm.email.trim()) return toast.error("Informe o e-mail do cliente.");
     if (!editForm.phone.trim()) return toast.error("Informe o telefone do cliente.");
@@ -164,45 +228,74 @@ function ClientesPage() {
     if (!editForm.due_date) return toast.error("Informe a data de vencimento.");
 
     setSaving(true);
-    const { error } = await supabase
-      .from("users_clients")
-      .update({
-        name: editForm.name.trim(),
-        email: editForm.email.trim(),
-        phone: editForm.phone.trim(),
-        amount: Number(editForm.amount),
-        status: editForm.status,
-        due_date: editForm.due_date,
-      })
-      .eq("id", editingClient.id)
-      .eq("user_id", userId);
-    setSaving(false);
-    if (error) return toast.error("Não foi possível atualizar o cliente: " + error.message);
-    toast.success("Cliente atualizado.");
-    setEditingClient(null);
-    load();
+    try {
+      // 1. Update client cadastral details
+      if (editingCharge.client_id) {
+        const { error: clientErr } = await supabase
+          .from("users_clients")
+          .update({
+            name: editForm.name.trim(),
+            email: editForm.email.trim(),
+            phone: editForm.phone.trim(),
+          })
+          .eq("id", editingCharge.client_id)
+          .eq("user_id", userId);
+
+        if (clientErr) throw clientErr;
+      }
+
+      // 2. Update charge details
+      const isPaidStatus = editForm.status === "paid";
+      const updatedPaidAt = isPaidStatus
+        ? (editingCharge.paid_at || new Date().toISOString())
+        : null;
+
+      const { error: chargeErr } = await supabase
+        .from("charges")
+        .update({
+          amount: Number(editForm.amount),
+          status: editForm.status,
+          due_date: editForm.due_date,
+          paid_at: updatedPaidAt,
+        })
+        .eq("id", editingCharge.id)
+        .eq("user_id", userId);
+
+      if (chargeErr) throw chargeErr;
+
+      toast.success("Dados atualizados com sucesso.");
+      setEditingCharge(null);
+      load();
+    } catch (err: any) {
+      console.error(err);
+      toast.error("Erro ao atualizar: " + (err.message || err));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleCobrar = async (client: Client) => {
-    setBillingClientId(client.id);
-    const message = `Olá, ${client.name}! Segue o lembrete da sua cobrança no valor de R$ ${Number(client.amount).toFixed(2).replace(".", ",")}, com vencimento em ${formatDate(client.due_date)}. Agradecemos a parceria!`;
+  const handleCobrar = async (charge: ChargeWithClient) => {
+    if (!userId || !charge.users_clients) return;
+    setBillingClientId(charge.id);
 
     toast.loading("Disparando mensagem de cobrança pelo WhatsApp...", { id: "whats-send" });
     try {
       const res = await sendWhatsApp({
         data: {
-          phone: client.phone,
-          message,
-          clientId: client.id,
+          phone: charge.users_clients.phone,
+          message: "",
+          clientId: charge.users_clients.id,
+          chargeId: charge.id,
         },
       });
 
       if (res?.success) {
         toast.success("Mensagem enviada com sucesso!", { id: "whats-send" });
         await supabase
-          .from("users_clients")
+          .from("charges")
           .update({ status: "sent" })
-          .eq("id", client.id);
+          .eq("id", charge.id)
+          .eq("user_id", userId);
 
         load();
       } else {
@@ -216,18 +309,21 @@ function ClientesPage() {
     }
   };
 
-  const handleMarcarComoPago = async (client: Client) => {
+  const handleMarcarComoPago = async (charge: ChargeWithClient) => {
     if (!userId) return;
     toast.loading("Registrando pagamento...", { id: "paid-action" });
     try {
       const { error } = await supabase
-        .from("users_clients")
-        .update({ status: "paid" })
-        .eq("id", client.id)
+        .from("charges")
+        .update({ 
+          status: "paid",
+          paid_at: new Date().toISOString()
+        })
+        .eq("id", charge.id)
         .eq("user_id", userId);
 
       if (error) throw error;
-      toast.success(`Pagamento do cliente "${client.name}" registrado!`, { id: "paid-action" });
+      toast.success(`Pagamento registrado com sucesso!`, { id: "paid-action" });
       load();
     } catch (err: any) {
       console.error(err);
@@ -235,25 +331,25 @@ function ClientesPage() {
     }
   };
 
-  const handleDelete = async (client: Client) => {
+  const handleDelete = async (charge: ChargeWithClient) => {
     if (!userId) return;
-    if (!confirm(`Tem certeza que deseja excluir o cliente "${client.name}"? Esta ação também removerá todas as cobranças vinculadas.`)) {
+    if (!confirm(`Tem certeza que deseja excluir esta cobrança?`)) {
       return;
     }
-    toast.loading("Excluindo cliente...", { id: "delete-action" });
+    toast.loading("Excluindo cobrança...", { id: "delete-action" });
     try {
       const { error } = await supabase
-        .from("users_clients")
+        .from("charges")
         .delete()
-        .eq("id", client.id)
+        .eq("id", charge.id)
         .eq("user_id", userId);
 
       if (error) throw error;
-      toast.success("Cliente excluído com sucesso!", { id: "delete-action" });
+      toast.success("Cobrança excluída com sucesso!", { id: "delete-action" });
       load();
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || "Erro ao excluir cliente.", { id: "delete-action" });
+      toast.error(err.message || "Erro ao excluir cobrança.", { id: "delete-action" });
     }
   };
 
@@ -274,7 +370,7 @@ function ClientesPage() {
     <>
       <DashboardHeader
         title="Clientes"
-        subtitle={loading ? "Carregando…" : `${list.length} ${list.length === 1 ? "cliente" : "clientes"}`}
+        subtitle={loading ? "Carregando…" : `${list.length} ${list.length === 1 ? "cobrança" : "cobranças"}`}
         action={
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
@@ -283,7 +379,7 @@ function ClientesPage() {
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[500px]">
-              <DialogHeader><DialogTitle>Novo cliente</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle>Novo cliente e cobrança</DialogTitle></DialogHeader>
               <div className="grid gap-4 py-4">
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label className="text-right">Nome</Label>
@@ -407,14 +503,14 @@ function ClientesPage() {
                 {list.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center text-sm text-muted-foreground py-8">
-                      {loading ? "Carregando…" : "Nenhum cliente cadastrado."}
+                      {loading ? "Carregando…" : "Nenhuma cobrança encontrada."}
                     </TableCell>
                   </TableRow>
                 ) : list.map((c) => (
                   <TableRow key={c.id}>
-                    <TableCell className="font-medium">{c.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.phone}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.email}</TableCell>
+                    <TableCell className="font-medium">{c.users_clients?.name ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{c.users_clients?.phone ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{c.users_clients?.email ?? "—"}</TableCell>
                     <TableCell className="font-medium">{formatCurrency(c.amount)}</TableCell>
                     <TableCell>
                       {c.status === "paid" && (
@@ -485,9 +581,9 @@ function ClientesPage() {
       </div>
 
       {/* Edit Client Dialog */}
-      <Dialog open={!!editingClient} onOpenChange={(open) => !open && setEditingClient(null)}>
+      <Dialog open={!!editingCharge} onOpenChange={(open) => !open && setEditingCharge(null)}>
         <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader><DialogTitle>Editar cliente</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Editar cobrança e dados do cliente</DialogTitle></DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-4 items-center gap-4">
               <Label className="text-right">Nome</Label>
@@ -543,12 +639,12 @@ function ClientesPage() {
                 <option value="pending">Pendente</option>
                 <option value="sent">Enviado</option>
                 <option value="paid">Pago</option>
-                <option value="canceled">Cancelado</option>
+                <option value="overdue">Atrasado</option>
               </select>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingClient(null)}>Cancelar</Button>
+            <Button variant="outline" onClick={() => setEditingCharge(null)}>Cancelar</Button>
             <Button disabled={saving} onClick={updateClient} className="gradient-primary text-primary-foreground">
               {saving ? "Salvando…" : "Salvar Alterações"}
             </Button>

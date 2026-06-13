@@ -25,13 +25,17 @@ function ConfigPage() {
   const [email, setEmail] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [phone, setPhone] = useState("");
+  const [pixKey, setPixKey] = useState("");
+  const [defaultMessageTemplate, setDefaultMessageTemplate] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setDisplayName(profile?.display_name ?? "");
     setEmail(profile?.email ?? user?.email ?? "");
-    setBusinessName(profile?.business_name ?? "");
+    setBusinessName(profile?.company_name ?? profile?.business_name ?? "");
     setPhone(profile?.phone ?? "");
+    setPixKey(profile?.pix_key ?? profile?.pix_key_value ?? "");
+    setDefaultMessageTemplate(profile?.default_message_template ?? "");
   }, [profile, user]);
 
   const initials = (displayName || email || "U")
@@ -41,8 +45,8 @@ function ConfigPage() {
     .slice(0, 2)
     .toUpperCase();
 
-  const pixLabel = profile?.pix_key_value
-    ? `${profile.pix_key_type ?? "Pix"} · ${profile.pix_key_value}`
+  const pixLabel = pixKey
+    ? `Manual · ${pixKey}`
     : "Não configurada";
 
   const save = async () => {
@@ -54,7 +58,11 @@ function ConfigPage() {
         display_name: displayName.trim() || null,
         email: email.trim() || null,
         business_name: businessName.trim() || null,
+        company_name: businessName.trim() || null,
         phone: phone.trim() || null,
+        pix_key_value: pixKey.trim() || null,
+        pix_key: pixKey.trim() || null,
+        default_message_template: defaultMessageTemplate.trim() || null,
       })
       .eq("user_id", userId);
     setSaving(false);
@@ -93,6 +101,10 @@ function ConfigPage() {
                 <Label>WhatsApp</Label>
                 <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 99999-9999" />
               </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Chave Pix para Recebimento</Label>
+                <Input value={pixKey} onChange={(e) => setPixKey(e.target.value)} placeholder="Sua chave Pix (CPF, CNPJ, E-mail ou Telefone)" />
+              </div>
             </div>
           </div>
           <div className="mt-4 flex justify-end">
@@ -112,38 +124,32 @@ function ConfigPage() {
           <IntegrationCard
             icon={CreditCard}
             title="Gateway de pagamento"
-            desc="Integração em breve"
+            desc="Integração em breve (Mercado Pago)"
             connected={false}
           />
           <IntegrationCard
             icon={QrCode}
             title="Chave Pix"
             desc={pixLabel}
-            connected={!!profile?.pix_key_value}
+            connected={!!pixKey}
           />
         </div>
 
         <Card className="p-6">
-          <h2 className="font-display text-base font-semibold">Mensagens automáticas</h2>
-          <p className="text-xs text-muted-foreground">Use variáveis como {"{nome}"}, {"{valor}"} e {"{vencimento}"}.</p>
+          <h2 className="font-display text-base font-semibold">Mensagem de Cobrança Personalizada (WhatsApp)</h2>
+          <p className="text-xs text-muted-foreground">
+            Defina o modelo de texto enviado no WhatsApp. Use variáveis como {"{cliente_nome}"}, {"{company_name}"}, {"{valor}"}, {"{vencimento}"} e {"{pix_information}"}.
+          </p>
           <div className="mt-5 space-y-4">
             <div className="space-y-1.5">
-              <Label>Lembrete antes do vencimento</Label>
+              <Label>Template da Mensagem</Label>
               <Textarea
-                rows={3}
-                placeholder="Olá {nome}! Sua cobrança de {valor} vence em {vencimento}."
-                defaultValue=""
+                rows={5}
+                value={defaultMessageTemplate}
+                onChange={(e) => setDefaultMessageTemplate(e.target.value)}
+                placeholder={`Olá {cliente_nome}.\n\nAqui é {company_name}.\n\nIdentificamos uma cobrança pendente no valor de R$ {valor} com vencimento em {vencimento}.\n\n{pix_information}\n\nCaso já tenha efetuado o pagamento, desconsidere esta mensagem.\n\nAtenciosamente,\n{company_name}`}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label>Confirmação de pagamento</Label>
-              <Textarea
-                rows={3}
-                placeholder="Pagamento de {valor} confirmado. Obrigado, {nome}."
-                defaultValue=""
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">Templates persistidos no banco em uma próxima versão.</p>
           </div>
         </Card>
       </div>

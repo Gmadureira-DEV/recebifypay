@@ -21,14 +21,13 @@ const STARTER_LIMIT = 30;
 
 type Charge = {
   id: string;
-  description: string | null;
   amount: number;
   due_date: string | null;
   status: string;
   paid_at: string | null;
   created_at: string;
   client_id: string | null;
-  clients?: { name: string } | null;
+  users_clients?: { name: string } | null;
 };
 
 const fmt = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
@@ -59,9 +58,9 @@ function DashboardHome() {
       try {
         const todayStr = new Date().toISOString().split("T")[0];
 
-        // 1. Auto-update overdue client statuses in the database to sync with charges
+        // 1. Auto-update overdue charges in the database
         await supabase
-          .from("users_clients")
+          .from("charges")
           .update({ status: "overdue" })
           .eq("user_id", resolvedUserId)
           .lt("due_date", todayStr)
@@ -72,7 +71,7 @@ function DashboardHome() {
         // 2. Fetch the charges
         const { data, error } = await supabase
           .from("charges")
-          .select("id, description, amount, due_date, status, paid_at, created_at, client_id, clients(name)")
+          .select("id, amount, due_date, status, paid_at, created_at, client_id, users_clients(name)")
           .eq("user_id", resolvedUserId)
           .order("created_at", { ascending: false });
 
@@ -179,7 +178,7 @@ function DashboardHome() {
             ) : (
               <div className="mt-4 space-y-3">
                 {upcoming.map((u) => {
-                  const name = u.clients?.name ?? "Cliente";
+                  const name = u.users_clients?.name ?? "Cliente";
                   return (
                     <div key={u.id} className="flex items-center gap-3">
                       <Avatar className="h-9 w-9">
@@ -224,7 +223,7 @@ function DashboardHome() {
                   </thead>
                   <tbody>
                     {recent.map((a) => {
-                      const name = a.clients?.name ?? "—";
+                      const name = a.users_clients?.name ?? "—";
                       return (
                         <tr key={a.id} className="border-b last:border-0">
                           <td className="py-3">

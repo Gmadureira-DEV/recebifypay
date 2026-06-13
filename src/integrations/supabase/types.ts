@@ -35,6 +35,10 @@ export interface Database {
           stripe_test_customer_id: string | null
           stripe_test_subscription_id: string | null
           cancel_at_period_end: boolean | null
+          company_name: string | null
+          pix_key: string | null
+          whatsapp_instance_name: string | null
+          default_message_template: string | null
         }
         Insert: {
           user_id: string
@@ -59,6 +63,10 @@ export interface Database {
           stripe_test_customer_id?: string | null
           stripe_test_subscription_id?: string | null
           cancel_at_period_end?: boolean | null
+          company_name?: string | null
+          pix_key?: string | null
+          whatsapp_instance_name?: string | null
+          default_message_template?: string | null
         }
         Update: {
           user_id?: string
@@ -85,6 +93,10 @@ export interface Database {
           stripe_test_customer_id?: string | null
           stripe_test_subscription_id?: string | null
           cancel_at_period_end?: boolean | null
+          company_name?: string | null
+          pix_key?: string | null
+          whatsapp_instance_name?: string | null
+          default_message_template?: string | null
         }
         Relationships: []
       }
@@ -129,33 +141,39 @@ export interface Database {
           id: string
           user_id: string
           client_id: string | null
-          description: string | null
           amount: number
           due_date: string | null
           status: string
           paid_at: string | null
+          mercadopago_payment_id: string | null
+          pix_copy_paste: string | null
+          pix_qr_code: string | null
           created_at: string
         }
         Insert: {
           id?: string
           user_id: string
           client_id?: string | null
-          description?: string | null
           amount: number
           due_date?: string | null
           status?: string
           paid_at?: string | null
+          mercadopago_payment_id?: string | null
+          pix_copy_paste?: string | null
+          pix_qr_code?: string | null
           created_at?: string
         }
         Update: {
           id?: string
           user_id?: string
           client_id?: string | null
-          description?: string | null
           amount?: number
           due_date?: string | null
           status?: string
           paid_at?: string | null
+          mercadopago_payment_id?: string | null
+          pix_copy_paste?: string | null
+          pix_qr_code?: string | null
           created_at?: string
         }
         Relationships: [
@@ -291,9 +309,6 @@ export interface Database {
           name: string
           email: string
           phone: string
-          amount: number
-          status: string
-          due_date: string
           created_at: string
         }
         Insert: {
@@ -302,9 +317,6 @@ export interface Database {
           name: string
           email: string
           phone: string
-          amount: number
-          status?: string
-          due_date: string
           created_at?: string
         }
         Update: {
@@ -313,9 +325,6 @@ export interface Database {
           name?: string
           email?: string
           phone?: string
-          amount?: number
-          status?: string
-          due_date?: string
           created_at?: string
         }
         Relationships: []
