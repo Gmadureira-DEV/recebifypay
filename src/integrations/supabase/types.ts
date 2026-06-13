@@ -252,22 +252,34 @@ export interface Database {
         Row: {
           id: string
           user_id: string
-          status: string
+          instance_id: string | null
+          token: string | null
+          phone_number: string | null
           phone: string | null
+          status: string
+          connected_at: string | null
           created_at: string
         }
         Insert: {
           id?: string
           user_id: string
-          status?: string
+          instance_id?: string | null
+          token?: string | null
+          phone_number?: string | null
           phone?: string | null
+          status?: string
+          connected_at?: string | null
           created_at?: string
         }
         Update: {
           id?: string
           user_id?: string
-          status?: string
+          instance_id?: string | null
+          token?: string | null
+          phone_number?: string | null
           phone?: string | null
+          status?: string
+          connected_at?: string | null
           created_at?: string
         }
         Relationships: []

@@ -11,12 +11,14 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Plus, Search, Edit } from "lucide-react";
+import { Plus, Search, Edit, Send } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { getEffectiveUserId } from "@/lib/tenant";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { sendWhatsAppServerFn } from "@/lib/whatsapp";
 
 export const Route = createFileRoute("/dashboard/clientes")({
   component: ClientesPage,
@@ -39,9 +41,12 @@ function ClientesPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "pending" | "paid" | "canceled">("all");
+  const [filter, setFilter] = useState<"all" | "pending" | "paid" | "sent" | "canceled">("all");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const sendWhatsApp = useServerFn(sendWhatsAppServerFn);
+  const [billingClientId, setBillingClientId] = useState<string | null>(null);
   
   const [form, setForm] = useState({
     name: "",
@@ -160,13 +165,45 @@ function ClientesPage() {
     load();
   };
 
+  const handleCobrar = async (client: Client) => {
+    setBillingClientId(client.id);
+    const message = `Olá, ${client.name}! Segue o lembrete da sua cobrança no valor de R$ ${Number(client.amount).toFixed(2).replace(".", ",")}, com vencimento em ${formatDate(client.due_date)}. Agradecemos a parceria!`;
+
+    toast.loading("Disparando mensagem de cobrança pelo WhatsApp...", { id: "whats-send" });
+    try {
+      const res = await sendWhatsApp({
+        data: {
+          phone: client.phone,
+          message,
+          clientId: client.id,
+        },
+      });
+
+      if (res?.success) {
+        toast.success("Mensagem enviada com sucesso!", { id: "whats-send" });
+        await supabase
+          .from("users_clients")
+          .update({ status: "sent" })
+          .eq("id", client.id);
+
+        load();
+      } else {
+        toast.error(`Falha no envio: ${res?.error || "Erro desconhecido"}`, { id: "whats-send" });
+      }
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Erro de rede ao enviar WhatsApp.", { id: "whats-send" });
+    } finally {
+      setBillingClientId(null);
+    }
+  };
+
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
   };
 
   const formatDate = (val: string) => {
     if (!val) return "—";
-    // Avoid timezone shift by splitting components
     const parts = val.split("-");
     if (parts.length === 3) {
       return `${parts[2]}/${parts[1]}/${parts[0]}`;
@@ -246,6 +283,7 @@ function ClientesPage() {
                   >
                     <option value="pending">Pendente</option>
                     <option value="paid">Pago</option>
+                    <option value="sent">Enviado</option>
                     <option value="canceled">Cancelado</option>
                   </select>
                 </div>
@@ -277,6 +315,7 @@ function ClientesPage() {
               {([
                 ["all", "Todos"],
                 ["pending", "Pendentes"],
+                ["sent", "Enviados"],
                 ["paid", "Pagos"],
                 ["canceled", "Cancelados"],
               ] as const).map(([k, l]) => (
@@ -302,7 +341,7 @@ function ClientesPage() {
                   <TableHead>Valor</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Vencimento</TableHead>
-                  <TableHead className="w-[100px] text-right">Ações</TableHead>
+                  <TableHead className="w-[180px] text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -325,12 +364,29 @@ function ClientesPage() {
                       {c.status === "pending" && (
                         <Badge className="bg-amber-500/15 text-amber-700 hover:bg-amber-500/15 border-0">Pendente</Badge>
                       )}
+                      {c.status === "sent" && (
+                        <Badge className="bg-blue-500/15 text-blue-700 hover:bg-blue-500/15 border-0">Enviado</Badge>
+                      )}
                       {c.status === "canceled" && (
                         <Badge className="bg-slate-500/15 text-slate-700 hover:bg-slate-500/15 border-0">Cancelado</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDate(c.due_date)}</TableCell>
                     <TableCell className="text-right">
+                      {c.status === "paid" ? (
+                        <span className="text-xs font-semibold text-emerald-600 mr-2 bg-emerald-500/10 px-2 py-1 rounded-md">Paga</span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 border-primary/40 text-primary hover:bg-primary/15 hover:text-primary transition-all mr-2 px-2 text-xs font-medium cursor-pointer inline-flex items-center gap-1"
+                          onClick={() => handleCobrar(c)}
+                          disabled={billingClientId === c.id}
+                        >
+                          <Send className="h-3 w-3" />
+                          {billingClientId === c.id ? "Enviando" : "Cobrar"}
+                        </Button>
+                      )}
                       <Button variant="ghost" size="icon" onClick={() => startEdit(c)}>
                         <Edit className="h-4 w-4" />
                       </Button>
@@ -401,6 +457,7 @@ function ClientesPage() {
               >
                 <option value="pending">Pendente</option>
                 <option value="paid">Pago</option>
+                <option value="sent">Enviado</option>
                 <option value="canceled">Cancelado</option>
               </select>
             </div>

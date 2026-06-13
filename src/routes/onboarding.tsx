@@ -13,6 +13,8 @@ import { ArrowLeft, ArrowRight, CheckCircle2, QrCode, Check, MessageCircle } fro
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { getWhatsAppStatusFn } from "@/lib/whatsapp";
 
 export const Route = createFileRoute("/onboarding")({
   component: OnboardingPage,
@@ -32,6 +34,13 @@ function OnboardingPage() {
   const [clientsRange, setClientsRange] = useState("");
   const [pixType, setPixType] = useState("");
   const [pixValue, setPixValue] = useState("");
+
+  // Real WhatsApp connection state
+  const getWhatsAppStatus = useServerFn(getWhatsAppStatusFn);
+  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrError, setQrError] = useState<string | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
 
   // Auth gate + skip if already onboarded
   useEffect(() => {
@@ -73,6 +82,53 @@ function OnboardingPage() {
     return () => clearTimeout(t);
   }, [step]);
 
+  // Poll WhatsApp Connection Status when on step 2
+  useEffect(() => {
+    if (step !== 2 || !user) return;
+
+    let active = true;
+    setQrLoading(true);
+
+    const checkStatus = async () => {
+      try {
+        const res = await getWhatsAppStatus();
+        if (!active) return;
+        setQrLoading(false);
+
+        if (res.error) {
+          setQrError(res.error);
+          return;
+        }
+
+        if (res.status === "connected") {
+          setIsConnected(true);
+          setQrCodeUrl(null);
+          setQrError(null);
+        } else {
+          setIsConnected(false);
+          if (res.qrcode) {
+            setQrCodeUrl(res.qrcode);
+          }
+          setQrError(null);
+        }
+      } catch (err: any) {
+        if (!active) return;
+        setQrLoading(false);
+        setQrError(err.message || "Erro de rede ao carregar QR Code.");
+      }
+    };
+
+    checkStatus();
+
+    // Poll every 3 seconds
+    const interval = setInterval(() => checkStatus(), 3000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [step, user]);
+
   const persist = async (extra: Record<string, unknown> = {}) => {
     if (!user) return false;
     setSaving(true);
@@ -106,6 +162,7 @@ function OnboardingPage() {
       if (!(await persist())) return;
     }
     if (step === 2) {
+      if (!isConnected) return toast.error("Aguardando a conexão real com o WhatsApp.");
       if (!(await persist())) return;
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
@@ -227,16 +284,39 @@ function OnboardingPage() {
               </div>
               <h1 className="mt-5 text-center font-display text-2xl font-bold tracking-tight">Conectar WhatsApp</h1>
               <p className="mt-1.5 text-center text-sm text-muted-foreground">
-                Escaneie o QR Code abaixo com seu WhatsApp em <strong>Aparelhos conectados → Conectar um aparelho</strong>.
+                {isConnected 
+                  ? "Seu WhatsApp foi pareado com sucesso!" 
+                  : "Escaneie o QR Code abaixo com seu WhatsApp em Aparelhos conectados → Conectar um aparelho."}
               </p>
               <div className="mt-7 grid place-items-center">
                 <div className="rounded-2xl border-2 border-[#25D366] bg-background p-5 shadow-soft">
-                  <div className="grid place-items-center rounded-lg bg-white p-4">
-                    <QrPlaceholder />
+                  <div className="grid h-48 w-48 place-items-center rounded-lg bg-white p-4">
+                    {isConnected ? (
+                      <div className="text-center animate-scale-in">
+                        <Check className="mx-auto h-16 w-16 text-emerald-500" strokeWidth={3} />
+                        <span className="mt-2 block text-xs font-semibold text-emerald-600">Conectado!</span>
+                      </div>
+                    ) : qrLoading && !qrCodeUrl ? (
+                      <div className="text-center text-xs text-muted-foreground animate-pulse">
+                        Inicializando instância...
+                      </div>
+                    ) : qrError ? (
+                      <div className="text-center text-xs text-destructive p-2 font-medium">
+                        {qrError}
+                      </div>
+                    ) : qrCodeUrl ? (
+                      <img src={qrCodeUrl} className="h-44 w-44 object-contain animate-fade-in" alt="WhatsApp QR Code" />
+                    ) : (
+                      <div className="text-center text-xs text-muted-foreground animate-pulse">
+                        Gerando QR Code...
+                      </div>
+                    )}
                   </div>
-                  <div className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                    <QrCode className="h-3.5 w-3.5" /> QR Code expira em 60s
-                  </div>
+                  {!isConnected && (
+                    <div className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                      <QrCode className="h-3.5 w-3.5 animate-pulse" /> Status atualizado em tempo real
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -263,27 +343,30 @@ function OnboardingPage() {
 
           {/* Nav */}
           <div className="mt-8 flex items-center justify-between gap-3">
-            {step > 0 && step < 3 ? (
+            {step > 0 && step < 3 && (
               <Button variant="ghost" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={saving}>
                 <ArrowLeft className="mr-1 h-4 w-4" /> Voltar
               </Button>
-            ) : <span />}
+            )}
+            
+            {step === 0 && <span />}
 
             {step < 2 && (
-              <Button onClick={next} disabled={saving} className="gradient-primary text-primary-foreground shadow-soft">
+              <Button onClick={next} disabled={saving} className="ml-auto gradient-primary text-primary-foreground shadow-soft">
                 {saving ? "Salvando..." : <>Continuar <ArrowRight className="ml-1 h-4 w-4" /></>}
               </Button>
             )}
+
             {step === 2 && (
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" onClick={() => setStep(3)} disabled={saving}>
-                  Pular por agora
-                </Button>
-                <Button onClick={next} disabled={saving} className="gradient-primary text-primary-foreground shadow-soft">
-                  {saving ? "Salvando..." : "Já escaneei, continuar"}
-                </Button>
-              </div>
+              <Button 
+                onClick={next} 
+                disabled={saving || !isConnected} 
+                className="ml-auto gradient-primary text-primary-foreground shadow-soft"
+              >
+                {saving ? "Salvando..." : <>Continuar <ArrowRight className="ml-1 h-4 w-4" /></>}
+              </Button>
             )}
+
             {step === 3 && (
               <Button onClick={finish} disabled={saving} className="ml-auto gradient-primary text-primary-foreground shadow-elegant">
                 {saving ? "Finalizando..." : <>Acessar meu dashboard <ArrowRight className="ml-1 h-4 w-4" /></>}
@@ -318,33 +401,4 @@ function prettyBusiness(t: string) {
 }
 function prettyPix(t: string) {
   return ({ cpf: "CPF", cnpj: "CNPJ", email: "E-mail", telefone: "Telefone", aleatoria: "Aleatória" } as Record<string, string>)[t] ?? "Pix";
-}
-
-// Simple decorative QR placeholder (deterministic pattern)
-function QrPlaceholder() {
-  const size = 21;
-  const cells: boolean[] = [];
-  for (let i = 0; i < size * size; i++) {
-    // pseudo-random pattern based on position
-    cells.push(((i * 73 + ((i % size) * 17) + Math.floor(i / size) * 31) % 7) < 3);
-  }
-  // finder squares (corners)
-  const isFinder = (x: number, y: number) =>
-    (x < 7 && y < 7) || (x >= size - 7 && y < 7) || (x < 7 && y >= size - 7);
-  return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="h-44 w-44">
-      {cells.map((on, i) => {
-        const x = i % size, y = Math.floor(i / size);
-        if (isFinder(x, y)) return null;
-        return on ? <rect key={i} x={x} y={y} width="1" height="1" fill="#0a0a0a" /> : null;
-      })}
-      {[[0, 0], [size - 7, 0], [0, size - 7]].map(([fx, fy], k) => (
-        <g key={k}>
-          <rect x={fx} y={fy} width="7" height="7" fill="#0a0a0a" />
-          <rect x={fx + 1} y={fy + 1} width="5" height="5" fill="#fff" />
-          <rect x={fx + 2} y={fy + 2} width="3" height="3" fill="#0a0a0a" />
-        </g>
-      ))}
-    </svg>
-  );
 }

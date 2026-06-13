@@ -94,10 +94,10 @@ function DashboardHome() {
       />
       <div className="space-y-6 p-4 sm:p-6 lg:p-8">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Kpi label="Faturamento do mês" value={fmt(sum(paidMonth))} delta={`${paidMonth.length} pagas`} trend="up" icon={Wallet} />
-          <Kpi label="Pendentes" value={fmt(sum(pending))} delta={`${pending.length} cobranças`} trend="neutral" icon={Clock} />
-          <Kpi label="Recebidos" value={fmt(sum(paidMonth))} delta="Este mês" trend="up" icon={CheckCircle2} />
-          <Kpi label="Inadimplentes" value={fmt(sum(overdue))} delta={`${overdue.length} clientes`} trend="down" icon={AlertCircle} />
+          <Kpi label="Total a receber" value={fmt(sum(charges.filter(c => c.status === "pending" || c.status === "sent" || c.status === "overdue")))} delta={`${charges.filter(c => c.status === "pending" || c.status === "sent" || c.status === "overdue").length} faturas`} trend="neutral" icon={Wallet} />
+          <Kpi label="Cobranças pendentes" value={String(pending.length)} delta={`${fmt(sum(pending))} pendentes`} trend="neutral" icon={Clock} />
+          <Kpi label="Cobranças pagas" value={String(charges.filter(c => c.status === "paid").length)} delta={`${fmt(sum(charges.filter(c => c.status === "paid")))} total`} trend="up" icon={CheckCircle2} />
+          <Kpi label="Valor recebido no mês" value={fmt(sum(paidMonth))} delta={`${paidMonth.length} faturas pagas`} trend="up" icon={TrendingUp} />
         </div>
 
         {plan === "starter" && (
