@@ -45,7 +45,7 @@ export function initPixel(): void {
   // If already initialized, do not re-run setup
   if (window.fbq) return;
 
-  const fbq = function (...args: any[]) {
+  const fbq: any = function (...args: any[]) {
     if (fbq.callMethod) {
       fbq.callMethod.apply(fbq, args);
     } else {
@@ -72,7 +72,7 @@ export function initPixel(): void {
     document.head.appendChild(script);
   }
 
-  window.fbq("init", PIXEL_ID);
+  window.fbq?.("init", PIXEL_ID);
 }
 
 /**
