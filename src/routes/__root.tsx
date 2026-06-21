@@ -11,7 +11,7 @@ import {
 import { useEffect } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/hooks/use-auth";
-import { initPixel, trackPageView, PIXEL_ID } from "@/lib/pixel";
+import { initPixel, trackPageView, trackCustom, PIXEL_ID } from "@/lib/pixel";
 
 import appCss from "../styles.css?url";
 
@@ -140,6 +140,24 @@ function PixelTracker() {
 
   useEffect(() => {
     trackPageView();
+
+    const path = location.pathname;
+    if (path === "/") {
+      trackCustom("ViewContent", {
+        content_name: "Home / Landing Page",
+        content_category: "Acesso Geral",
+      });
+    } else if (path === "/planos") {
+      trackCustom("ViewContent", {
+        content_name: "Página de Preços",
+        content_category: "Preços",
+      });
+    } else if (path === "/onboarding") {
+      trackCustom("ViewContent", {
+        content_name: "Onboarding / Interesse",
+        content_category: "Interesse",
+      });
+    }
   }, [location.pathname, location.search]);
 
   return null;

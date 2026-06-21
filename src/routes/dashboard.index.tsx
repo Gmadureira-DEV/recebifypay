@@ -12,6 +12,7 @@ import { useAuth, type PlanType } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getEffectiveUserId, resolveEffectiveUserId } from "@/lib/tenant";
+import { trackDashboardViewed } from "@/lib/pixel";
 
 export const Route = createFileRoute("/dashboard/")({
   component: DashboardHome,
@@ -35,6 +36,10 @@ const fmt = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 function DashboardHome() {
   const { user, profile } = useAuth();
   const [resolvedUserId, setResolvedUserId] = useState<string | undefined>(undefined);
+  
+  useEffect(() => {
+    trackDashboardViewed();
+  }, []);
   const fullName = profile?.display_name ?? user?.email?.split("@")[0] ?? "por aí";
   const firstName = fullName.split(" ")[0];
   const plan: PlanType = (profile?.plan as PlanType) ?? "starter";

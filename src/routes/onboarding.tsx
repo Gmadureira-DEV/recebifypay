@@ -171,6 +171,18 @@ function OnboardingPage() {
   const finish = async () => {
     if (!(await persist({ onboarded: true, onboarded_at: new Date().toISOString() }))) return;
     await refreshProfile();
+    
+    try {
+      const { trackTrialStarted } = await import("@/lib/pixel");
+      trackTrialStarted({
+        timestamp: Date.now(),
+        status: "success",
+        plan: "starter"
+      });
+    } catch (err) {
+      console.error("Failed to track trial start:", err);
+    }
+
     toast.success("Configuração concluída!");
     navigate({ to: "/dashboard" });
   };

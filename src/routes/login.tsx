@@ -8,6 +8,7 @@ import { ArrowRight, Mail, Lock } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { trackLogin } from "@/lib/pixel";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -37,6 +38,10 @@ function LoginPage() {
       }
       return toast.error(error.message);
     }
+    trackLogin({
+      status: "success",
+      content_name: "Login de Usuário",
+    });
     toast.success("Bem-vindo de volta!");
     // Verifica se já completou o onboarding
     let onboarded = true;

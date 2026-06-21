@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { stripe } from '@/lib/stripe.server'
 import { supabaseAdmin } from '@/integrations/supabase/client.server'
+import { sendCapiEvent } from '@/lib/capi.server'
 
 export const Route = createFileRoute('/api/stripe/webhook')({
   server: {
@@ -23,6 +24,56 @@ export const Route = createFileRoute('/api/stripe/webhook')({
               console.log("WEBHOOK USER ID", userId);
               const plan = session.metadata?.plan || 'pro'
               const isTest = !event.livemode;
+
+              // Send Meta CAPI Purchase and SubscriptionActivated events
+              try {
+                const amount = (session.amount_total || 0) / 100;
+                const currency = session.currency?.toUpperCase() || 'BRL';
+                const baseUrl = request.url ? request.url.split('/api/')[0] : 'https://recebifypay.lovable.app';
+                
+                // Track standard Purchase event
+                sendCapiEvent({
+                  eventName: 'Purchase',
+                  eventID: session.id,
+                  userData: {
+                    email: session.customer_details?.email || undefined,
+                    phone: session.customer_details?.phone || undefined,
+                    clientIp: session.metadata?.ip || undefined,
+                    userAgent: session.metadata?.userAgent || undefined,
+                    fbp: session.metadata?.fbp || undefined,
+                    fbc: session.metadata?.fbc || undefined,
+                  },
+                  customData: {
+                    value: amount,
+                    currency,
+                    transaction_id: session.id,
+                    plan_name: plan,
+                  },
+                  eventSourceUrl: `${baseUrl}/dashboard`,
+                });
+
+                // Track custom SubscriptionActivated event
+                sendCapiEvent({
+                  eventName: 'SubscriptionActivated',
+                  eventID: session.id,
+                  userData: {
+                    email: session.customer_details?.email || undefined,
+                    phone: session.customer_details?.phone || undefined,
+                    clientIp: session.metadata?.ip || undefined,
+                    userAgent: session.metadata?.userAgent || undefined,
+                    fbp: session.metadata?.fbp || undefined,
+                    fbc: session.metadata?.fbc || undefined,
+                  },
+                  customData: {
+                    plan_name: plan,
+                    value: amount,
+                    currency,
+                  },
+                  eventSourceUrl: `${baseUrl}/dashboard`,
+                });
+              } catch (capiErr) {
+                console.error('[Webhook CAPI Error]', capiErr);
+              }
 
               const updateData = isTest ? {
                 stripe_test_customer_id: session.customer,

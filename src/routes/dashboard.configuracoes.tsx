@@ -26,6 +26,7 @@ import {
 } from "@/lib/company";
 import { canAccessFeatureClient } from "@/lib/gating";
 import { getWhatsAppStatusFn, disconnectWhatsAppFn } from "@/lib/whatsapp";
+import { trackSettingsViewed } from "@/lib/pixel";
 
 export const Route = createFileRoute("/dashboard/configuracoes")({
   component: ConfigPage,
@@ -163,6 +164,10 @@ function ConfigPage() {
   const [customThemeColor, setCustomThemeColor] = useState("#000000");
   const [customLayout, setCustomLayout] = useState("classic");
   const [savingCustomPaymentPage, setSavingCustomPaymentPage] = useState(false);
+
+  useEffect(() => {
+    trackSettingsViewed();
+  }, []);
 
   useEffect(() => {
     setDisplayName(profile?.display_name ?? "");

@@ -285,6 +285,7 @@ function ClientesPage() {
         existing = data;
       }
 
+      let isNewCustomer = false;
       if (existing) {
         clientId = existing.id;
       } else {
@@ -301,6 +302,7 @@ function ClientesPage() {
 
         if (clientErr) throw clientErr;
         clientId = newClient.id;
+        isNewCustomer = true;
       }
 
       // 2. Create the charge linked to the client
@@ -335,6 +337,43 @@ function ClientesPage() {
             status: "active"
           });
       }
+
+      // 5. Track client added and invoice created
+      import("@/lib/pixel").then(({
+        trackCustomerAdded,
+        trackInvoiceCreated,
+        trackPixGenerated,
+        trackFirstInvoicePaid,
+      }) => {
+        if (isNewCustomer) {
+          trackCustomerAdded({ customer_name: nameTrimmed, timestamp: Date.now() });
+        }
+
+        const isFirstInvoice = charges.length === 0;
+        trackInvoiceCreated({
+          value: Number(form.amount),
+          currency: "BRL",
+          is_first_invoice: isFirstInvoice,
+          timestamp: Date.now(),
+        });
+
+        trackPixGenerated({
+          value: Number(form.amount),
+          currency: "BRL",
+          timestamp: Date.now(),
+        });
+
+        if (isPaidStatus) {
+          const hasAnyPaidBefore = charges.some((c) => c.status === "paid");
+          if (!hasAnyPaidBefore) {
+            trackFirstInvoicePaid({
+              value: Number(form.amount),
+              currency: "BRL",
+              timestamp: Date.now(),
+            });
+          }
+        }
+      }).catch((err) => console.error("Tracking error:", err));
 
       toast.success("Cliente e cobrança registrados com sucesso!");
       setForm({
@@ -466,6 +505,19 @@ function ClientesPage() {
 
       if (chargeErr) throw chargeErr;
 
+      if (isPaidStatus && editingCharge.status !== "paid") {
+        const hasAnyPaidBefore = charges.some((c) => c.status === "paid" && c.id !== editingCharge.id);
+        if (!hasAnyPaidBefore) {
+          import("@/lib/pixel").then(({ trackFirstInvoicePaid }) => {
+            trackFirstInvoicePaid({
+              value: Number(editForm.amount),
+              currency: "BRL",
+              timestamp: Date.now(),
+            });
+          }).catch((err) => console.error(err));
+        }
+      }
+
       toast.success("Dados atualizados com sucesso.");
       setEditingCharge(null);
       load();
@@ -526,6 +578,18 @@ function ClientesPage() {
         .eq("user_id", userId);
 
       if (error) throw error;
+
+      const hasAnyPaidBefore = charges.some((c) => c.status === "paid" && c.id !== charge.id);
+      if (!hasAnyPaidBefore) {
+        import("@/lib/pixel").then(({ trackFirstInvoicePaid }) => {
+          trackFirstInvoicePaid({
+            value: Number(charge.amount),
+            currency: "BRL",
+            timestamp: Date.now(),
+          });
+        }).catch((err) => console.error(err));
+      }
+
       toast.success(`Pagamento registrado com sucesso!`, { id: "paid-action" });
       load();
     } catch (err: any) {

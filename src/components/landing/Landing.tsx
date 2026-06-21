@@ -8,6 +8,7 @@ import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { trackLead } from "@/lib/pixel";
 // Custom FAQ uses useState below — no Radix Accordion needed
 import {
   ArrowRight,
@@ -49,7 +50,12 @@ export function Landing() {
                 cobrar manualmente nunca mais.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Button asChild size="lg" className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-90">
+                <Button
+                  asChild
+                  size="lg"
+                  className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-90"
+                  onClick={() => trackLead({ content_name: "Hero CTA Teste Grátis 14 dias" })}
+                >
                   <Link to="/cadastro">
                     Teste grátis por 14 dias
                     <ArrowRight className="ml-1 h-4 w-4" />
@@ -180,7 +186,12 @@ export function Landing() {
                   </li>
                 ))}
               </ul>
-              <Button asChild size="lg" className="mt-8 gradient-primary text-primary-foreground shadow-elegant">
+              <Button
+                asChild
+                size="lg"
+                className="mt-8 gradient-primary text-primary-foreground shadow-elegant"
+                onClick={() => trackLead({ content_name: "Demo CTA Começar Grátis Agora" })}
+              >
                 <Link to="/cadastro">Começar grátis agora <ArrowRight className="ml-1 h-4 w-4" /></Link>
               </Button>
             </div>
@@ -274,6 +285,7 @@ export function Landing() {
                   asChild
                   className={`mt-7 ${p.highlight ? "gradient-primary text-primary-foreground" : ""}`}
                   variant={p.highlight ? "default" : "outline"}
+                  onClick={() => trackLead({ content_name: `Pricing Plan Selection - ${p.name}` })}
                 >
                   <Link to="/cadastro" search={{ plano: p.slug }}>Começar agora</Link>
                 </Button>
@@ -306,7 +318,13 @@ export function Landing() {
             <p className="mx-auto mt-3 max-w-xl text-primary-foreground/85">
               Comece grátis hoje. Configure em 2 minutos e veja a primeira cobrança automática rodar em menos de 5.
             </p>
-            <Button asChild size="lg" variant="secondary" className="mt-7 shadow-elegant">
+            <Button
+              asChild
+              size="lg"
+              variant="secondary"
+              className="mt-7 shadow-elegant"
+              onClick={() => trackLead({ content_name: "Footer CTA Criar Conta Grátis" })}
+            >
               <Link to="/cadastro">Criar conta grátis <ArrowRight className="ml-1 h-4 w-4" /></Link>
             </Button>
           </div>

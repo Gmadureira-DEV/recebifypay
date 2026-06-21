@@ -23,15 +23,43 @@ export interface StandardProperties {
 export interface LeadProperties extends StandardProperties {}
 export interface CompleteRegistrationProperties extends StandardProperties {
   status?: string;
+  email?: string; // Hashed or unhashed (helper will hash if needed)
+  plan_name?: string;
+  timestamp?: number;
 }
-export interface InitiateCheckoutProperties extends StandardProperties {}
+export interface InitiateCheckoutProperties extends StandardProperties {
+  plan?: string;
+}
 export interface PurchaseProperties extends StandardProperties {
   value: number;       // Required for purchase
   currency: string;   // Required for purchase
+  transaction_id?: string;
+  plan_name?: string;
 }
 
 export interface TrackingOptions {
   eventID?: string;
+}
+
+/**
+ * Normalizes and hashes an email client-side using browser Crypto API.
+ * Safe to run only on the client.
+ */
+export async function hashEmailClient(email: string): Promise<string> {
+  if (typeof window === "undefined" || !window.crypto || !window.crypto.subtle) {
+    return "";
+  }
+  try {
+    const cleanEmail = email.trim().toLowerCase();
+    const encoder = new TextEncoder();
+    const data = encoder.encode(cleanEmail);
+    const hashBuffer = await window.crypto.subtle.digest("SHA-256", data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+  } catch (err) {
+    console.error("[Meta Pixel] Failed to hash email client-side:", err);
+    return "";
+  }
 }
 
 /**
@@ -98,6 +126,23 @@ export function trackCustom(
 }
 
 /**
+ * Tracks custom events specifically (non-standard Meta events).
+ */
+export function trackCustomEvent(
+  eventName: string,
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  if (typeof window === "undefined" || !window.fbq) return;
+
+  if (options?.eventID) {
+    window.fbq("trackCustom", eventName, properties, { eventID: options.eventID });
+  } else {
+    window.fbq("trackCustom", eventName, properties);
+  }
+}
+
+/**
  * Automatically tracks a PageView event.
  */
 export function trackPageView(options?: TrackingOptions): void {
@@ -115,6 +160,16 @@ export function trackLead(
 }
 
 /**
+ * Tracks a Contact event.
+ */
+export function trackContact(
+  properties?: StandardProperties,
+  options?: TrackingOptions
+): void {
+  trackCustom("Contact", properties, options);
+}
+
+/**
  * Tracks a CompleteRegistration event.
  */
 export function trackCompleteRegistration(
@@ -122,6 +177,16 @@ export function trackCompleteRegistration(
   options?: TrackingOptions
 ): void {
   trackCustom("CompleteRegistration", properties, options);
+}
+
+/**
+ * Tracks a Login event.
+ */
+export function trackLogin(
+  properties?: StandardProperties,
+  options?: TrackingOptions
+): void {
+  trackCustom("Login", properties, options);
 }
 
 /**
@@ -142,4 +207,94 @@ export function trackPurchase(
   options?: TrackingOptions
 ): void {
   trackCustom("Purchase", properties, options);
+}
+
+/**
+ * SaaS Custom Event: TrialStarted
+ */
+export function trackTrialStarted(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("TrialStarted", properties, options);
+}
+
+/**
+ * SaaS Custom Event: SubscriptionActivated
+ */
+export function trackSubscriptionActivated(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("SubscriptionActivated", properties, options);
+}
+
+/**
+ * SaaS Custom Event: InvoiceCreated
+ */
+export function trackInvoiceCreated(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("InvoiceCreated", properties, options);
+}
+
+/**
+ * SaaS Custom Event: FirstInvoicePaid
+ */
+export function trackFirstInvoicePaid(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("FirstInvoicePaid", properties, options);
+}
+
+/**
+ * SaaS Custom Event: PixGenerated
+ */
+export function trackPixGenerated(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("PixGenerated", properties, options);
+}
+
+/**
+ * SaaS Custom Event: CustomerAdded
+ */
+export function trackCustomerAdded(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("CustomerAdded", properties, options);
+}
+
+/**
+ * SaaS Custom Event: DashboardViewed
+ */
+export function trackDashboardViewed(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("DashboardViewed", properties, options);
+}
+
+/**
+ * SaaS Custom Event: ReportsViewed
+ */
+export function trackReportsViewed(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("ReportsViewed", properties, options);
+}
+
+/**
+ * SaaS Custom Event: SettingsViewed
+ */
+export function trackSettingsViewed(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("SettingsViewed", properties, options);
 }

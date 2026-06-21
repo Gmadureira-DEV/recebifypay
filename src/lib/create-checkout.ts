@@ -113,12 +113,26 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
 
     // 4. Determine Dynamic Success & Cancel redirect URLs
     const request = getRequest();
+    const cookieHeader = request?.headers?.get("cookie") || "";
+    
+    const getCookie = (name: string) => {
+      const match = cookieHeader.match(new RegExp('(^|; )' + name + '=([^;]*)'));
+      return match ? decodeURIComponent(match[2]) : "";
+    };
+
+    const fbp = getCookie("_fbp");
+    const fbc = getCookie("_fbc");
+    const ip = request?.headers?.get("x-forwarded-for")?.split(",")[0].trim() || 
+               request?.headers?.get("x-real-ip") || 
+               "";
+    const userAgent = (request?.headers?.get("user-agent") || "").slice(0, 450);
+
     const origin =
       request?.headers?.get("origin") ||
       request?.headers?.get("referer") ||
       "http://localhost:3000";
 
-    const successUrl = `${origin}/dashboard?checkout=success`;
+    const successUrl = `${origin}/dashboard?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = `${origin}/planos?checkout=cancel`;
 
     // 5. Create Stripe Checkout Session
@@ -138,11 +152,19 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         metadata: {
           userId,
           plan: data.plan,
+          fbp,
+          fbc,
+          ip,
+          userAgent,
         },
       },
       metadata: {
         userId,
         plan: data.plan,
+        fbp,
+        fbc,
+        ip,
+        userAgent,
       },
     });
 

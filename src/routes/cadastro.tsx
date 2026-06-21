@@ -8,6 +8,7 @@ import { ArrowRight, Mail, Lock, User, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { trackCompleteRegistration, hashEmailClient } from "@/lib/pixel";
 
 type Plan = "starter" | "pro" | "business";
 const validPlans: Plan[] = ["starter", "pro", "business"];
@@ -66,6 +67,15 @@ function CadastroPage() {
           .update({ plan: selectedPlan, display_name: name.trim() || null } as never)
           .eq("user_id", data.user.id);
       }
+      
+      const hashedEmail = await hashEmailClient(email);
+      trackCompleteRegistration({
+        email: hashedEmail,
+        plan_name: selectedPlan,
+        timestamp: Date.now(),
+        status: "success",
+      });
+
       setLoading(false);
       toast.success("Conta criada! Vamos configurar seu negócio.");
       navigate({ to: "/onboarding" });
@@ -76,6 +86,14 @@ function CadastroPage() {
     const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
+    });
+
+    const hashedEmail = await hashEmailClient(email);
+    trackCompleteRegistration({
+      email: hashedEmail,
+      plan_name: selectedPlan,
+      timestamp: Date.now(),
+      status: "success",
     });
 
     if (signInData.session) {
