@@ -546,6 +546,15 @@ function ClientesPage() {
 
       if (res?.success) {
         toast.success("Mensagem enviada com sucesso!", { id: "whats-send" });
+        import("@/lib/pixel").then(({ trackBillingSent }) => {
+          trackBillingSent({
+            value: Number(charge.amount),
+            currency: "BRL",
+            charge_id: charge.id,
+            timestamp: Date.now(),
+          });
+        }).catch((err) => console.error("Failed to track BillingSent:", err));
+
         await supabase
           .from("charges")
           .update({ status: "sent" })

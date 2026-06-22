@@ -298,3 +298,54 @@ export function trackSettingsViewed(
 ): void {
   trackCustomEvent("SettingsViewed", properties, options);
 }
+
+/**
+ * Tracks a StartTrial standard event.
+ */
+export function trackStartTrial(
+  properties?: StandardProperties,
+  options?: TrackingOptions
+): void {
+  trackCustom("StartTrial", properties, options);
+}
+
+/**
+ * Tracks a Subscribe standard event.
+ */
+export function trackSubscribe(
+  properties?: StandardProperties,
+  options?: TrackingOptions
+): void {
+  trackCustom("Subscribe", properties, options);
+}
+
+/**
+ * Tracks an AddPaymentInfo standard event.
+ */
+export function trackAddPaymentInfo(
+  properties?: StandardProperties,
+  options?: TrackingOptions
+): void {
+  trackCustom("AddPaymentInfo", properties, options);
+}
+
+/**
+ * SaaS Custom Event: WhatsAppConnected
+ */
+export function trackWhatsAppConnected(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("WhatsAppConnected", properties, options);
+}
+
+/**
+ * SaaS Custom Event: BillingSent
+ */
+export function trackBillingSent(
+  properties?: Record<string, any>,
+  options?: TrackingOptions
+): void {
+  trackCustomEvent("BillingSent", properties, options);
+}
+

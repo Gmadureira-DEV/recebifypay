@@ -71,6 +71,26 @@ export const Route = createFileRoute('/api/stripe/webhook')({
                   },
                   eventSourceUrl: `${baseUrl}/dashboard`,
                 });
+
+                // Track standard Subscribe event
+                sendCapiEvent({
+                  eventName: 'Subscribe',
+                  eventID: session.id,
+                  userData: {
+                    email: session.customer_details?.email || undefined,
+                    phone: session.customer_details?.phone || undefined,
+                    clientIp: session.metadata?.ip || undefined,
+                    userAgent: session.metadata?.userAgent || undefined,
+                    fbp: session.metadata?.fbp || undefined,
+                    fbc: session.metadata?.fbc || undefined,
+                  },
+                  customData: {
+                    plan_name: plan,
+                    value: amount,
+                    currency,
+                  },
+                  eventSourceUrl: `${baseUrl}/dashboard`,
+                });
               } catch (capiErr) {
                 console.error('[Webhook CAPI Error]', capiErr);
               }

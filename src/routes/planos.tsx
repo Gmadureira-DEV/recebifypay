@@ -11,7 +11,7 @@ import { getSubscriptionDetails, type SubscriptionDetails } from "@/lib/get-subs
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth, type PlanType } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { trackInitiateCheckout } from "@/lib/pixel";
+import { trackInitiateCheckout, trackAddPaymentInfo } from "@/lib/pixel";
 import { useServerFn } from "@tanstack/react-start";
 import { createCheckoutSession } from "@/lib/create-checkout";
 import { cancelSubscription } from "@/lib/cancel-subscription";
@@ -217,6 +217,11 @@ function PlanosPage() {
       if (res?.url) {
         trackInitiateCheckout({
           plan: planId,
+          value: planId === "pro" ? 79 : 199,
+          currency: "BRL",
+          content_name: `Assinatura Plano ${planId.toUpperCase()}`,
+        });
+        trackAddPaymentInfo({
           value: planId === "pro" ? 79 : 199,
           currency: "BRL",
           content_name: `Assinatura Plano ${planId.toUpperCase()}`,

@@ -39,28 +39,43 @@ function DashboardLayout() {
 
     if (typeof window !== "undefined" && window.location.search.includes("checkout=success")) {
       const params = new URLSearchParams(window.location.search);
-      const sessionId = params.get("session_id") || undefined;
+      const sessionId = params.get("session_id");
 
-      import("@/lib/pixel").then(({ trackPurchase, trackSubscriptionActivated }) => {
-        const planName = profile?.plan || "pro";
-        const val = planName === "business" ? 199 : 79;
+      if (sessionId) {
+        const storageKey = `tracked_checkout_${sessionId}`;
+        const hasTracked = sessionStorage.getItem(storageKey);
         
-        trackPurchase({
-          value: val,
-          currency: "BRL",
-          transaction_id: sessionId,
-          plan_name: planName,
-          content_name: `Upgrade para ${planName.toUpperCase()}`,
-        }, { eventID: sessionId });
+        if (!hasTracked) {
+          sessionStorage.setItem(storageKey, "true");
 
-        trackSubscriptionActivated({
-          plan_name: planName,
-          value: val,
-          currency: "BRL",
-        }, { eventID: sessionId });
-      }).catch(err => {
-        console.error("Failed to track client-side checkout purchase:", err);
-      });
+          import("@/lib/pixel").then(({ trackPurchase, trackSubscriptionActivated, trackSubscribe }) => {
+            const planName = profile?.plan || "pro";
+            const val = planName === "business" ? 199 : 79;
+            
+            trackPurchase({
+              value: val,
+              currency: "BRL",
+              transaction_id: sessionId,
+              plan_name: planName,
+              content_name: `Upgrade para ${planName.toUpperCase()}`,
+            }, { eventID: sessionId });
+
+            trackSubscriptionActivated({
+              plan_name: planName,
+              value: val,
+              currency: "BRL",
+            }, { eventID: sessionId });
+
+            trackSubscribe({
+              value: val,
+              currency: "BRL",
+              content_name: `Assinatura Plano ${planName.toUpperCase()}`,
+            }, { eventID: sessionId });
+          }).catch(err => {
+            console.error("Failed to track client-side checkout purchase:", err);
+          });
+        }
+      }
 
       refreshProfile().then(() => {
         navigate({ to: "/dashboard", replace: true });

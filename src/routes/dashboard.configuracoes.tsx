@@ -109,6 +109,15 @@ function ConfigPage() {
     };
   }, [whatsappModalOpen, whatsappStatus, disconnecting]);
 
+  useEffect(() => {
+    if (whatsappStatus === "connected") {
+      import("@/lib/pixel").then(({ trackWhatsAppConnected, trackContact }) => {
+        trackWhatsAppConnected({ timestamp: Date.now() });
+        trackContact({ content_name: "WhatsApp Connected" });
+      }).catch((err) => console.error("Failed to track WhatsApp connection in settings:", err));
+    }
+  }, [whatsappStatus]);
+
   const handleDisconnectWhatsApp = async () => {
     if (!confirm("Tem certeza que deseja desconectar o WhatsApp atual? Isso irá invalidar a conexão e parar os disparos até que você conecte novamente.")) {
       return;

@@ -129,6 +129,15 @@ function OnboardingPage() {
     };
   }, [step, user]);
 
+  useEffect(() => {
+    if (isConnected) {
+      import("@/lib/pixel").then(({ trackWhatsAppConnected, trackContact }) => {
+        trackWhatsAppConnected({ timestamp: Date.now() });
+        trackContact({ content_name: "WhatsApp Connected" });
+      }).catch((err) => console.error("Failed to track WhatsApp connection:", err));
+    }
+  }, [isConnected]);
+
   const persist = async (extra: Record<string, unknown> = {}) => {
     if (!user) return false;
     setSaving(true);
@@ -173,11 +182,16 @@ function OnboardingPage() {
     await refreshProfile();
     
     try {
-      const { trackTrialStarted } = await import("@/lib/pixel");
+      const { trackTrialStarted, trackStartTrial } = await import("@/lib/pixel");
       trackTrialStarted({
         timestamp: Date.now(),
         status: "success",
         plan: "starter"
+      });
+      trackStartTrial({
+        value: 0,
+        currency: "BRL",
+        content_name: "Starter Trial",
       });
     } catch (err) {
       console.error("Failed to track trial start:", err);
