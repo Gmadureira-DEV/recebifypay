@@ -59,7 +59,7 @@ export async function sendCapiEvent(event: CapiEventData): Promise<boolean> {
         event_name: event.eventName,
         event_time: event.eventTime || Math.floor(Date.now() / 1000),
         event_id: event.eventID,
-        event_source_url: event.eventSourceUrl || "https://recebifypay.lovable.app",
+        event_source_url: event.eventSourceUrl || "https://recebifypay.vercel.app",
         action_source: "website",
         user_data: {
           em: event.userData.email ? [hashSHA256(event.userData.email)] : undefined,
