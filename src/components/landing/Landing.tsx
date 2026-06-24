@@ -1,342 +1,720 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
-import { PLANS } from "@/lib/plans";
 import { Navbar } from "@/components/landing/Navbar";
 import { WhatsAppMock } from "@/components/landing/WhatsAppMock";
-import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { trackLead } from "@/lib/pixel";
-// Custom FAQ uses useState below — no Radix Accordion needed
+import { PLANS } from "@/lib/plans";
 import {
   ArrowRight,
   Bot,
   CheckCircle2,
-  CreditCard,
-  LineChart,
+  Clock,
   MessageSquare,
   QrCode,
   Sparkles,
   Star,
   Users,
   Zap,
+  TrendingDown,
+  ShieldCheck,
+  ChevronDown,
+  FileCheck,
+  Smartphone,
+  Info,
+  AlertTriangle,
+  FileText
 } from "lucide-react";
 
 export function Landing() {
+  const [activeStep, setActiveStep] = useState(0);
+
+  const steps = [
+    {
+      title: "Passo 1: Conectar o WhatsApp",
+      desc: "Leva menos de 1 minuto. Escaneie o QR Code com o celular, exatamente como faria para usar o WhatsApp Web. Suas cobranças saem direto do seu próprio número.",
+      badge: "Configuração Rápida",
+      visual: (
+        <Card className="w-full max-w-[340px] border border-border bg-card p-6 shadow-elegant animate-fade-up">
+          <div className="flex items-center justify-between border-b pb-4 mb-4">
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-yellow-500 animate-pulse" />
+              <span className="text-xs font-bold text-foreground">Conexão de Canal</span>
+            </div>
+            <span className="text-[10px] bg-primary/10 text-primary px-2.5 py-0.5 rounded-full font-semibold">Passo 1</span>
+          </div>
+          <div className="flex flex-col items-center justify-center py-3">
+            <p className="text-[11px] font-bold text-muted-foreground uppercase mb-3 text-center">Escaneie o QR Code no Painel</p>
+            <div className="p-3 border rounded-xl bg-white dark:bg-zinc-900 relative">
+              <QrCode className="h-32 w-32 text-zinc-800 dark:text-zinc-200 opacity-60" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="bg-primary text-white text-[10px] font-bold px-3 py-1.5 rounded-full shadow-soft">
+                  Escaneie com o Celular
+                </span>
+              </div>
+            </div>
+            <p className="mt-4 text-[10px] text-zinc-500 text-center">Conexão criptografada ponta a ponta segura</p>
+          </div>
+        </Card>
+      )
+    },
+    {
+      title: "Passo 2: Criar cobrança",
+      desc: "Preencha o valor, a data de vencimento e o nome do seu cliente em um formulário simplificado de 3 campos no celular ou computador. Sem burocracia.",
+      badge: "Formulário Simples",
+      visual: (
+        <Card className="w-full max-w-[340px] border border-border bg-card p-6 shadow-elegant animate-fade-up">
+          <div className="flex items-center justify-between border-b pb-4 mb-4">
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+              <span className="text-xs font-bold text-foreground">Nova Cobrança</span>
+            </div>
+            <span className="text-[10px] bg-primary/10 text-primary px-2.5 py-0.5 rounded-full font-semibold">Passo 2</span>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <label className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block mb-1">Nome do Cliente</label>
+              <input type="text" disabled value="Carlos Eduardo (Cliente)" className="w-full text-xs px-3 py-2 border rounded-lg bg-secondary/50 border-border text-foreground font-medium" />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block mb-1">Valor do Serviço</label>
+              <div className="relative">
+                <span className="absolute left-3 top-2.5 text-xs text-muted-foreground font-semibold">R$</span>
+                <input type="text" disabled value="150,00" className="w-full text-xs pl-8 pr-3 py-2 border rounded-lg bg-secondary/50 border-border text-foreground font-bold" />
+              </div>
+            </div>
+            <div>
+              <label className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block mb-1">Vencimento da Fatura</label>
+              <input type="text" disabled value="Amanhã" className="w-full text-xs px-3 py-2 border rounded-lg bg-secondary/50 border-border text-foreground font-medium" />
+            </div>
+            <Button disabled className="w-full mt-2 py-2.5 text-xs font-bold rounded-lg gradient-primary text-primary-foreground flex items-center justify-center gap-1.5 shadow-elegant">
+              Gerar Cobrança Pix <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </Card>
+      )
+    },
+    {
+      title: "Passo 3: Envio automático no WhatsApp",
+      desc: "Seu cliente recebe uma mensagem personalizada e profissional contendo a descrição do serviço, o Pix copia-e-cola e o link do recibo. Tudo sem atrito.",
+      badge: "Cobrança Sem Constrangimento",
+      visual: (
+        <Card className="w-full max-w-[340px] border border-border overflow-hidden shadow-elegant animate-fade-up">
+          <div className="flex items-center gap-2 bg-[#075e54] px-4 py-3 text-white">
+            <div className="h-7 w-7 rounded-full bg-white/20 flex items-center justify-center font-bold text-[10px]">RP</div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold truncate">Recebify Pay</p>
+              <p className="text-[9px] opacity-80">online agora</p>
+            </div>
+          </div>
+          <div className="p-4 bg-[#e5ddd5] dark:bg-[#0b141a] space-y-3 min-h-[220px] flex flex-col justify-end">
+            <div className="bg-white dark:bg-[#202c33] rounded-2xl rounded-tl-none p-3 text-xs leading-relaxed max-w-[85%] self-start text-foreground shadow-soft">
+              Olá Carlos! 👋 O lembrete do seu serviço de R$ 150,00 vence amanhã.
+              Para facilitar, pague pelo link abaixo ou copie o Pix:
+              <div className="mt-2 p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-[10px] text-primary font-medium truncate">
+                recebify.app/c/cobranca_38a9e
+              </div>
+            </div>
+            <div className="bg-[#dcf8c6] dark:bg-[#005c4b] rounded-2xl rounded-tr-none p-3 text-xs leading-relaxed max-w-[85%] self-end text-foreground shadow-soft">
+              Opa! Acabei de pagar aqui pelo Pix. 👍
+            </div>
+          </div>
+        </Card>
+      )
+    },
+    {
+      title: "Passo 4: Pagamento confirmado e recibo emitido",
+      desc: "Assim que o cliente paga, o sistema reconhece a transação em 30 segundos, envia o recibo em PDF no WhatsApp dele e notifica você. Dinheiro 100% livre na sua conta.",
+      badge: "Pix Direto & Sem Taxa",
+      visual: (
+        <Card className="w-full max-w-[340px] border border-border bg-card p-6 shadow-elegant animate-fade-up">
+          <div className="flex items-center justify-between border-b pb-4 mb-3">
+            <span className="text-xs font-bold text-foreground">Comprovante de Serviço</span>
+            <span className="text-[9px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-bold">Pago via Pix</span>
+          </div>
+          <div className="flex items-center gap-3 p-3.5 border rounded-xl bg-secondary/20 mb-4">
+            <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <FileCheck className="h-6 w-6" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-foreground truncate">Recibo_Carlos_Eduardo.pdf</p>
+              <p className="text-[10px] text-muted-foreground truncate">R$ 150,00 · Confirmado automaticamente</p>
+            </div>
+          </div>
+          <div className="rounded-xl p-3 bg-zinc-50 dark:bg-zinc-900 border border-dashed flex items-center justify-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-primary animate-ping" />
+            <p className="text-[10px] font-bold text-primary">Repassado integralmente para o seu Pix</p>
+          </div>
+        </Card>
+      )
+    }
+  ];
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .substring(0, 2)
+      .toUpperCase();
+  };
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-primary/30">
       <Navbar />
 
-      {/* HERO */}
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 grid-pattern opacity-60" />
-        <div className="absolute -top-40 left-1/2 -z-0 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-primary/20 blur-[120px]" />
-        <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 lg:pt-24">
-          <div className="grid gap-12 lg:grid-cols-2 lg:gap-8 lg:items-center">
-            <div className="animate-fade-up">
-              <Badge variant="secondary" className="mb-5 gap-1.5 rounded-full border bg-card px-3 py-1 text-xs">
-                <Sparkles className="h-3 w-3 text-primary" />
-                Novo · IA de cobrança incluída
+      {/* HERO SECTION */}
+      <section className="relative overflow-hidden pt-12 pb-20 sm:pb-28 lg:pt-20">
+        {/* Background Gradients */}
+        <div className="absolute inset-0 grid-pattern opacity-40 pointer-events-none" />
+        <div className="absolute top-1/4 left-1/2 -z-10 h-[480px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[130px]" />
+        
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-12 lg:grid-cols-12 lg:gap-8 lg:items-center">
+            
+            {/* Left Content */}
+            <div className="lg:col-span-7 flex flex-col text-left animate-fade-up">
+              <Badge variant="secondary" className="self-start mb-6 gap-1.5 rounded-full border bg-card px-3.5 py-1 text-xs font-semibold shadow-soft">
+                <Sparkles className="h-3.5 w-3.5 text-primary" />
+                Programa Beta Fechado · Autônomos & MEI
               </Badge>
-              <h1 className="font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-                Automatize suas cobranças pelo WhatsApp e{" "}
-                <span className="gradient-text">receba no piloto automático.</span>
+              
+              <h1 className="font-display text-4xl font-extrabold leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl text-foreground">
+                Automatize cobranças no WhatsApp <span className="gradient-text font-black">sem constrangimento</span>.
               </h1>
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Gere Pix, envie lembretes inteligentes e confirme pagamentos automaticamente.
-                Reduza inadimplência em até <span className="font-semibold text-foreground">73%</span> sem
-                cobrar manualmente nunca mais.
+              
+              <p className="mt-4 text-lg font-bold text-zinc-700 dark:text-zinc-300 leading-snug">
+                Sem precisar cobrar manualmente seus clientes.
               </p>
+              
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-zinc-500 dark:text-zinc-400 sm:text-lg">
+                Envie lembretes gentis e profissionais. Facilite o pagamento via Pix e gere recibos automáticos, sem retenção de saldo pela plataforma.
+              </p>
+              
+              {/* CTAs */}
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Button
                   asChild
                   size="lg"
-                  className="gradient-primary text-primary-foreground shadow-elegant hover:opacity-90"
+                  className="gradient-primary text-primary-foreground shadow-elegant hover:scale-[1.01] active:scale-[0.99] transition-transform duration-150 px-8 py-6 text-base font-bold"
                   onClick={() => trackLead({ content_name: "Hero CTA Teste Grátis 14 dias" })}
                 >
                   <Link to="/cadastro">
-                    Teste grátis por 14 dias
-                    <ArrowRight className="ml-1 h-4 w-4" />
+                    Começar a Receber sem Constrangimento
+                    <ArrowRight className="ml-2 h-5 w-5" />
                   </Link>
                 </Button>
-                <Button asChild size="lg" variant="outline">
-                  <a href="#demo">Ver demonstração</a>
+                <Button asChild size="lg" variant="outline" className="px-6 py-6 text-base font-semibold border-zinc-200 dark:border-zinc-800 hover:bg-secondary/40">
+                  <a href="#como-funciona">Ver demonstração</a>
                 </Button>
               </div>
-              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-primary" /> Sem cartão de crédito</span>
-                <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-primary" /> Configuração em 2 min</span>
-                <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-primary" /> Cancele quando quiser</span>
+              
+              {/* Value Badges */}
+              <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs sm:text-sm font-semibold text-zinc-600 dark:text-zinc-400">
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4.5 w-4.5 text-primary shrink-0" /> 14 dias grátis
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4.5 w-4.5 text-primary shrink-0" /> Sem cartão
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4.5 w-4.5 text-primary shrink-0" /> Cancele quando quiser
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4.5 w-4.5 text-primary shrink-0" /> Sem CNPJ / Qualquer chave Pix
+                </span>
               </div>
             </div>
 
-            <div className="relative animate-fade-up" style={{ animationDelay: "0.15s" }}>
-              <div className="absolute -inset-8 -z-10 rounded-full bg-primary/10 blur-3xl" />
+            {/* Right Mockup Preview */}
+            <div className="lg:col-span-5 relative animate-fade-up" style={{ animationDelay: "0.1s" }}>
+              <div className="absolute -inset-4 -z-10 rounded-full bg-primary/5 blur-3xl" />
               <WhatsAppMock />
-              {/* Floating cards */}
-              <Card className="absolute -left-4 top-12 hidden w-[200px] animate-float p-3 shadow-elegant sm:block">
-                <div className="flex items-center gap-2">
-                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10">
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold">Pagamento recebido</p>
-                    <p className="text-[10px] text-muted-foreground">R$ 149,90 · Pix</p>
-                  </div>
+              
+              {/* Floating elements */}
+              <Card className="absolute -left-6 top-16 hidden w-[210px] animate-float p-3 shadow-elegant border border-border bg-card sm:flex items-center gap-3">
+                <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary shrink-0">
+                  <CheckCircle2 className="h-5 w-5" />
                 </div>
-              </Card>
-              <Card className="absolute -right-4 bottom-16 hidden w-[210px] animate-float p-3 shadow-elegant sm:block" style={{ animationDelay: "1s" }}>
-                <div className="flex items-center gap-2">
-                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-warning/15">
-                    <Bot className="h-4 w-4 text-warning-foreground" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold">IA gerou mensagem</p>
-                    <p className="text-[10px] text-muted-foreground">Tom: gentil e profissional</p>
-                  </div>
-                </div>
-              </Card>
-            </div>
-          </div>
-
-          {/* Logos */}
-          <div className="mt-20 border-t pt-10">
-            <p className="text-center text-xs uppercase tracking-widest text-muted-foreground">
-              Mais de 4.200 negócios brasileiros confiam na Recebify
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-10 gap-y-4 opacity-60">
-              {["Estúdio Norte", "Clínica Vita", "Agência Pulse", "MarmitaFit", "Studio Yoga", "Mecânica Bravo"].map((n) => (
-                <span key={n} className="font-display text-sm font-semibold text-muted-foreground">{n}</span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* STATS */}
-      <section className="border-y bg-card/50">
-        <div className="mx-auto max-w-7xl">
-          <div className="grid grid-cols-2 gap-px bg-border md:grid-cols-4">
-            {[
-              { v: "R$ 1,2M+", l: "Processados via Pix" },
-              { v: "até 68%", l: "Menos inadimplência" },
-              { v: "380+", l: "Negócios ativos" },
-              { v: "98%", l: "Confirmações automáticas" },
-            ].map((s) => (
-              <div key={s.l} className="bg-card p-6 text-center sm:p-8">
-                <p className="font-display text-3xl font-bold gradient-text sm:text-4xl">{s.v}</p>
-                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{s.l}</p>
-              </div>
-            ))}
-          </div>
-          <p className="px-4 py-3 text-center text-[11px] text-muted-foreground sm:px-6">
-            Dados baseados em média dos usuários ativos nos primeiros 6 meses de operação.
-          </p>
-        </div>
-      </section>
-
-      {/* FEATURES */}
-      <section id="features" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-28">
-        <div className="mx-auto max-w-2xl text-center">
-          <Badge variant="secondary" className="rounded-full">Recursos</Badge>
-          <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Tudo que você precisa para receber em dia
-          </h2>
-          <p className="mt-3 text-muted-foreground">
-            Uma plataforma completa que substitui planilhas, mensagens manuais e cobrança constrangedora.
-          </p>
-        </div>
-        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map((f, i) => (
-            <Card key={f.title} className="group relative overflow-hidden p-6 transition-all hover:shadow-elegant hover:-translate-y-1">
-              <div className="mb-4 grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                <f.icon className="h-5 w-5" />
-              </div>
-              <h3 className="font-display text-base font-semibold">{f.title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.desc}</p>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      {/* DEMO */}
-      <section id="demo" className="border-y bg-secondary/40">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-28">
-          <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
-            <div>
-              <Badge variant="secondary" className="rounded-full">Demonstração</Badge>
-              <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-                Veja seu dinheiro entrar em tempo real.
-              </h2>
-              <p className="mt-3 text-muted-foreground">
-                Dashboard moderno com visão financeira completa. Saiba exatamente quem deve, quando vence e quanto vai entrar.
-              </p>
-              <ul className="mt-6 space-y-3">
-                {[
-                  "Confirmação automática de Pix em segundos",
-                  "Cobranças recorrentes sem complicação",
-                  "Relatórios financeiros profissionais",
-                  "Mensagens personalizadas com IA",
-                ].map((b) => (
-                  <li key={b} className="flex items-start gap-2.5 text-sm">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
-              <Button
-                asChild
-                size="lg"
-                className="mt-8 gradient-primary text-primary-foreground shadow-elegant"
-                onClick={() => trackLead({ content_name: "Demo CTA Começar Grátis Agora" })}
-              >
-                <Link to="/cadastro">Começar grátis agora <ArrowRight className="ml-1 h-4 w-4" /></Link>
-              </Button>
-            </div>
-            <DashboardPreview />
-          </div>
-        </div>
-      </section>
-
-      {/* TESTIMONIALS */}
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-28">
-        <div className="mx-auto max-w-2xl text-center">
-          <Badge variant="secondary" className="rounded-full">Depoimentos</Badge>
-          <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Quem usa, recomenda.
-          </h2>
-        </div>
-        <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-          {testimonials.map((t) => (
-            <Card key={t.name} className="flex flex-col p-6">
-              <div className="flex gap-0.5 text-warning" aria-label="5 estrelas">
-                {Array.from({ length: 5 }).map((_, i) => <Star key={i} className="h-4 w-4 fill-current" />)}
-              </div>
-              <p className="mt-4 flex-1 text-sm leading-relaxed">"{t.quote}"</p>
-              <div className="mt-5 flex items-center gap-3 border-t pt-4">
-                <img
-                  src={`https://ui-avatars.com/api/?name=${encodeURIComponent(t.name)}&background=random&size=80`}
-                  alt={t.name}
-                  loading="lazy"
-                  className="h-10 w-10 rounded-full"
-                />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{t.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{t.role} · {t.city}</p>
+                  <p className="text-xs font-bold text-foreground truncate">Pagamento Recebido</p>
+                  <p className="text-[10px] text-muted-foreground truncate">O Pix vai direto pro seu banco</p>
                 </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+              </Card>
+              
+              <Card className="absolute -right-6 bottom-16 hidden w-[210px] animate-float p-3 shadow-elegant border border-border bg-card sm:flex items-center gap-3" style={{ animationDelay: "1s" }}>
+                <div className="grid h-9 w-9 place-items-center rounded-lg bg-warning/10 text-warning shrink-0">
+                  <Bot className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-foreground truncate">Lembrete Automático</p>
+                  <p className="text-[10px] text-muted-foreground truncate">Sem precisar telefonar</p>
+                </div>
+              </Card>
+            </div>
 
-        {/* Press / media mentions */}
-        <div className="mt-16 border-t pt-10">
-          <p className="text-center text-xs uppercase tracking-widest text-muted-foreground">
-            Destaque em
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-3 opacity-50">
-            {["Pequenas Empresas", "Empreendedor BR", "Finanças na Prática", "Startups Brasil", "PME News"].map((n) => (
-              <span key={n} className="font-display text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                {n}
-              </span>
-            ))}
           </div>
         </div>
       </section>
 
-      {/* PRICING */}
-      <section id="pricing" className="border-y bg-secondary/40">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-28">
-          <div className="mx-auto max-w-2xl text-center">
-            <Badge variant="secondary" className="rounded-full">Planos</Badge>
-            <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-              Preço justo, escala com você.
-            </h2>
-            <p className="mt-3 text-muted-foreground">14 dias grátis em todos os planos. Sem cartão de crédito.</p>
+      {/* METRICS & BETA ROADMAP (Social Proof Clean Replacement) */}
+      <section className="border-y border-border bg-secondary/20 relative">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border text-center">
+            
+            <div className="flex flex-col items-center justify-center p-4">
+              <span className="text-xs font-bold text-primary bg-primary/10 rounded-full px-3 py-1 mb-2">Foco no Profissional</span>
+              <p className="font-display text-xl sm:text-2xl font-black text-foreground">Ideal para Autônomos & MEI</p>
+              <p className="mt-1.5 text-xs text-muted-foreground max-w-xs">
+                Acesso exclusivo para profissionais independentes estruturarem suas cobranças.
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center justify-center p-4">
+              <span className="text-xs font-bold text-primary bg-primary/10 rounded-full px-3 py-1 mb-2">Sem Retenção</span>
+              <p className="font-display text-xl sm:text-2xl font-black text-foreground">Dinheiro 100% Seu</p>
+              <p className="mt-1.5 text-xs text-muted-foreground max-w-xs">
+                O pagamento vai direto para sua conta via Pix, sem retenção de saldo pela plataforma.
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center justify-center p-4">
+              <span className="text-xs font-bold text-primary bg-primary/10 rounded-full px-3 py-1 mb-2">Sem Perder Tempo</span>
+              <p className="font-display text-xl sm:text-2xl font-black text-foreground">Configuração em 2 Minutos</p>
+              <p className="mt-1.5 text-xs text-muted-foreground max-w-xs">
+                Escaneie o QR code, conecte seu número e deixe o sistema organizar seus pagamentos.
+              </p>
+            </div>
+
           </div>
-          <div className="mt-14 grid gap-5 lg:grid-cols-3">
-            {plans.map((p) => (
-              <Card
-                key={p.name}
-                className={`relative flex flex-col p-7 ${p.highlight ? "border-primary shadow-elegant ring-1 ring-primary/20" : ""}`}
-              >
-                {p.highlight && (
-                  <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 gradient-primary text-primary-foreground">
-                    Mais popular
-                  </Badge>
-                )}
-                <h3 className="font-display text-lg font-semibold">{p.name}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{p.desc}</p>
-                <div className="mt-5">
-                  <span className="font-display text-4xl font-bold">R$ {p.price}</span>
-                  <span className="text-sm text-muted-foreground">/mês</span>
+        </div>
+      </section>
+
+      {/* THE COMPARISON BRIDGE (O Jeito Constrangedor vs O Jeito Profissional) */}
+      <section className="py-20 bg-card border-b border-border">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-3xl text-center mb-14">
+            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Comparação Prática</Badge>
+            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
+              Como você quer lidar com seus recebimentos?
+            </h2>
+            <p className="mt-3 text-muted-foreground text-sm sm:text-base">
+              Cobrar pelo seu trabalho não deve parecer um favor. É o seu sustento.
+            </p>
+          </div>
+          
+          <div className="grid gap-8 md:grid-cols-2 max-w-5xl mx-auto items-stretch">
+            {/* O Jeito Constrangedor */}
+            <Card className="p-8 border border-red-500/20 bg-red-500/5 shadow-soft relative overflow-hidden flex flex-col justify-between">
+              <div>
+                <div className="absolute top-0 right-0 transform translate-x-2 -translate-y-2 opacity-[0.03]">
+                  <TrendingDown className="h-40 w-40 text-red-500" />
                 </div>
-                <ul className="mt-6 space-y-2.5">
-                  {p.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2 text-sm">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
-                      <span>{f}</span>
-                    </li>
-                  ))}
+                <h3 className="font-display text-lg font-bold text-red-500 flex items-center gap-2 mb-6">
+                  <span className="inline-block w-2 h-2 rounded-full bg-red-500" />
+                  O jeito constrangedor (Sem o sistema)
+                </h3>
+                <ul className="space-y-4">
+                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                    <span className="text-red-500 text-lg leading-none font-bold">✕</span>
+                    <div>
+                      <p className="font-bold">Pedir desculpas por cobrar</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Ficar digitando mensagens longas tentando justificar o motivo de pedir seu próprio dinheiro.</p>
+                    </div>
+                  </li>
+                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                    <span className="text-red-500 text-lg leading-none font-bold">✕</span>
+                    <div>
+                      <p className="font-bold">O calvário do extrato</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Ficar abrindo o aplicativo do banco toda hora para checar se o Pix caiu antes de confirmar o serviço.</p>
+                    </div>
+                  </li>
+                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                    <span className="text-red-500 text-lg leading-none font-bold">✕</span>
+                    <div>
+                      <p className="font-bold">Perder faturamento por esquecimento</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Esquecer de cobrar no dia da prestação do serviço e deixar o valor pendente cair no esquecimento do cliente.</p>
+                    </div>
+                  </li>
+                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                    <span className="text-red-500 text-lg leading-none font-bold">✕</span>
+                    <div>
+                      <p className="font-bold">Enviar dados desorganizados</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Digitar chaves Pix soltas no chat, sem profissionalismo, sem datas de vencimento ou emissão de recibos.</p>
+                    </div>
+                  </li>
                 </ul>
-                <Button
-                  asChild
-                  className={`mt-7 ${p.highlight ? "gradient-primary text-primary-foreground" : ""}`}
-                  variant={p.highlight ? "default" : "outline"}
-                  onClick={() => trackLead({ content_name: `Pricing Plan Selection - ${p.name}` })}
-                >
-                  <Link to="/cadastro" search={{ plano: p.slug }}>Começar agora</Link>
-                </Button>
+              </div>
+            </Card>
+
+            {/* O Jeito Profissional */}
+            <Card className="p-8 border border-primary/30 bg-primary/5 shadow-elegant relative overflow-hidden ring-1 ring-primary/10 flex flex-col justify-between">
+              <div>
+                <div className="absolute top-0 right-0 transform translate-x-2 -translate-y-2 opacity-[0.03]">
+                  <CheckCircle2 className="h-40 w-40 text-primary" />
+                </div>
+                <h3 className="font-display text-lg font-bold text-primary flex items-center gap-2 mb-6">
+                  <span className="inline-block w-2 h-2 rounded-full bg-primary animate-pulse" />
+                  O jeito profissional (Com Recebify Pay)
+                </h3>
+                <ul className="space-y-4">
+                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                    <span className="text-primary text-lg leading-none font-bold">✓</span>
+                    <div>
+                      <p className="font-bold text-foreground">Zero constrangimento</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Um robô profissional envia as mensagens de forma impessoal e amigável por você.</p>
+                    </div>
+                  </li>
+                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                    <span className="text-primary text-lg leading-none font-bold">✓</span>
+                    <div>
+                      <p className="font-bold text-foreground">Conciliação 100% automática</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Seja notificado no WhatsApp na hora exata em que o Pix do cliente for processado, sem consultar o extrato.</p>
+                    </div>
+                  </li>
+                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                    <span className="text-primary text-lg leading-none font-bold">✓</span>
+                    <div>
+                      <p className="font-bold text-foreground">Cobranças sistemáticas</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Deixe que o sistema lembre seus clientes de forma automatizada no dia correto, mantendo o faturamento em dia.</p>
+                    </div>
+                  </li>
+                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                    <span className="text-primary text-lg leading-none font-bold">✓</span>
+                    <div>
+                      <p className="font-bold text-foreground">Imagem de marca premium</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">O cliente recebe um portal limpo para copiar o Pix, e um recibo digital em PDF com status "Confirmado" após pagar.</p>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* INTERACTIVE LOSS CALCULATOR (Foco em ROI e Perda Real) */}
+      <LostRevenueCalculator />
+
+      {/* INTERACTIVE DEMONSTRATION (4 Passos Fáceis) */}
+      <section id="como-funciona" className="relative py-20 sm:py-28 bg-card border-t border-border scroll-mt-16">
+        <div className="absolute top-1/2 left-1/2 -z-10 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-[120px]" />
+        
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-12 lg:grid-cols-12 lg:gap-8 lg:items-center">
+            
+            {/* Left Steps selectors */}
+            <div className="lg:col-span-6 space-y-6">
+              <Badge variant="secondary" className="rounded-full bg-primary/10 text-primary border-primary/20 px-3 py-1 text-xs font-semibold">
+                Demonstração Prática
+              </Badge>
+              <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
+                Receba em dia com um processo em 4 passos.
+              </h2>
+              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
+                Toda a jornada foi otimizada para ser extremamente direta, garantindo que você gaste tempo com o seu serviço, e não com burocracias.
+              </p>
+
+              {/* Steps Controls */}
+              <div className="space-y-3 mt-8">
+                {steps.map((s, idx) => {
+                  const isSelected = activeStep === idx;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActiveStep(idx)}
+                      className={`w-full text-left p-4 rounded-xl border transition-all duration-200 flex gap-4 ${
+                        isSelected
+                          ? "bg-secondary/40 border-primary/50 shadow-elegant"
+                          : "bg-transparent border-transparent hover:bg-secondary/20"
+                      }`}
+                    >
+                      <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 transition-colors ${
+                        isSelected
+                          ? "gradient-primary text-primary-foreground"
+                          : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
+                      }`}>
+                        {idx + 1}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className={`font-display text-sm font-bold truncate ${isSelected ? "text-foreground" : "text-zinc-600 dark:text-zinc-400"}`}>
+                          {s.title}
+                        </h3>
+                        {isSelected && (
+                          <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed animate-fade-up">
+                            {s.desc}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Right Interactive Preview */}
+            <div className="lg:col-span-6 flex items-center justify-center relative min-h-[380px]">
+              <div className="absolute -inset-10 -z-10 rounded-full bg-primary/5 blur-3xl opacity-70" />
+              {steps[activeStep].visual}
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      {/* CORE BENEFITS (Focado em Resultados do Profissional) */}
+      <section id="features" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28 border-t border-border scroll-mt-16">
+        <div className="mx-auto max-w-3xl text-center">
+          <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Benefícios Práticos</Badge>
+          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
+            O fim da inadimplência e das faturas esquecidas
+          </h2>
+          <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
+            Eliminamos os processos manuais para que você possa focar no que faz melhor.
+          </p>
+        </div>
+
+        <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            {
+              icon: TrendingDown,
+              title: "Diga adeus à vergonha de cobrar",
+              desc: "Evite mensagens desconfortáveis no WhatsApp. O robô faz os lembretes sistemáticos e gentis por você, mantendo sua relação comercial amigável."
+            },
+            {
+              icon: FileCheck,
+              title: "Faturas e recibos em PDF profissional",
+              desc: "Aumente seu profissionalismo enviando faturas com design premium. O cliente tem acesso a um link de pagamento e recebe um recibo digital após quitar."
+            },
+            {
+              icon: ShieldCheck,
+              title: "Monitore faturas pendentes em um clique",
+              desc: "Pare de caçar transações no extrato bancário. Tenha um painel visual limpo no seu celular mostrando quem está em dia e quem está pendente."
+            },
+            {
+              icon: Clock,
+              title: "Organização financeira simples",
+              desc: "Esqueça anotações espalhadas ou papéis rasgados. Veja suas previsões de faturamento mensais e controle sua agenda com precisão."
+            },
+            {
+              icon: Zap,
+              title: "Envio automatizado de lembretes",
+              desc: "Configure lembretes antes do vencimento e receba na hora. A inteligência de cobrança cuida de notificar o cliente na data acordada."
+            },
+            {
+              icon: Users,
+              title: "Ficha de histórico de clientes",
+              desc: "Consulte o histórico de pagamentos e atendimentos de cada cliente sempre que precisar renegociar ou fechar novos pacotes de serviços."
+            }
+          ].map((benefit, i) => (
+            <Card key={i} className="group relative overflow-hidden p-6 border border-border bg-card transition-all duration-300 hover:shadow-elegant hover:-translate-y-1">
+              <div className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <benefit.icon className="h-5 w-5" />
+              </div>
+              <h3 className="font-display text-base font-bold text-foreground">{benefit.title}</h3>
+              <p className="mt-2 text-xs sm:text-sm leading-relaxed text-muted-foreground">{benefit.desc}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      {/* SOCIAL PROOF (Profissionais Reais / Early Adopters) */}
+      <section className="border-t border-border bg-secondary/10">
+        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
+          <div className="mx-auto max-w-2xl text-center mb-16">
+            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Casos do Beta Fechado</Badge>
+            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
+              Profissionais que já automatizaram cobranças
+            </h2>
+            <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
+              Veja a opinião de prestadores de serviço e MEIs que estão participando dos nossos testes fechados.
+            </p>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                name: "Ana Carolina",
+                role: "Personal Trainer",
+                city: "São Paulo, SP",
+                quote: "Antes eu perdia tempo conferindo Pix no extrato e tinha vergonha de lembrar meus alunos do vencimento. A Recebify resolveu isso. Eles pagam sem reclamações."
+              },
+              {
+                name: "Rafael Souza",
+                role: "Designer Freelancer",
+                city: "Belo Horizonte, MG",
+                quote: "Para mim o principal é a imagem profissional. Os clientes elogiam as faturas em PDF e o fluxo Pix. Sem precisar ter conta jurídica para cobrar sério."
+              },
+              {
+                name: "Juliana Mendes",
+                role: "Fisioterapeuta",
+                city: "Curitiba, PR",
+                quote: "Muitos pacientes simplesmente esqueciam. Com os lembretes automáticos agendados no WhatsApp, recebo quase tudo em dia e não preciso ficar telefonando."
+              },
+              {
+                name: "Marcos Oliveira",
+                role: "Eletricista Autônomo",
+                city: "Campinas, SP",
+                quote: "Recuperei valores de serviços antigos que eu já considerava perdidos. Os lembretes são gentis e o cliente paga na mesma hora direto pro meu Pix."
+              }
+            ].map((t, idx) => (
+              <Card key={idx} className="flex flex-col p-6 border border-border bg-card shadow-soft hover:shadow-elegant transition-shadow duration-200">
+                <div className="flex gap-0.5 text-amber-500 mb-4" aria-label="5 estrelas">
+                  {Array.from({ length: 5 }).map((_, i) => <Star key={i} className="h-4 w-4 fill-current" />)}
+                </div>
+                <p className="flex-1 text-xs sm:text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">"{t.quote}"</p>
+                <div className="mt-6 flex items-center gap-3 border-t border-border pt-4">
+                  <div className="h-9 w-9 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center font-bold text-xs shrink-0 select-none">
+                    {getInitials(t.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-foreground">{t.name}</p>
+                    <p className="truncate text-[10px] text-muted-foreground">{t.role} · {t.city}</p>
+                  </div>
+                </div>
               </Card>
             ))}
           </div>
         </div>
       </section>
 
-      {/* FAQ */}
-      <section id="faq" className="mx-auto max-w-3xl px-4 py-20 sm:px-6 lg:py-28">
-        <div className="text-center">
-          <Badge variant="secondary" className="rounded-full">FAQ</Badge>
-          <h2 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Perguntas frequentes
-          </h2>
-        </div>
-        <FaqList />
+      {/* PRICING (Reenquadramento de Preço e ROI) */}
+      <section id="pricing" className="border-t border-border bg-secondary/20 scroll-mt-16">
+        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
+          
+          <div className="mx-auto max-w-2xl text-center">
+            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Investimento</Badge>
+            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
+              Um plano que se paga na primeira fatura
+            </h2>
+            <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
+              O plano Pro custa menos de **R$ 2,70 por dia**. Se o sistema recuperar apenas uma cobrança atrasada por mês, você já está no lucro.
+            </p>
+          </div>
 
+          <div className="mt-14 grid gap-6 lg:grid-cols-3 max-w-5xl mx-auto items-stretch">
+            {plans.map((p) => {
+              const isPro = p.slug === "pro";
+              return (
+                <Card
+                  key={p.name}
+                  className={`relative flex flex-col p-8 transition-all duration-300 border ${
+                    isPro
+                      ? "bg-zinc-950 text-white dark:bg-zinc-950 border-primary ring-2 ring-primary/20 shadow-glow scale-105 z-10"
+                      : "bg-card text-foreground border-border shadow-soft hover:shadow-elegant"
+                  }`}
+                >
+                  {isPro && (
+                    <Badge className="absolute -top-3.5 left-1/2 -translate-x-1/2 gradient-primary text-primary-foreground font-bold px-3 py-1 border-0 shadow-soft">
+                      Melhor Custo-Benefício
+                    </Badge>
+                  )}
+                  
+                  <div className="mb-5">
+                    <h3 className={`font-display text-lg font-bold ${isPro ? "text-white" : "text-foreground"}`}>
+                      {p.name}
+                    </h3>
+                    <p className={`mt-1.5 text-xs ${isPro ? "text-zinc-400" : "text-muted-foreground"}`}>
+                      {p.desc}
+                    </p>
+                  </div>
+                  
+                  <div className="my-2 flex items-baseline gap-1">
+                    <span className="font-display text-4xl font-extrabold tracking-tight">R$ {p.price}</span>
+                    <span className={`text-xs font-medium ${isPro ? "text-zinc-400" : "text-muted-foreground"}`}>/mês</span>
+                  </div>
+
+                  {isPro && (
+                    <p className="text-[10px] text-primary font-bold mt-1">Custa menos de R$ 2,70 por dia</p>
+                  )}
+
+                  <hr className={`my-6 border-t ${isPro ? "border-zinc-800" : "border-border"}`} />
+                  
+                  <ul className="space-y-3 flex-1 mb-8">
+                    {p.features.map((f, i) => (
+                      <li key={i} className="flex items-start gap-2.5 text-xs sm:text-sm">
+                        <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 flex-shrink-0 text-primary" />
+                        <span className={isPro ? "text-zinc-200" : "text-zinc-700 dark:text-zinc-300"}>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <Button
+                    asChild
+                    className={`w-full py-6 font-bold shadow-soft transition-all duration-150 ${
+                      isPro
+                        ? "gradient-primary text-primary-foreground hover:scale-[1.01]"
+                        : "bg-transparent border border-border text-foreground hover:bg-secondary/40"
+                    }`}
+                    variant={isPro ? "default" : "outline"}
+                    onClick={() => trackLead({ content_name: `Pricing Plan Selection - ${p.name}` })}
+                  >
+                    <Link to="/cadastro" search={{ plano: p.slug }}>
+                      Começar com {p.name}
+                    </Link>
+                  </Button>
+                </Card>
+              );
+            })}
+          </div>
+
+        </div>
       </section>
 
-      {/* CTA */}
-      <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
+      {/* FAQ (Modern Accordion com tratamento de objeções reais) */}
+      <section id="faq" className="mx-auto max-w-3xl px-4 py-20 sm:px-6 lg:py-28 scroll-mt-16">
+        <div className="text-center mb-12">
+          <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Dúvidas Frequentes</Badge>
+          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
+            Perguntas Frequentes
+          </h2>
+          <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
+            Respondemos suas dúvidas mais importantes de forma honesta e transparente.
+          </p>
+        </div>
+        
+        <FaqList />
+      </section>
+
+      {/* FINAL CTA SECTION */}
+      <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-3xl gradient-primary p-10 text-center shadow-elegant sm:p-16">
-          <div className="absolute inset-0 grid-pattern opacity-20" />
-          <div className="relative">
-            <h2 className="font-display text-3xl font-bold tracking-tight text-primary-foreground sm:text-4xl">
+          <div className="absolute inset-0 grid-pattern opacity-10 pointer-events-none" />
+          <div className="relative z-10 max-w-2xl mx-auto">
+            <h2 className="font-display text-3xl font-extrabold tracking-tight text-primary-foreground sm:text-4xl">
               Pronto para parar de cobrar manualmente?
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-primary-foreground/85">
-              Comece grátis hoje. Configure em 2 minutos e veja a primeira cobrança automática rodar em menos de 5.
+            <p className="mt-4 text-sm sm:text-base text-primary-foreground/90 leading-relaxed">
+              Configure em 2 minutos. Comece o teste gratuito de 14 dias sem cartão e veja como o profissionalismo aumenta seus pagamentos em dia.
             </p>
             <Button
               asChild
               size="lg"
               variant="secondary"
-              className="mt-7 shadow-elegant"
+              className="mt-8 font-bold shadow-elegant hover:scale-[1.01] transition-transform duration-150 px-8 py-6 text-base"
               onClick={() => trackLead({ content_name: "Footer CTA Criar Conta Grátis" })}
             >
-              <Link to="/cadastro">Criar conta grátis <ArrowRight className="ml-1 h-4 w-4" /></Link>
+              <Link to="/cadastro">
+                Criar Conta Grátis Agora
+                <ArrowRight className="ml-2 h-5 w-5" />
+              </Link>
             </Button>
           </div>
         </div>
       </section>
 
       {/* FOOTER */}
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6">
-          <Logo />
+      <footer className="border-t border-border bg-card">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2">
+            <div className="h-6 w-6 rounded-lg gradient-primary flex items-center justify-center font-bold text-xs text-white">RP</div>
+            <span className="font-display font-bold text-sm tracking-tight">Recebify<span className="text-primary">Pay</span></span>
+          </div>
           <p className="text-xs text-muted-foreground">© 2026 Recebify Pay · Todos os direitos reservados</p>
-          <div className="flex gap-5 text-xs text-muted-foreground">
+          <div className="flex gap-5 text-xs text-muted-foreground font-medium">
             <Link to="/privacidade" className="hover:text-foreground transition-colors">Privacidade</Link>
             <Link to="/termos" className="hover:text-foreground transition-colors">Termos</Link>
           </div>
@@ -346,57 +724,183 @@ export function Landing() {
   );
 }
 
-function DashboardPreview() {
+function LostRevenueCalculator() {
+  const [ticketMedio, setTicketMedio] = useState(150);
+  const [atrasados, setAtrasados] = useState(3);
+
+  const perdaMensal = ticketMedio * atrasados;
+  const perdaAnual = perdaMensal * 12;
+  const planoProAnual = 79 * 12;
+  const roiAnosPro = (perdaAnual / planoProAnual).toFixed(1);
+
   return (
-    <Card className="overflow-hidden p-0 shadow-elegant">
-      <div className="flex items-center gap-1.5 border-b bg-muted/40 px-4 py-3">
-        <span className="h-2.5 w-2.5 rounded-full bg-destructive/60" />
-        <span className="h-2.5 w-2.5 rounded-full bg-warning/70" />
-        <span className="h-2.5 w-2.5 rounded-full bg-primary/60" />
-        <span className="ml-3 text-xs text-muted-foreground">recebify.app/dashboard</span>
-      </div>
-      <div className="space-y-4 p-5">
-        <div className="grid grid-cols-3 gap-3">
-          {[
-            { l: "Faturamento", v: "R$ 28.4k", c: "+12%" },
-            { l: "Pendentes", v: "R$ 4.2k", c: "8 cob." },
-            { l: "Recebidos", v: "R$ 24.2k", c: "+18%" },
-          ].map((s) => (
-            <div key={s.l} className="rounded-lg border bg-card p-3">
-              <p className="text-[10px] text-muted-foreground">{s.l}</p>
-              <p className="mt-1 font-display text-base font-bold">{s.v}</p>
-              <p className="text-[10px] text-primary">{s.c}</p>
-            </div>
-          ))}
-        </div>
-        <div className="rounded-lg border bg-card p-4">
-          <p className="text-xs font-semibold">Faturamento · 7 dias</p>
-          <div className="mt-3 flex h-24 items-end gap-1.5">
-            {[40, 65, 50, 75, 55, 90, 70].map((h, i) => (
-              <div key={i} className="flex-1 rounded-t gradient-primary opacity-90" style={{ height: `${h}%` }} />
-            ))}
+    <section className="py-20 bg-secondary/10 border-y border-border">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6">
+        <Card className="p-8 border border-border shadow-elegant bg-gradient-to-b from-card to-secondary/20 relative overflow-hidden">
+          <div className="absolute top-1/2 left-1/2 -z-10 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-[80px]" />
+          
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold bg-red-500/10 text-red-500 border-red-500/20">
+              Simulador Financeiro
+            </Badge>
+            <h2 className="mt-4 font-display text-2xl sm:text-3xl font-extrabold text-foreground">
+              Calcule quanto custa a inadimplência no seu negócio
+            </h2>
+            <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
+              A falta de cobrança sistemática e os esquecimentos drenam o faturamento de quem trabalha por conta própria.
+            </p>
           </div>
-        </div>
+
+          <div className="grid gap-8 md:grid-cols-2 items-center">
+            {/* Controles */}
+            <div className="space-y-6">
+              <div>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-xs sm:text-sm font-bold text-foreground">Valor médio do seu serviço</label>
+                  <span className="text-sm font-extrabold text-primary">R$ {ticketMedio}</span>
+                </div>
+                <input
+                  type="range"
+                  min="50"
+                  max="1000"
+                  step="50"
+                  value={ticketMedio}
+                  onChange={(e) => setTicketMedio(Number(e.target.value))}
+                  className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
+                />
+                <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+                  <span>R$ 50</span>
+                  <span>R$ 1.000</span>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-xs sm:text-sm font-bold text-foreground font-semibold">Clientes que atrasam ou esquecem por mês</label>
+                  <span className="text-sm font-extrabold text-primary">{atrasados} {atrasados === 1 ? "cliente" : "clientes"}</span>
+                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="20"
+                  step="1"
+                  value={atrasados}
+                  onChange={(e) => setAtrasados(Number(e.target.value))}
+                  className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
+                />
+                <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+                  <span>1 cliente</span>
+                  <span>20 clientes</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Resultado & ROI */}
+            <div className="p-6 rounded-2xl border border-red-500/10 bg-red-500/5 text-center flex flex-col justify-between h-full min-h-[220px]">
+              <div>
+                <p className="text-xs font-bold text-red-500 uppercase tracking-wider">Perda anual estimada</p>
+                <p className="text-3xl sm:text-4xl font-black text-red-600 dark:text-red-500 mt-2">
+                  R$ {perdaAnual.toLocaleString("pt-BR")}
+                </p>
+                <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+                  Esse é o dinheiro que você trabalhou para conquistar, mas que fica pendente ou perdido por atrasos.
+                </p>
+              </div>
+
+              <div className="mt-4 pt-4 border-t border-red-500/10">
+                <p className="text-xs font-medium text-foreground">
+                  Essa perda equivale a <span className="font-extrabold text-primary">{roiAnosPro} anos</span> do plano Pro da Recebify Pay.
+                </p>
+                <Button
+                  asChild
+                  className="w-full mt-4 gradient-primary text-white font-bold py-5 shadow-elegant"
+                  onClick={() => trackLead({ content_name: "Calculator CTA Parar de Perder Dinheiro" })}
+                >
+                  <Link to="/cadastro">
+                    Parar de Perder Dinheiro
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        </Card>
       </div>
-    </Card>
+    </section>
   );
 }
 
-const features = [
-  { icon: MessageSquare, title: "WhatsApp automático", desc: "Envie cobranças, lembretes e follow-ups direto no WhatsApp do seu cliente." },
-  { icon: QrCode, title: "Pix em 1 clique", desc: "Gere QR Code e Pix copia-e-cola automaticamente para cada cobrança." },
-  { icon: Zap, title: "Confirmação instantânea", desc: "Pagamento recebido? O cliente é notificado em segundos, sem você fazer nada." },
-  { icon: Bot, title: "IA de cobrança", desc: "Mensagens personalizadas, educadas e profissionais geradas por IA." },
-  { icon: LineChart, title: "Dashboard financeiro", desc: "Veja faturamento, projeções e inadimplência com gráficos modernos." },
-  { icon: Users, title: "Gestão de clientes", desc: "Histórico completo, observações e status de cada cliente em um só lugar." },
+const faqs = [
+  {
+    icon: Info,
+    q: "O Recebify Pay funciona para MEI e profissionais sem CNPJ?",
+    a: "Sim! A plataforma foi pensada para simplificar a vida do prestador de serviço independente. Funciona perfeitamente com chaves Pix de pessoa física (CPF, E-mail ou Telefone). Não exige CNPJ nem conta PJ empresarial para ser utilizado."
+  },
+  {
+    icon: ShieldCheck,
+    q: "O pagamento passa pela conta da Recebify Pay?",
+    a: "Não! O pagamento vai direto para sua conta via Pix, sem retenção de saldo pela plataforma. Cadastre a sua chave Pix atual no nosso painel. O cliente paga o Pix copia-e-cola e o valor é creditado imediatamente no seu banco sem qualquer intermediação."
+  },
+  {
+    icon: Smartphone,
+    q: "E se meu cliente não pagar mesmo com o lembrete?",
+    a: "O Recebify Pay ajuda a prevenir atrasos enviando lembretes automáticos e gentis antes e no vencimento da fatura. Caso o cliente ainda não pague, você tem controle total para prorrogar o prazo, enviar uma notificação manual ou pausar os lembretes. Além disso, respeitamos limites estritos de envio para manter a comunicação profissional e amigável com seu cliente."
+  },
+  {
+    icon: Clock,
+    q: "Como conecto meu número de WhatsApp?",
+    a: "É simples e leva menos de 1 minuto. Você entra no painel, escaneia o QR Code gerado com a câmera do seu celular (do mesmo jeito que conecta o WhatsApp Web) e o robô está ativo para enviar as mensagens de cobrança."
+  },
+  {
+    icon: FileText,
+    q: "Preciso cadastrar cartão de crédito para fazer o teste?",
+    a: "Não. O teste de 14 dias é totalmente gratuito e livre. Você cria sua conta preenchendo apenas nome e e-mail. Caso deseje continuar após os 14 dias, escolhe um plano. Se não quiser, não cobramos nada."
+  },
+  {
+    icon: CheckCircle2,
+    q: "Posso cancelar minha conta a qualquer momento?",
+    a: "Sim. O cancelamento pode ser feito a qualquer momento diretamente pelo painel de controle, em um clique, sem multas, períodos de fidelidade contratual ou qualquer burocracia."
+  }
 ];
 
-const testimonials = [
-  { name: "Ana Carolina", role: "Personal Trainer", city: "São Paulo, SP", quote: "Reduzi minha inadimplência de 30% para 4% no primeiro mês. Mudou meu negócio." },
-  { name: "Rafael Souza", role: "Agência de Marketing", city: "Belo Horizonte, MG", quote: "Não preciso mais cobrar cliente. A Recebify faz tudo com elegância pelo WhatsApp." },
-  { name: "Juliana Mendes", role: "Clínica de Estética", city: "Curitiba, PR", quote: "O Pix automático com confirmação no WhatsApp impressiona meus clientes. Parece mágica." },
-  { name: "Marcos Oliveira", role: "Studio de Pilates", city: "Campinas, SP", quote: "Em 3 semanas recuperei R$ 2.400 em cobranças que eu tinha desistido. O WhatsApp automático faz milagre." },
-];
+function FaqList() {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <div className="mt-8 divide-y divide-border border-y border-border">
+      {faqs.map((f, i) => {
+        const isOpen = open === i;
+        const FaqIcon = f.icon;
+        return (
+          <div key={i} className="py-2.5">
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? null : i)}
+              aria-expanded={isOpen}
+              className="flex w-full items-center justify-between gap-4 py-4 text-left font-bold text-sm sm:text-base text-foreground transition-colors hover:text-primary group"
+            >
+              <div className="flex items-center gap-3">
+                <div className={`p-1.5 rounded-lg shrink-0 ${isOpen ? "bg-primary/10 text-primary" : "bg-secondary/40 text-muted-foreground group-hover:text-primary transition-colors"}`}>
+                  <FaqIcon className="h-4.5 w-4.5" />
+                </div>
+                <span>{f.q}</span>
+              </div>
+              <ChevronDown
+                className={`h-4.5 w-4.5 flex-shrink-0 text-muted-foreground transition-transform duration-300 ${isOpen ? "rotate-180 text-primary" : ""}`}
+              />
+            </button>
+            <div
+              className={`grid overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+            >
+              <div className="min-h-0">
+                <p className="pl-11 pb-4 text-xs sm:text-sm leading-relaxed text-muted-foreground">{f.a}</p>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 const plans = PLANS.map(p => ({
   name: p.name.split(" (")[0], // Clean name "Starter" instead of "Starter (Teste Grátis)"
@@ -406,44 +910,3 @@ const plans = PLANS.map(p => ({
   features: p.features,
   highlight: p.highlight
 }));
-
-const faqs = [
-  { q: "Como funciona a integração com o WhatsApp?", a: "Conectamos via WhatsApp Business API. Após criar sua conta, você escaneia um QR Code e sua conta fica vinculada em menos de 1 minuto. As cobranças saem do seu próprio número." },
-  { q: "Preciso ter uma conta Pix de empresa?", a: "Não. Qualquer chave Pix funciona: CPF, CNPJ, e-mail ou telefone. Você cadastra sua chave nas configurações e o sistema gera os Pix automaticamente." },
-  { q: "A confirmação de pagamento é mesmo automática?", a: "Sim. Assim que o Pix cai na sua conta, o sistema detecta em até 30 segundos e envia a confirmação para o WhatsApp do cliente sem você fazer nada." },
-  { q: "Posso cancelar quando quiser?", a: "Sim, sem multa e sem burocracia. Cancele em um clique nas configurações. Você continua com acesso até o fim do período pago." },
-  { q: "Meus dados estão seguros?", a: "Sim. Usamos criptografia ponta a ponta, servidores no Brasil e seguimos a LGPD (Lei 13.709/2018). Seus dados financeiros jamais são compartilhados com terceiros." },
-];
-
-function FaqList() {
-  const [open, setOpen] = useState<number | null>(0);
-  return (
-    <div className="mt-10 divide-y border-y">
-      {faqs.map((f, i) => {
-        const isOpen = open === i;
-        return (
-          <div key={i}>
-            <button
-              type="button"
-              onClick={() => setOpen(isOpen ? null : i)}
-              aria-expanded={isOpen}
-              className="flex w-full items-center justify-between gap-4 py-4 text-left text-base font-semibold transition-colors hover:text-primary"
-            >
-              <span>{f.q}</span>
-              <ChevronDown
-                className={`h-4 w-4 flex-shrink-0 text-muted-foreground transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
-              />
-            </button>
-            <div
-              className={`grid overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
-            >
-              <div className="min-h-0">
-                <p className="pb-4 text-sm leading-relaxed text-muted-foreground">{f.a}</p>
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
