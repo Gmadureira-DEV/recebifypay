@@ -84,7 +84,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "Recebify Pay — Cobranças automáticas pelo WhatsApp" },
       { property: "og:description", content: "Automatize cobranças pelo WhatsApp, gere Pix e receba no piloto automático. SaaS de cobrança para autônomos e pequenos negócios." },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://recebifypay.lovable.app" },
+      { property: "og:url", content: "https://recebifypay.vercel.app" },
+      { property: "og:image", content: "https://recebifypay.vercel.app/favicon.svg" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@recebifypay" },
       { name: "twitter:creator", content: "@recebifypay" },
@@ -92,6 +93,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:description", content: "Automatize cobranças pelo WhatsApp, gere Pix e receba no piloto automático. SaaS de cobrança para autônomos e pequenos negócios." },
     ],
     links: [
+      { rel: "canonical", href: "https://recebifypay.vercel.app" },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
