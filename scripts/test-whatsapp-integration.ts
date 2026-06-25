@@ -67,7 +67,7 @@ async function runTest() {
     .insert({
       user_id: userId,
       name: testClientName,
-      email: "teste@recebifypay.com",
+      email: "recebifypay.contato@gmail.com",
       phone: testPhone
     })
     .select()

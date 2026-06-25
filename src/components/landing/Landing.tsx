@@ -25,7 +25,11 @@ import {
   Smartphone,
   Info,
   AlertTriangle,
-  FileText
+  FileText,
+  Mail,
+  Instagram,
+  Facebook,
+  MessageCircle
 } from "lucide-react";
 
 export function Landing() {
@@ -733,17 +737,90 @@ export function Landing() {
 
       {/* FOOTER */}
       <footer className="border-t border-border bg-card">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded-lg gradient-primary flex items-center justify-center font-bold text-xs text-white">RP</div>
-            <span className="font-display font-bold text-sm tracking-tight">Recebify<span className="text-primary">Pay</span></span>
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 py-8 md:flex-row sm:px-6 lg:px-8">
+          <div className="flex flex-col items-center md:items-start gap-2">
+            <div className="flex items-center gap-2">
+              <div className="h-6 w-6 rounded-lg gradient-primary flex items-center justify-center font-bold text-xs text-white">RP</div>
+              <span className="font-display font-bold text-sm tracking-tight">Recebify<span className="text-primary">Pay</span></span>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">© 2026 Recebify Pay · Todos os direitos reservados</p>
           </div>
-          <p className="text-xs text-muted-foreground">© 2026 Recebify Pay · Todos os direitos reservados</p>
-          <div className="flex gap-5 text-xs text-muted-foreground font-medium">
+          
+          <div className="flex flex-wrap justify-center items-center gap-6 text-xs text-muted-foreground font-medium">
             <Link to="/privacidade" className="hover:text-foreground transition-colors">Privacidade</Link>
             <Link to="/termos" className="hover:text-foreground transition-colors">Termos</Link>
+            
+            <span className="text-border hidden md:inline">|</span>
+            
+            <a
+              href="mailto:recebifypay.contato@gmail.com"
+              className="hover:text-foreground transition-colors flex items-center gap-1.5"
+              title="E-mail de Contato"
+            >
+              <Mail className="h-4 w-4 text-primary" />
+              <span>recebifypay.contato@gmail.com</span>
+            </a>
+            
+            <a
+              href="https://wa.me/5575988499476"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-foreground transition-colors flex items-center gap-1.5 text-emerald-600 dark:text-emerald-500 font-semibold"
+              title="WhatsApp Oficial"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>+55 75 98849-9476</span>
+            </a>
+
+            <div className="flex items-center gap-3">
+              <a
+                href="https://www.instagram.com/recebifypay/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground transition-colors p-1 hover:bg-secondary rounded"
+                title="Instagram Oficial"
+              >
+                <Instagram className="h-4 w-4" />
+              </a>
+              <a
+                href="https://www.facebook.com/profile.php?id=61590954541615"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground transition-colors p-1 hover:bg-secondary rounded"
+                title="Facebook Oficial"
+              >
+                <Facebook className="h-4 w-4" />
+              </a>
+            </div>
           </div>
         </div>
+        
+        {/* JSON-LD Structured Data for SEO */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "Organization",
+              "name": "Recebify Pay",
+              "url": "https://recebifypay.vercel.app",
+              "logo": "https://recebifypay.vercel.app/favicon.svg",
+              "contactPoint": [
+                {
+                  "@type": "ContactPoint",
+                  "telephone": "+55-75-98849-9476",
+                  "contactType": "customer service",
+                  "areaServed": "BR",
+                  "availableLanguage": "Portuguese"
+                }
+              ],
+              "sameAs": [
+                "https://www.instagram.com/recebifypay/",
+                "https://www.facebook.com/profile.php?id=61590954541615"
+              ]
+            })
+          }}
+        />
       </footer>
 
       {showStickyCta && (
