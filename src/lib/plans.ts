@@ -19,8 +19,8 @@ export const PLANS: PlanDefinition[] = [
       "Período de teste de 15 dias",
       "Conexão de WhatsApp (1 instância)",
       "Cadastro de clientes e cobranças",
-      "Geração de PIX manual",
-      "Confirmação de recebimentos manual",
+      "Geração de PIX incluída",
+      "Acompanhamento de recebimentos",
       "Dashboard financeiro básico"
     ]
   },

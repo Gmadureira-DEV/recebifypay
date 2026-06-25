@@ -57,8 +57,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .select("display_name, email, plan, current_plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date")
       .eq("user_id", uid)
       .maybeSingle();
-    setProfile((data as Profile) ?? null);
-    return data as Profile;
+
+    let updatedProfile = data;
+    if (typeof window !== "undefined") {
+      const pendingPlan = localStorage.getItem("pending_signup_plan");
+      if (pendingPlan && data && data.plan !== pendingPlan) {
+        const { data: newData } = await supabase
+          .from("profiles")
+          .update({ plan: pendingPlan } as never)
+          .eq("user_id", uid)
+          .select("display_name, email, plan, current_plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date")
+          .maybeSingle();
+        if (newData) {
+          updatedProfile = newData;
+        }
+        localStorage.removeItem("pending_signup_plan");
+      } else if (pendingPlan) {
+        localStorage.removeItem("pending_signup_plan");
+      }
+    }
+
+    setProfile((updatedProfile as Profile) ?? null);
+    return updatedProfile as Profile;
   };
 
   useEffect(() => {

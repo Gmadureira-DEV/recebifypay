@@ -85,7 +85,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "Automatize cobranças pelo WhatsApp, gere Pix e receba no piloto automático. SaaS de cobrança para autônomos e pequenos negócios." },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://recebifypay.vercel.app" },
-      { property: "og:image", content: "https://recebifypay.vercel.app/favicon.svg" },
+      { property: "og:image", content: "https://recebifypay.vercel.app/og-image.png" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@recebifypay" },
       { name: "twitter:creator", content: "@recebifypay" },

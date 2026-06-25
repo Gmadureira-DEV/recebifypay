@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { Navbar } from "@/components/landing/Navbar";
 import { WhatsAppMock } from "@/components/landing/WhatsAppMock";
@@ -30,6 +30,28 @@ import {
 
 export function Landing() {
   const [activeStep, setActiveStep] = useState(0);
+  const [showStickyCta, setShowStickyCta] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollY = window.scrollY;
+      const pricingEl = document.getElementById("pricing");
+      
+      let isPastPricing = false;
+      if (pricingEl) {
+        const rect = pricingEl.getBoundingClientRect();
+        // pricingEl enters viewport when its top is <= window.innerHeight
+        isPastPricing = rect.top <= window.innerHeight;
+      }
+      
+      setShowStickyCta(scrollY > 300 && !isPastPricing);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+    
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   const steps = [
     {
@@ -186,7 +208,7 @@ export function Landing() {
               </h1>
               
               <p className="mt-4 text-lg font-bold text-zinc-700 dark:text-zinc-300 leading-snug">
-                Sem precisar cobrar manualmente seus clientes.
+                Para eletricistas, diaristas, personal trainers, designers e qualquer autônomo que quer receber em dia — sem constrangimento, sem planilha.
               </p>
               
               <p className="mt-4 max-w-xl text-base leading-relaxed text-zinc-500 dark:text-zinc-400 sm:text-lg">
@@ -202,7 +224,7 @@ export function Landing() {
                   onClick={() => trackLead({ content_name: "Hero CTA Teste Grátis 14 dias" })}
                 >
                   <Link to="/cadastro">
-                    Começar a Receber sem Constrangimento
+                    Começar grátis agora
                     <ArrowRight className="ml-2 h-5 w-5" />
                   </Link>
                 </Button>
@@ -628,7 +650,10 @@ export function Landing() {
                   </div>
 
                   {isPro && (
-                    <p className="text-[10px] text-primary font-bold mt-1">Custa menos de R$ 2,70 por dia</p>
+                    <>
+                      <p className="text-[10px] text-primary font-bold mt-1">Custa menos de R$ 2,70 por dia</p>
+                      <p className="text-[10px] sm:text-xs text-primary mt-1">🔒 Vagas beta abertas · Preço travado para early adopters</p>
+                    </>
                   )}
 
                   <hr className={`my-6 border-t ${isPro ? "border-zinc-800" : "border-border"}`} />
@@ -720,6 +745,19 @@ export function Landing() {
           </div>
         </div>
       </footer>
+
+      {showStickyCta && (
+        <div className="fixed bottom-0 left-0 right-0 z-50 p-4 bg-background/80 backdrop-blur-md border-t border-border sm:hidden animate-fade-up">
+          <Button
+            asChild
+            className="w-full py-6 font-bold shadow-elegant gradient-primary text-primary-foreground text-sm"
+          >
+            <Link to="/cadastro">
+              Criar conta grátis · 14 dias sem cartão
+            </Link>
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
