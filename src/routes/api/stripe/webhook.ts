@@ -31,7 +31,7 @@ export const Route = createFileRoute("/api/stripe/webhook")({
                 const currency = session.currency?.toUpperCase() || "BRL";
                 const baseUrl = request.url
                   ? request.url.split("/api/")[0]
-                  : "https://recebifypay.vercel.app";
+                  : "https://recebifypay.site";
 
                 // Track standard Purchase event
                 sendCapiEvent({

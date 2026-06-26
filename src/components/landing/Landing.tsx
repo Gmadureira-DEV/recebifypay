@@ -204,7 +204,7 @@ export function Landing() {
             <div className="lg:col-span-7 flex flex-col text-left animate-fade-up">
               <Badge variant="secondary" className="self-start mb-6 gap-1.5 rounded-full border bg-card px-3.5 py-1 text-xs font-semibold shadow-soft">
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
-                Programa Beta Fechado · Autônomos & MEI
+                Acesso Antecipado · Vagas Abertas
               </Badge>
               
               <h1 className="font-display text-4xl font-extrabold leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl text-foreground">
@@ -551,12 +551,12 @@ export function Landing() {
       <section className="border-t border-border bg-secondary/10">
         <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
           <div className="mx-auto max-w-2xl text-center mb-16">
-            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Casos do Beta Fechado</Badge>
+            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Acesso Antecipado</Badge>
             <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
               Profissionais que já automatizaram cobranças
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
-              Veja a opinião de prestadores de serviço e MEIs que estão participando dos nossos testes fechados.
+              Veja a opinião de prestadores de serviço e MEIs que estão participando do nosso acesso antecipado.
             </p>
           </div>
 
@@ -727,7 +727,7 @@ export function Landing() {
               onClick={() => trackLead({ content_name: "Footer CTA Criar Conta Grátis" })}
             >
               <Link to="/cadastro">
-                Criar Conta Grátis Agora
+                Quero parar de perder dinheiro — Começar grátis
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Link>
             </Button>
@@ -752,14 +752,16 @@ export function Landing() {
             
             <span className="text-border hidden md:inline">|</span>
             
-            <a
-              href="mailto:recebifypay.contato@gmail.com"
-              className="hover:text-foreground transition-colors flex items-center gap-1.5"
-              title="E-mail de Contato"
+            <button
+              onClick={() => {
+                window.location.href = "mailto:" + ["recebifypay.contato", "gmail.com"].join("@");
+              }}
+              className="hover:text-foreground transition-colors flex items-center gap-1.5 text-xs text-muted-foreground font-medium bg-transparent border-0 p-0 outline-none cursor-pointer"
+              title="Fale Conosco"
             >
               <Mail className="h-4 w-4 text-primary" />
-              <span>recebifypay.contato@gmail.com</span>
-            </a>
+              <span>Fale Conosco</span>
+            </button>
             
             <a
               href="https://wa.me/5575988499476"
@@ -803,8 +805,8 @@ export function Landing() {
               "@context": "https://schema.org",
               "@type": "Organization",
               "name": "Recebify Pay",
-              "url": "https://recebifypay.vercel.app",
-              "logo": "https://recebifypay.vercel.app/favicon.svg",
+              "url": "https://recebifypay.site",
+              "logo": "https://recebifypay.site/favicon.svg",
               "contactPoint": [
                 {
                   "@type": "ContactPoint",
