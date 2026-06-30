@@ -12,7 +12,7 @@ export function DashboardFooter() {
           <div className="flex items-center gap-3 border-l pl-4 border-border">
             <button
               onClick={() => {
-                window.location.href = "mailto:" + ["recebifypay.contato", "gmail.com"].join("@");
+                window.location.href = "mailto:" + ["contato", "recebifypay.site"].join("@");
               }}
               className="hover:text-foreground transition-colors flex items-center gap-1 text-xs text-muted-foreground bg-transparent border-0 p-0 outline-none cursor-pointer"
               title="E-mail de Suporte"

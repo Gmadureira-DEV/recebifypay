@@ -754,7 +754,7 @@ export function Landing() {
             
             <button
               onClick={() => {
-                window.location.href = "mailto:" + ["recebifypay.contato", "gmail.com"].join("@");
+                window.location.href = "mailto:" + ["contato", "recebifypay.site"].join("@");
               }}
               className="hover:text-foreground transition-colors flex items-center gap-1.5 text-xs text-muted-foreground font-medium bg-transparent border-0 p-0 outline-none cursor-pointer"
               title="Fale Conosco"

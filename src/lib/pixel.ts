@@ -1,4 +1,4 @@
-export const PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID || "1314726484060736";
+export const PIXEL_ID = import.meta.env.VITE_META_PIXEL_ID || "2030428397589611";
 
 declare global {
   interface Window {

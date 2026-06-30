@@ -49,7 +49,7 @@ function PrivacidadePage() {
       <p>
         Em conformidade com a LGPD, você pode solicitar a qualquer momento o acesso, a correção ou a exclusão dos seus
         dados pessoais. Basta enviar um e-mail para{" "}
-        <a href="mailto:recebifypay.contato@gmail.com">recebifypay.contato@gmail.com</a> e atenderemos em até 15 dias.
+        <a href="mailto:contato@recebifypay.site">contato@recebifypay.site</a> e atenderemos em até 15 dias.
       </p>
 
       <h2>Conformidade com a LGPD</h2>

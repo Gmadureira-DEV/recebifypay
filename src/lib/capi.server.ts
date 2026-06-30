@@ -1,6 +1,6 @@
 import crypto from "crypto";
 
-const PIXEL_ID = process.env.META_PIXEL_ID || process.env.VITE_META_PIXEL_ID || "1314726484060736";
+const PIXEL_ID = process.env.META_PIXEL_ID || process.env.VITE_META_PIXEL_ID || "2030428397589611";
 const ACCESS_TOKEN = process.env.META_ACCESS_TOKEN || process.env.META_CAPI_TOKEN;
 
 /**
