@@ -127,10 +127,15 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
                "";
     const userAgent = (request?.headers?.get("user-agent") || "").slice(0, 450);
 
+    const defaultOrigin =
+      process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production"
+        ? "https://recebifypay.site"
+        : "http://localhost:3000";
+
     const origin =
       request?.headers?.get("origin") ||
       request?.headers?.get("referer") ||
-      "http://localhost:3000";
+      defaultOrigin;
 
     const successUrl = `${origin}/dashboard?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = `${origin}/planos?checkout=cancel`;

@@ -1,6 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import confetti from "canvas-confetti";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,9 +8,10 @@ import { Card } from "@/components/ui/card";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, ArrowRight, CheckCircle2, QrCode, Check, MessageCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, QrCode, Check, MessageCircle, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { getWhatsAppStatusFn } from "@/lib/whatsapp";
@@ -26,6 +26,7 @@ const STEPS = ["Sobre seu negócio", "Sua chave Pix", "Conectar WhatsApp", "Tudo
 function OnboardingPage() {
   const navigate = useNavigate();
   const { user, loading: authLoading, refreshProfile } = useAuth();
+  const isMobile = useIsMobile();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
 
@@ -72,14 +73,27 @@ function OnboardingPage() {
   // Confetti on final step
   useEffect(() => {
     if (step !== 3) return;
-    const fire = () => {
-      confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
-      confetti({ particleCount: 40, angle: 60, spread: 55, origin: { x: 0 } });
-      confetti({ particleCount: 40, angle: 120, spread: 55, origin: { x: 1 } });
+    let active = true;
+    let timerId: any;
+
+    import("canvas-confetti").then((module) => {
+      const confettiFn = module.default;
+      if (!active) return;
+
+      const fire = () => {
+        confettiFn({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+        confettiFn({ particleCount: 40, angle: 60, spread: 55, origin: { x: 0 } });
+        confettiFn({ particleCount: 40, angle: 120, spread: 55, origin: { x: 1 } });
+      };
+
+      fire();
+      timerId = setTimeout(fire, 600);
+    }).catch((err) => console.error("Failed to load confetti:", err));
+
+    return () => {
+      active = false;
+      if (timerId) clearTimeout(timerId);
     };
-    fire();
-    const t = setTimeout(fire, 600);
-    return () => clearTimeout(t);
   }, [step]);
 
   // Poll WhatsApp Connection Status when on step 2
@@ -314,6 +328,21 @@ function OnboardingPage() {
                   ? "Seu WhatsApp foi pareado com sucesso!" 
                   : "Escaneie o QR Code abaixo com seu WhatsApp em Aparelhos conectados → Conectar um aparelho."}
               </p>
+
+              {!isConnected && isMobile && (
+                <div className="mt-4 p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 text-amber-800 dark:text-amber-400 text-xs leading-relaxed animate-fade-up">
+                  <div className="flex gap-2.5 items-start">
+                    <AlertTriangle className="h-4.5 w-4.5 text-amber-500 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold">Está usando o celular?</p>
+                      <p className="mt-1 text-zinc-600 dark:text-zinc-400">
+                        Como você está no celular, você pode tirar um print deste QR Code e enviá-lo para outro dispositivo (como computador ou tablet) para escanear, ou preferencialmente acessar esta página de onboarding diretamente de um computador para realizar o pareamento com facilidade.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="mt-7 grid place-items-center">
                 <div className="rounded-2xl border-2 border-[#25D366] bg-background p-5 shadow-soft">
                   <div className="grid h-48 w-48 place-items-center rounded-lg bg-white p-4">
