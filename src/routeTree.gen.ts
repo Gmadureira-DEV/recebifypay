@@ -21,7 +21,9 @@ import { Route as CadastroRouteImport } from './routes/cadastro'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as ReciboReceiptIdRouteImport } from './routes/recibo.$receiptId'
 import { Route as DashboardWhatsappRouteImport } from './routes/dashboard.whatsapp'
+import { Route as DashboardRecibosRouteImport } from './routes/dashboard.recibos'
 import { Route as DashboardPixRouteImport } from './routes/dashboard.pix'
 import { Route as DashboardIaRouteImport } from './routes/dashboard.ia'
 import { Route as DashboardFinanceiroRouteImport } from './routes/dashboard.financeiro'
@@ -29,6 +31,8 @@ import { Route as DashboardConfiguracoesRouteImport } from './routes/dashboard.c
 import { Route as DashboardCobrancasRouteImport } from './routes/dashboard.cobrancas'
 import { Route as DashboardClientesRouteImport } from './routes/dashboard.clientes'
 import { Route as DashboardAutomacoesRouteImport } from './routes/dashboard.automacoes'
+import { Route as DashboardRecibosIndexRouteImport } from './routes/dashboard.recibos.index'
+import { Route as DashboardRecibosReceiptIdRouteImport } from './routes/dashboard.recibos.$receiptId'
 import { Route as ApiWhatsappSendRouteImport } from './routes/api/whatsapp/send'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
 import { Route as ApiCronSendRemindersRouteImport } from './routes/api/cron/send-reminders'
@@ -93,9 +97,19 @@ const DashboardIndexRoute = DashboardIndexRouteImport.update({
   path: '/',
   getParentRoute: () => DashboardRoute,
 } as any)
+const ReciboReceiptIdRoute = ReciboReceiptIdRouteImport.update({
+  id: '/recibo/$receiptId',
+  path: '/recibo/$receiptId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardWhatsappRoute = DashboardWhatsappRouteImport.update({
   id: '/whatsapp',
   path: '/whatsapp',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardRecibosRoute = DashboardRecibosRouteImport.update({
+  id: '/recibos',
+  path: '/recibos',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardPixRoute = DashboardPixRouteImport.update({
@@ -133,6 +147,17 @@ const DashboardAutomacoesRoute = DashboardAutomacoesRouteImport.update({
   path: '/automacoes',
   getParentRoute: () => DashboardRoute,
 } as any)
+const DashboardRecibosIndexRoute = DashboardRecibosIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardRecibosRoute,
+} as any)
+const DashboardRecibosReceiptIdRoute =
+  DashboardRecibosReceiptIdRouteImport.update({
+    id: '/$receiptId',
+    path: '/$receiptId',
+    getParentRoute: () => DashboardRecibosRoute,
+  } as any)
 const ApiWhatsappSendRoute = ApiWhatsappSendRouteImport.update({
   id: '/api/whatsapp/send',
   path: '/api/whatsapp/send',
@@ -168,11 +193,15 @@ export interface FileRoutesByFullPath {
   '/dashboard/financeiro': typeof DashboardFinanceiroRoute
   '/dashboard/ia': typeof DashboardIaRoute
   '/dashboard/pix': typeof DashboardPixRoute
+  '/dashboard/recibos': typeof DashboardRecibosRouteWithChildren
   '/dashboard/whatsapp': typeof DashboardWhatsappRoute
+  '/recibo/$receiptId': typeof ReciboReceiptIdRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/api/cron/send-reminders': typeof ApiCronSendRemindersRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/whatsapp/send': typeof ApiWhatsappSendRoute
+  '/dashboard/recibos/$receiptId': typeof DashboardRecibosReceiptIdRoute
+  '/dashboard/recibos/': typeof DashboardRecibosIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -193,10 +222,13 @@ export interface FileRoutesByTo {
   '/dashboard/ia': typeof DashboardIaRoute
   '/dashboard/pix': typeof DashboardPixRoute
   '/dashboard/whatsapp': typeof DashboardWhatsappRoute
+  '/recibo/$receiptId': typeof ReciboReceiptIdRoute
   '/dashboard': typeof DashboardIndexRoute
   '/api/cron/send-reminders': typeof ApiCronSendRemindersRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/whatsapp/send': typeof ApiWhatsappSendRoute
+  '/dashboard/recibos/$receiptId': typeof DashboardRecibosReceiptIdRoute
+  '/dashboard/recibos': typeof DashboardRecibosIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -218,11 +250,15 @@ export interface FileRoutesById {
   '/dashboard/financeiro': typeof DashboardFinanceiroRoute
   '/dashboard/ia': typeof DashboardIaRoute
   '/dashboard/pix': typeof DashboardPixRoute
+  '/dashboard/recibos': typeof DashboardRecibosRouteWithChildren
   '/dashboard/whatsapp': typeof DashboardWhatsappRoute
+  '/recibo/$receiptId': typeof ReciboReceiptIdRoute
   '/dashboard/': typeof DashboardIndexRoute
   '/api/cron/send-reminders': typeof ApiCronSendRemindersRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/whatsapp/send': typeof ApiWhatsappSendRoute
+  '/dashboard/recibos/$receiptId': typeof DashboardRecibosReceiptIdRoute
+  '/dashboard/recibos/': typeof DashboardRecibosIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -245,11 +281,15 @@ export interface FileRouteTypes {
     | '/dashboard/financeiro'
     | '/dashboard/ia'
     | '/dashboard/pix'
+    | '/dashboard/recibos'
     | '/dashboard/whatsapp'
+    | '/recibo/$receiptId'
     | '/dashboard/'
     | '/api/cron/send-reminders'
     | '/api/stripe/webhook'
     | '/api/whatsapp/send'
+    | '/dashboard/recibos/$receiptId'
+    | '/dashboard/recibos/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -270,10 +310,13 @@ export interface FileRouteTypes {
     | '/dashboard/ia'
     | '/dashboard/pix'
     | '/dashboard/whatsapp'
+    | '/recibo/$receiptId'
     | '/dashboard'
     | '/api/cron/send-reminders'
     | '/api/stripe/webhook'
     | '/api/whatsapp/send'
+    | '/dashboard/recibos/$receiptId'
+    | '/dashboard/recibos'
   id:
     | '__root__'
     | '/'
@@ -294,11 +337,15 @@ export interface FileRouteTypes {
     | '/dashboard/financeiro'
     | '/dashboard/ia'
     | '/dashboard/pix'
+    | '/dashboard/recibos'
     | '/dashboard/whatsapp'
+    | '/recibo/$receiptId'
     | '/dashboard/'
     | '/api/cron/send-reminders'
     | '/api/stripe/webhook'
     | '/api/whatsapp/send'
+    | '/dashboard/recibos/$receiptId'
+    | '/dashboard/recibos/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -313,6 +360,7 @@ export interface RootRouteChildren {
   PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermosRoute: typeof TermosRoute
+  ReciboReceiptIdRoute: typeof ReciboReceiptIdRoute
   ApiCronSendRemindersRoute: typeof ApiCronSendRemindersRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiWhatsappSendRoute: typeof ApiWhatsappSendRoute
@@ -404,11 +452,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardIndexRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/recibo/$receiptId': {
+      id: '/recibo/$receiptId'
+      path: '/recibo/$receiptId'
+      fullPath: '/recibo/$receiptId'
+      preLoaderRoute: typeof ReciboReceiptIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard/whatsapp': {
       id: '/dashboard/whatsapp'
       path: '/whatsapp'
       fullPath: '/dashboard/whatsapp'
       preLoaderRoute: typeof DashboardWhatsappRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/dashboard/recibos': {
+      id: '/dashboard/recibos'
+      path: '/recibos'
+      fullPath: '/dashboard/recibos'
+      preLoaderRoute: typeof DashboardRecibosRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/dashboard/pix': {
@@ -460,6 +522,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAutomacoesRouteImport
       parentRoute: typeof DashboardRoute
     }
+    '/dashboard/recibos/': {
+      id: '/dashboard/recibos/'
+      path: '/'
+      fullPath: '/dashboard/recibos/'
+      preLoaderRoute: typeof DashboardRecibosIndexRouteImport
+      parentRoute: typeof DashboardRecibosRoute
+    }
+    '/dashboard/recibos/$receiptId': {
+      id: '/dashboard/recibos/$receiptId'
+      path: '/$receiptId'
+      fullPath: '/dashboard/recibos/$receiptId'
+      preLoaderRoute: typeof DashboardRecibosReceiptIdRouteImport
+      parentRoute: typeof DashboardRecibosRoute
+    }
     '/api/whatsapp/send': {
       id: '/api/whatsapp/send'
       path: '/api/whatsapp/send'
@@ -484,6 +560,19 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface DashboardRecibosRouteChildren {
+  DashboardRecibosReceiptIdRoute: typeof DashboardRecibosReceiptIdRoute
+  DashboardRecibosIndexRoute: typeof DashboardRecibosIndexRoute
+}
+
+const DashboardRecibosRouteChildren: DashboardRecibosRouteChildren = {
+  DashboardRecibosReceiptIdRoute: DashboardRecibosReceiptIdRoute,
+  DashboardRecibosIndexRoute: DashboardRecibosIndexRoute,
+}
+
+const DashboardRecibosRouteWithChildren =
+  DashboardRecibosRoute._addFileChildren(DashboardRecibosRouteChildren)
+
 interface DashboardRouteChildren {
   DashboardAutomacoesRoute: typeof DashboardAutomacoesRoute
   DashboardClientesRoute: typeof DashboardClientesRoute
@@ -492,6 +581,7 @@ interface DashboardRouteChildren {
   DashboardFinanceiroRoute: typeof DashboardFinanceiroRoute
   DashboardIaRoute: typeof DashboardIaRoute
   DashboardPixRoute: typeof DashboardPixRoute
+  DashboardRecibosRoute: typeof DashboardRecibosRouteWithChildren
   DashboardWhatsappRoute: typeof DashboardWhatsappRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
 }
@@ -504,6 +594,7 @@ const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardFinanceiroRoute: DashboardFinanceiroRoute,
   DashboardIaRoute: DashboardIaRoute,
   DashboardPixRoute: DashboardPixRoute,
+  DashboardRecibosRoute: DashboardRecibosRouteWithChildren,
   DashboardWhatsappRoute: DashboardWhatsappRoute,
   DashboardIndexRoute: DashboardIndexRoute,
 }
@@ -524,6 +615,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TermosRoute: TermosRoute,
+  ReciboReceiptIdRoute: ReciboReceiptIdRoute,
   ApiCronSendRemindersRoute: ApiCronSendRemindersRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiWhatsappSendRoute: ApiWhatsappSendRoute,

@@ -12,6 +12,7 @@ import { toast } from "sonner";
 const items = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/dashboard/clientes", label: "Clientes", icon: Users },
+  { to: "/dashboard/recibos", label: "Recibos", icon: Receipt },
   { to: "/dashboard/configuracoes", label: "Configurações", icon: Settings },
 ];
 

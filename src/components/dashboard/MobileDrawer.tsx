@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Logo } from "@/components/Logo";
 import {
-  LayoutDashboard, CreditCard, Receipt, Sparkles, Settings, User, Shield, LogOut, X
+  LayoutDashboard, CreditCard, Receipt, Sparkles, Settings, User, Shield, LogOut, X, Users
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -88,11 +88,10 @@ export function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
 
   const navItems = [
     { to: "/dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
-    { to: "/dashboard/cobrancas" as const, label: "Cobranças", icon: CreditCard },
-    { to: "/dashboard/financeiro" as const, label: "Recibos", icon: Receipt },
+    { to: "/dashboard/clientes" as const, label: "Clientes", icon: Users },
+    { to: "/dashboard/recibos" as const, label: "Recibos", icon: Receipt },
     { to: "/planos" as const, label: "Planos", icon: Sparkles },
     { to: "/dashboard/configuracoes" as const, label: "Configurações", icon: Settings },
-    { to: "/dashboard/configuracoes" as const, label: "Perfil", icon: User },
   ];
 
   return (

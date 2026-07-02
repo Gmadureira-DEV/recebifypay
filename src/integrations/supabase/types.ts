@@ -188,6 +188,134 @@ export interface Database {
           }
         ]
       }
+      receipts: {
+        Row: {
+          id: string
+          user_id: string
+          payment_id: string
+          client_id: string | null
+          amount: number
+          description: string | null
+          receipt_number: string
+          issued_at: string
+          sent_at: string | null
+          status: string
+          pdf_url: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          payment_id: string
+          client_id?: string | null
+          amount: number
+          description?: string | null
+          receipt_number?: string
+          issued_at?: string
+          sent_at?: string | null
+          status?: string
+          pdf_url?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          payment_id?: string
+          client_id?: string | null
+          amount?: number
+          description?: string | null
+          receipt_number?: string
+          issued_at?: string
+          sent_at?: string | null
+          status?: string
+          pdf_url?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipts_payment_id_fkey"
+            columns: ["payment_id"]
+            referencedRelation: "charges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "receipts_client_id_fkey"
+            columns: ["client_id"]
+            referencedRelation: "users_clients"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      receipt_settings: {
+        Row: {
+          id: string
+          user_id: string
+          company_name: string | null
+          trade_name: string | null
+          logo_url: string | null
+          primary_color: string
+          title_color: string
+          accent_color: string
+          footer_message: string | null
+          custom_message: string | null
+          cnpj: string | null
+          phone: string | null
+          email: string | null
+          website: string | null
+          address: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          company_name?: string | null
+          trade_name?: string | null
+          logo_url?: string | null
+          primary_color?: string
+          title_color?: string
+          accent_color?: string
+          footer_message?: string | null
+          custom_message?: string | null
+          cnpj?: string | null
+          phone?: string | null
+          email?: string | null
+          website?: string | null
+          address?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          company_name?: string | null
+          trade_name?: string | null
+          logo_url?: string | null
+          primary_color?: string
+          title_color?: string
+          accent_color?: string
+          footer_message?: string | null
+          custom_message?: string | null
+          cnpj?: string | null
+          phone?: string | null
+          email?: string | null
+          website?: string | null
+          address?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipt_settings_user_id_fkey"
+            columns: ["user_id"]
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       company_settings: {
         Row: {
           id: string

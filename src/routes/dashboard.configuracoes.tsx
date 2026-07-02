@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CheckCircle2, MessageCircle, CreditCard, QrCode, Users, Lock, Trash2, Palette, Loader2, RefreshCw } from "lucide-react";
+import { CheckCircle2, MessageCircle, CreditCard, QrCode, Users, Lock, Trash2, Palette, Loader2, RefreshCw, Receipt } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -24,6 +24,7 @@ import {
   getCustomPaymentPageServerFn,
   saveCustomPaymentPageServerFn
 } from "@/lib/company";
+import { getReceiptSettingsServerFn, saveReceiptSettingsServerFn } from "@/lib/receipts";
 import { canAccessFeatureClient } from "@/lib/gating";
 import { getWhatsAppStatusFn, disconnectWhatsAppFn } from "@/lib/whatsapp";
 import { trackSettingsViewed } from "@/lib/pixel";
@@ -174,6 +175,25 @@ function ConfigPage() {
   const [customLayout, setCustomLayout] = useState("classic");
   const [savingCustomPaymentPage, setSavingCustomPaymentPage] = useState(false);
 
+  // Custom Receipt settings states
+  const getReceiptSettings = useServerFn(getReceiptSettingsServerFn);
+  const saveReceiptSettings = useServerFn(saveReceiptSettingsServerFn);
+  const [receiptCompanyName, setReceiptCompanyName] = useState("");
+  const [receiptTradeName, setReceiptTradeName] = useState("");
+  const [receiptLogoUrl, setReceiptLogoUrl] = useState("");
+  const [receiptPrimaryColor, setReceiptPrimaryColor] = useState("#10b981");
+  const [receiptTitleColor, setReceiptTitleColor] = useState("#111827");
+  const [receiptAccentColor, setReceiptAccentColor] = useState("#3b82f6");
+  const [receiptFooterMessage, setReceiptFooterMessage] = useState("");
+  const [receiptCustomMessage, setReceiptCustomMessage] = useState("");
+  const [receiptCnpj, setReceiptCnpj] = useState("");
+  const [receiptPhone, setReceiptPhone] = useState("");
+  const [receiptEmail, setReceiptEmail] = useState("");
+  const [receiptWebsite, setReceiptWebsite] = useState("");
+  const [receiptAddress, setReceiptAddress] = useState("");
+  const [savingReceiptSettings, setSavingReceiptSettings] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+
   useEffect(() => {
     trackSettingsViewed();
   }, []);
@@ -238,8 +258,36 @@ function ConfigPage() {
       }
     };
 
+    const fetchReceiptSettings = async () => {
+      try {
+        const settings = await getReceiptSettings({});
+        if (settings) {
+          setReceiptCompanyName(settings.company_name || "");
+          setReceiptTradeName(settings.trade_name || "");
+          setReceiptLogoUrl(settings.logo_url || "");
+          setReceiptPrimaryColor(settings.primary_color || "#10b981");
+          setReceiptTitleColor(settings.title_color || "#111827");
+          setReceiptAccentColor(settings.accent_color || "#3b82f6");
+          setReceiptFooterMessage(settings.footer_message || "");
+          setReceiptCustomMessage(settings.custom_message || "");
+          setReceiptCnpj(settings.cnpj || "");
+          setReceiptPhone(settings.phone || "");
+          setReceiptEmail(settings.email || "");
+          setReceiptWebsite(settings.website || "");
+          setReceiptAddress(settings.address || "");
+        } else {
+          setReceiptCompanyName(profile?.company_name ?? profile?.business_name ?? "");
+          setReceiptCustomMessage("Olá {{cliente_nome}}!\n\nRecebemos seu pagamento com sucesso.\n\nSegue abaixo seu recibo.\n\nMuito obrigado pela confiança!");
+          setReceiptFooterMessage("Obrigado pela preferência!\nEm caso de dúvidas entre em contato conosco.");
+        }
+      } catch (err) {
+        console.error("Erro ao carregar configurações de recibo:", err);
+      }
+    };
+
     fetchTeam();
     fetchCustomPayment();
+    fetchReceiptSettings();
   }, [userId, isBusiness, profile]);
 
   const initials = (displayName || email || "U")
@@ -359,6 +407,87 @@ function ConfigPage() {
       toast.error(err.message || "Erro ao salvar personalização.");
     } finally {
       setSavingCustomPaymentPage(false);
+    }
+  };
+
+  const handleSaveReceiptSettings = async () => {
+    if (!userId) return;
+    setSavingReceiptSettings(true);
+    try {
+      await saveReceiptSettings({
+        data: {
+          company_name: receiptCompanyName.trim() || null,
+          trade_name: receiptTradeName.trim() || null,
+          logo_url: receiptLogoUrl.trim() || null,
+          primary_color: receiptPrimaryColor,
+          title_color: receiptTitleColor,
+          accent_color: receiptAccentColor,
+          footer_message: receiptFooterMessage.trim() || null,
+          custom_message: receiptCustomMessage.trim() || null,
+          cnpj: receiptCnpj.trim() || null,
+          phone: receiptPhone.trim() || null,
+          email: receiptEmail.trim() || null,
+          website: receiptWebsite.trim() || null,
+          address: receiptAddress.trim() || null,
+        },
+      });
+      toast.success("Configurações de recibo salvas com sucesso!");
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Erro ao salvar configurações do recibo.");
+    } finally {
+      setSavingReceiptSettings(false);
+    }
+  };
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 1. Format validation
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error("Formato inválido. Apenas PNG, JPG ou WEBP são permitidos.");
+      return;
+    }
+
+    // 2. Size validation (max 2MB)
+    const maxSizeBytes = 2 * 1024 * 1024;
+    if (file.size > maxSizeBytes) {
+      toast.error("O arquivo excedeu o limite máximo de 2MB.");
+      return;
+    }
+
+    // 3. Upload to Supabase Storage
+    setUploadingLogo(true);
+    toast.loading("Enviando logotipo...", { id: "receipt-logo-upload" });
+    try {
+      const fileExt = file.name.split(".").pop();
+      const filePath = `${userId}/${Date.now()}.${fileExt}`;
+
+      const { data: uploadData, error: uploadErr } = await supabase.storage
+        .from("receipt-logos")
+        .upload(filePath, file, {
+          upsert: true,
+          cacheControl: "3600"
+        });
+
+      if (uploadErr) {
+        throw uploadErr;
+      }
+
+      // Get public URL
+      const { data: urlData } = supabase.storage
+        .from("receipt-logos")
+        .getPublicUrl(filePath);
+
+      setReceiptLogoUrl(urlData.publicUrl);
+      toast.success("Logotipo enviado com sucesso!", { id: "receipt-logo-upload" });
+    } catch (err: any) {
+      console.error(err);
+      toast.error("Erro ao fazer upload do logotipo: " + (err.message || err), { id: "receipt-logo-upload" });
+    } finally {
+      setUploadingLogo(false);
     }
   };
 
@@ -751,6 +880,367 @@ function ConfigPage() {
               <h3 className="font-display text-base font-semibold">Página de Pagamento Bloqueada</h3>
               <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
                 Apenas clientes no plano Business podem personalizar logo, cores e layout de suas faturas.
+              </p>
+              <Button onClick={() => navigate({ to: "/planos" })} className="gradient-primary text-primary-foreground font-semibold shadow-soft">
+                Fazer Upgrade para Business
+              </Button>
+            </div>
+          )}
+        </Card>
+
+        {/* Personalização de Recibos (Business Gated) */}
+        <Card className="relative overflow-hidden p-6 border-slate-200">
+          <div className="flex items-center justify-between border-b pb-4 mb-5">
+            <div>
+              <h2 className="font-display text-base font-semibold flex items-center gap-2">
+                <Receipt className="h-5 w-5 text-primary" /> Personalização de Recibos
+              </h2>
+              <p className="text-xs text-muted-foreground mt-1">
+                Personalize a identidade visual, dados corporativos e modelos de mensagens do recibo emitido.
+              </p>
+            </div>
+            {!isBusiness && (
+              <Badge variant="outline" className="border-amber-500/20 bg-amber-500/10 text-amber-600 gap-1 font-semibold">
+                <Lock className="h-3 w-3" /> Plano Business
+              </Badge>
+            )}
+          </div>
+
+          <div className={!isBusiness ? "opacity-30 pointer-events-none filter blur-[1.5px]" : ""}>
+            <div className="grid gap-6 lg:grid-cols-12">
+              
+              {/* Form Settings */}
+              <div className="lg:col-span-7 space-y-5">
+                
+                {/* Logo & Identity */}
+                <div className="space-y-4 border rounded-xl p-4 bg-card">
+                  <h3 className="text-sm font-semibold border-b pb-2">Identidade Visual</h3>
+                  
+                  <div className="space-y-1.5">
+                    <Label>Logotipo da Empresa</Label>
+                    <div className="flex items-center gap-3">
+                      <Input
+                        type="file"
+                        accept="image/png, image/jpeg, image/jpg, image/webp"
+                        onChange={handleLogoUpload}
+                        disabled={!isBusiness || uploadingLogo}
+                        className="cursor-pointer font-medium text-xs text-muted-foreground"
+                      />
+                    </div>
+                    {receiptLogoUrl ? (
+                      <p className="text-[10px] text-muted-foreground truncate">
+                        Logotipo carregado: <a href={receiptLogoUrl} target="_blank" rel="noopener noreferrer" className="underline text-primary hover:text-primary/80 font-mono">{receiptLogoUrl}</a>
+                      </p>
+                    ) : (
+                      <p className="text-[10px] text-muted-foreground">PNG, JPG, JPEG ou WEBP de até 2MB.</p>
+                    )}
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>Razão Social</Label>
+                      <Input
+                        placeholder="Minha Empresa Ltda"
+                        value={receiptCompanyName}
+                        onChange={(e) => setReceiptCompanyName(e.target.value)}
+                        disabled={!isBusiness}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Nome Fantasia (opcional)</Label>
+                      <Input
+                        placeholder="Nome Fantasia"
+                        value={receiptTradeName}
+                        onChange={(e) => setReceiptTradeName(e.target.value)}
+                        disabled={!isBusiness}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Corporate Info */}
+                <div className="space-y-4 border rounded-xl p-4 bg-card">
+                  <h3 className="text-sm font-semibold border-b pb-2">Informações da Empresa</h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>CNPJ (opcional)</Label>
+                      <Input
+                        placeholder="00.000.000/0001-00"
+                        value={receiptCnpj}
+                        onChange={(e) => setReceiptCnpj(e.target.value)}
+                        disabled={!isBusiness}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Telefone</Label>
+                      <Input
+                        placeholder="(11) 99999-9999"
+                        value={receiptPhone}
+                        onChange={(e) => setReceiptPhone(e.target.value)}
+                        disabled={!isBusiness}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>E-mail</Label>
+                      <Input
+                        type="email"
+                        placeholder="contato@empresa.com"
+                        value={receiptEmail}
+                        onChange={(e) => setReceiptEmail(e.target.value)}
+                        disabled={!isBusiness}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Site</Label>
+                      <Input
+                        placeholder="www.empresa.com"
+                        value={receiptWebsite}
+                        onChange={(e) => setReceiptWebsite(e.target.value)}
+                        disabled={!isBusiness}
+                      />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label>Endereço Completo</Label>
+                      <Input
+                        placeholder="Av. Paulista, 1000 - São Paulo/SP"
+                        value={receiptAddress}
+                        onChange={(e) => setReceiptAddress(e.target.value)}
+                        disabled={!isBusiness}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dynamic Colors */}
+                <div className="space-y-4 border rounded-xl p-4 bg-card">
+                  <h3 className="text-sm font-semibold border-b pb-2">Aparência & Cores</h3>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <Label>Cor Principal</Label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          className="h-8 w-8 cursor-pointer rounded-lg border border-input bg-transparent"
+                          value={receiptPrimaryColor}
+                          onChange={(e) => setReceiptPrimaryColor(e.target.value)}
+                          disabled={!isBusiness}
+                        />
+                        <Input
+                          type="text"
+                          className="font-mono text-xs h-8"
+                          value={receiptPrimaryColor}
+                          onChange={(e) => setReceiptPrimaryColor(e.target.value)}
+                          disabled={!isBusiness}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Cor dos Títulos</Label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          className="h-8 w-8 cursor-pointer rounded-lg border border-input bg-transparent"
+                          value={receiptTitleColor}
+                          onChange={(e) => setReceiptTitleColor(e.target.value)}
+                          disabled={!isBusiness}
+                        />
+                        <Input
+                          type="text"
+                          className="font-mono text-xs h-8"
+                          value={receiptTitleColor}
+                          onChange={(e) => setReceiptTitleColor(e.target.value)}
+                          disabled={!isBusiness}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Cor de Destaque</Label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          className="h-8 w-8 cursor-pointer rounded-lg border border-input bg-transparent"
+                          value={receiptAccentColor}
+                          onChange={(e) => setReceiptAccentColor(e.target.value)}
+                          disabled={!isBusiness}
+                        />
+                        <Input
+                          type="text"
+                          className="font-mono text-xs h-8"
+                          value={receiptAccentColor}
+                          onChange={(e) => setReceiptAccentColor(e.target.value)}
+                          disabled={!isBusiness}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Templates Messages & Footer */}
+                <div className="space-y-4 border rounded-xl p-4 bg-card">
+                  <h3 className="text-sm font-semibold border-b pb-2">Conteúdo & WhatsApp</h3>
+                  
+                  <div className="space-y-1.5">
+                    <Label>Rodapé Personalizado do Recibo</Label>
+                    <Textarea
+                      rows={2}
+                      placeholder="Obrigado pela preferência! Em caso de dúvidas entre em contato conosco."
+                      value={receiptFooterMessage}
+                      onChange={(e) => setReceiptFooterMessage(e.target.value)}
+                      disabled={!isBusiness}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label>Mensagem WhatsApp Customizada</Label>
+                    <Textarea
+                      rows={4}
+                      placeholder="Olá {{cliente_nome}}! Segue seu recibo..."
+                      value={receiptCustomMessage}
+                      onChange={(e) => setReceiptCustomMessage(e.target.value)}
+                      disabled={!isBusiness}
+                    />
+                    <p className="text-[10px] text-muted-foreground leading-relaxed mt-1">
+                      Variáveis aceitas: <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{cliente_nome}}"}</code>, <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{valor}}"}</code>, <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{descricao}}"}</code>, <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{data}}"}</code>, <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{hora}}"}</code>, <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{empresa}}"}</code>.
+                    </p>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Real-time Preview */}
+              <div className="lg:col-span-5 space-y-5">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Pré-visualização do Recibo (Tempo Real)</span>
+                
+                {/* Receipt Card Mock */}
+                <div className="border rounded-2xl bg-card p-5 shadow-elegant relative overflow-hidden text-sm">
+                  {/* Decorative primary color bar */}
+                  <div className="absolute top-0 left-0 right-0 h-1" style={{ backgroundColor: receiptPrimaryColor }} />
+                  
+                  {/* Mock Emitter Header */}
+                  <div className="flex justify-between items-center border-b pb-4 mb-4">
+                    {receiptLogoUrl ? (
+                      <img src={receiptLogoUrl} alt="Logo Preview" className="h-6 max-w-[120px] object-contain" />
+                    ) : (
+                      <div className="flex items-center gap-1.5 font-bold font-display text-xs">
+                        <div className="h-5 w-5 rounded gradient-primary flex items-center justify-center text-white text-[10px]">RP</div>
+                        <span>RecebifyPay</span>
+                      </div>
+                    )}
+                    <Badge className="border-0 font-medium inline-flex items-center gap-1 text-[10px] px-2 py-0" style={{ backgroundColor: `${receiptPrimaryColor}15`, color: receiptPrimaryColor }}>
+                      <span className="h-1 w-1 rounded-full animate-pulse" style={{ backgroundColor: receiptPrimaryColor }} />
+                      PAGO
+                    </Badge>
+                  </div>
+
+                  {/* Mock Emitter info */}
+                  <div className="text-center py-2 flex flex-col items-center">
+                    <div className="h-10 w-10 rounded-full flex items-center justify-center mb-2" style={{ backgroundColor: `${receiptPrimaryColor}10`, color: receiptPrimaryColor }}>
+                      <CheckCircle2 className="h-6 w-6" style={{ color: receiptPrimaryColor }} />
+                    </div>
+                    <h4 className="font-extrabold text-foreground truncate max-w-full" style={{ color: receiptTitleColor }}>
+                      {receiptTradeName || receiptCompanyName || "Sua Empresa"}
+                    </h4>
+                    <p className="text-[10px] text-muted-foreground">Recibo de Pagamento Confirmado</p>
+                    <h3 className="text-xl font-black mt-2" style={{ color: receiptPrimaryColor }}>
+                      R$ 350,00
+                    </h3>
+                  </div>
+
+                  <hr className="my-4 border-t border-border border-dashed" />
+
+                  {/* Mock Details */}
+                  <div className="space-y-3">
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider" style={{ color: receiptAccentColor }}>Detalhamento</p>
+                    
+                    <div className="grid grid-cols-2 gap-2 text-xs bg-muted/30 p-3 rounded-lg">
+                      <div>
+                        <span className="text-[9px] text-muted-foreground block font-semibold uppercase tracking-wider">Cliente</span>
+                        <span className="font-semibold text-foreground">João da Silva</span>
+                      </div>
+                      <div>
+                        <span className="text-[9px] text-muted-foreground block font-semibold uppercase tracking-wider">Forma</span>
+                        <span className="font-semibold text-foreground">Pix</span>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-[9px] text-muted-foreground block font-semibold uppercase tracking-wider">Emissão</span>
+                        <span className="font-semibold text-foreground">02/07/2026 às 14:37</span>
+                      </div>
+                    </div>
+
+                    <div className="bg-muted/30 p-3 rounded-lg text-xs">
+                      <span className="text-[9px] text-muted-foreground block font-semibold uppercase tracking-wider">Descrição do Serviço</span>
+                      <span className="font-medium text-foreground">Consultoria Financeira</span>
+                    </div>
+
+                    {/* Mock Corporate */}
+                    {(receiptCnpj || receiptPhone || receiptEmail || receiptWebsite || receiptAddress) && (
+                      <div className="bg-muted/30 p-3 rounded-lg text-[10px] space-y-1 border border-dashed">
+                        <span className="text-[9px] text-muted-foreground block font-semibold uppercase tracking-wider">Emissor</span>
+                        {receiptCnpj && <p className="text-foreground"><span className="text-muted-foreground">CNPJ:</span> {receiptCnpj}</p>}
+                        {receiptPhone && <p className="text-foreground"><span className="text-muted-foreground">Tel:</span> {receiptPhone}</p>}
+                        {receiptEmail && <p className="text-foreground"><span className="text-muted-foreground">E-mail:</span> {receiptEmail}</p>}
+                        {receiptWebsite && <p className="text-foreground"><span className="text-muted-foreground">Site:</span> {receiptWebsite}</p>}
+                        {receiptAddress && <p className="text-foreground"><span className="text-muted-foreground">Endereço:</span> {receiptAddress}</p>}
+                      </div>
+                    )}
+                  </div>
+
+                  <hr className="my-4 border-t border-border" />
+
+                  {/* Mock Footer */}
+                  <div className="text-center text-[10px]">
+                    <p className="text-muted-foreground whitespace-pre-line leading-relaxed">
+                      {receiptFooterMessage || "Obrigado pela preferência! Em caso de dúvidas entre em contato conosco."}
+                    </p>
+                    <p className="text-[8px] text-muted-foreground/60 mt-1.5">
+                      Chave Autenticidade: 5f4688cd-81c5-4783-af73-0f537d4ecc05
+                    </p>
+                  </div>
+                </div>
+
+                {/* WhatsApp Message Bubble Mock */}
+                <div className="border rounded-2xl bg-[#e5ddd5]/45 dark:bg-[#0b141a]/45 p-4 text-xs">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block mb-2">Mensagem WhatsApp</span>
+                  <div className="bg-white dark:bg-[#202c33] rounded-2xl rounded-tl-none p-3 text-foreground shadow-soft whitespace-pre-line leading-relaxed max-w-[280px]">
+                    {(() => {
+                      let template = receiptCustomMessage || "Olá {{cliente_nome}}!\n\nRecebemos seu pagamento com sucesso.\n\nSegue abaixo seu recibo.\n\nMuito obrigado pela confiança!";
+                      template = template.replace(/\{\{cliente_nome\}\}/g, "João da Silva");
+                      template = template.replace(/\{\{valor\}\}/g, "R$ 350,00");
+                      template = template.replace(/\{\{descricao\}\}/g, "Consultoria Financeira");
+                      template = template.replace(/\{\{data\}\}/g, "02/07/2026");
+                      template = template.replace(/\{\{hora\}\}/g, "14:37");
+                      template = template.replace(/\{\{empresa\}\}/g, receiptTradeName || receiptCompanyName || "Sua Empresa");
+
+                      return `${template}\n\n━━━━━━━━━━━━━━━━━━\n\n🧾 *DETALHES DO RECIBO*\n\nRecibo: *REC-2026-000001*\nCliente: *João da Silva*\nDescrição: *Consultoria Financeira*\nValor: *R$ 350,00*\nData/Hora: *02/07/2026 às 14:37*\n\nVisualizar completo:\nhttps://recebifypay.site/recibo/uuid\n\n━━━━━━━━━━━━━━━━━━\n\n${receiptFooterMessage || "Obrigado pela preferência!"}\n\nEste recibo foi gerado automaticamente pelo Recebify Pay.`;
+                    })()}
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+
+            {/* Save Button */}
+            <div className="mt-6 flex justify-end">
+              <Button
+                disabled={!isBusiness || savingReceiptSettings || uploadingLogo}
+                onClick={handleSaveReceiptSettings}
+                className="gradient-primary text-primary-foreground shadow-soft"
+              >
+                {savingReceiptSettings ? "Salvando..." : "Salvar Configurações do Recibo"}
+              </Button>
+            </div>
+
+          </div>
+
+          {!isBusiness && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/20 backdrop-blur-xs p-6 text-center">
+              <div className="rounded-full bg-primary/10 p-3 text-primary mb-3">
+                <Lock className="h-6 w-6" />
+              </div>
+              <h3 className="font-display text-base font-semibold">Personalização de Recibos Bloqueada</h3>
+              <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
+                Apenas clientes no plano Business podem personalizar logotipo, dados corporativos, cores e rodapé de recibos.
               </p>
               <Button onClick={() => navigate({ to: "/planos" })} className="gradient-primary text-primary-foreground font-semibold shadow-soft">
                 Fazer Upgrade para Business

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { DashboardHeader } from "@/components/dashboard/Header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { sendWhatsAppServerFn } from "@/lib/whatsapp";
 import { canAccessFeatureClient } from "@/lib/gating";
+import { confirmPaymentServerFn, generateAndSendReceiptServerFn } from "@/lib/receipts";
 
 export const Route = createFileRoute("/dashboard/clientes")({
   component: ClientesPage,
@@ -42,6 +43,12 @@ type ChargeWithClient = {
     phone: string;
     email: string;
   } | null;
+  receipts?: {
+    id: string;
+    receipt_number: string;
+    status: string;
+    sent_at: string | null;
+  }[];
 };
 
 function ClientesPage() {
@@ -59,7 +66,10 @@ function ClientesPage() {
   const [recurringTemplates, setRecurringTemplates] = useState<Record<string, { amount: number; due_day: number; status: string }>>({});
 
   const sendWhatsApp = useServerFn(sendWhatsAppServerFn);
+  const confirmPayment = useServerFn(confirmPaymentServerFn);
+  const generateAndSendReceipt = useServerFn(generateAndSendReceiptServerFn);
   const [billingClientId, setBillingClientId] = useState<string | null>(null);
+  const [sendingReceiptId, setSendingReceiptId] = useState<string | null>(null);
   
   const [form, setForm] = useState({
     name: "",
@@ -108,7 +118,7 @@ function ClientesPage() {
         .neq("status", "cancelled")
         .neq("status", "overdue");
 
-      // 2. Load the charges joined with their clients
+      // 2. Load the charges joined with their clients and receipts
       const { data, error } = await supabase
         .from("charges")
         .select(`
@@ -127,6 +137,12 @@ function ClientesPage() {
             name,
             phone,
             email
+          ),
+          receipts (
+            id,
+            receipt_number,
+            status,
+            sent_at
           )
         `)
         .eq("user_id", userId)
@@ -307,7 +323,7 @@ function ClientesPage() {
 
       // 2. Create the charge linked to the client
       const isPaidStatus = form.status === "paid";
-      const { error: chargeErr } = await supabase
+      const { data: newCharge, error: chargeErr } = await supabase
         .from("charges")
         .insert({
           user_id: userId,
@@ -316,9 +332,18 @@ function ClientesPage() {
           status: form.status,
           due_date: form.due_date,
           paid_at: isPaidStatus ? new Date().toISOString() : null,
-        });
+        })
+        .select("id")
+        .single();
 
       if (chargeErr) throw chargeErr;
+
+      // Trigger automatic receipt logic if payment is already paid
+      if (isPaidStatus && newCharge) {
+        await confirmPayment({ data: { chargeId: newCharge.id } }).catch((err) =>
+          console.error("Auto-receipt creation error:", err)
+        );
+      }
 
       // 3. Save tags (Pro)
       if (hasTagsAccess && form.tags.trim()) {
@@ -505,6 +530,13 @@ function ClientesPage() {
 
       if (chargeErr) throw chargeErr;
 
+      // Trigger automatic receipt logic if payment status transitioned to paid
+      if (isPaidStatus && editingCharge.status !== "paid") {
+        await confirmPayment({ data: { chargeId: editingCharge.id } }).catch((err) =>
+          console.error("Auto-receipt update error:", err)
+        );
+      }
+
       if (isPaidStatus && editingCharge.status !== "paid") {
         const hasAnyPaidBefore = charges.some((c) => c.status === "paid" && c.id !== editingCharge.id);
         if (!hasAnyPaidBefore) {
@@ -577,16 +609,8 @@ function ClientesPage() {
     if (!userId) return;
     toast.loading("Registrando pagamento...", { id: "paid-action" });
     try {
-      const { error } = await supabase
-        .from("charges")
-        .update({ 
-          status: "paid",
-          paid_at: new Date().toISOString()
-        })
-        .eq("id", charge.id)
-        .eq("user_id", userId);
-
-      if (error) throw error;
+      const res = await confirmPayment({ data: { chargeId: charge.id } }) as any;
+      if (!res.success) throw new Error(res.error || "Erro ao registrar pagamento.");
 
       const hasAnyPaidBefore = charges.some((c) => c.status === "paid" && c.id !== charge.id);
       if (!hasAnyPaidBefore) {
@@ -604,6 +628,28 @@ function ClientesPage() {
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || "Erro ao registrar pagamento.", { id: "paid-action" });
+    }
+  };
+
+  const handleSendReceipt = async (charge: ChargeWithClient) => {
+    const hasConfirmed = window.confirm(`Deseja gerar e enviar o recibo para o cliente pelo WhatsApp?`);
+    if (!hasConfirmed) return;
+
+    setSendingReceiptId(charge.id);
+    toast.loading("Gerando e enviando recibo...", { id: "send-receipt" });
+    try {
+      const res = await generateAndSendReceipt({ data: { chargeId: charge.id } }) as any;
+      if (res.success) {
+        toast.success("Recibo gerado e enviado com sucesso!", { id: "send-receipt" });
+        load();
+      } else {
+        toast.error(`Falha ao gerar/enviar: ${res.error || "Erro desconhecido"}`, { id: "send-receipt" });
+      }
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Erro ao processar recibo.", { id: "send-receipt" });
+    } finally {
+      setSendingReceiptId(null);
     }
   };
 
@@ -960,7 +1006,62 @@ function ClientesPage() {
                     <TableCell className="text-muted-foreground">{formatDate(c.due_date)}</TableCell>
                     <TableCell className="text-right">
                       {c.status === "paid" ? (
-                        <span className="text-xs font-semibold text-emerald-600 mr-2 bg-emerald-500/10 px-2.5 py-1 rounded-md">Paga</span>
+                        <div className="inline-flex items-center gap-1.5 mr-2">
+                          <span className="text-xs font-semibold text-emerald-600 bg-emerald-500/10 px-2.5 py-1 rounded-md">Paga</span>
+                          {(() => {
+                            const receipt = (c as any).receipts?.[0];
+                            const isSent = receipt?.status === "sent";
+                            const userPlan = profile?.plan || "starter";
+                            
+                            if (userPlan === "starter") {
+                              if (!receipt || !isSent) {
+                                return (
+                                  <Button
+                                    size="sm"
+                                    className="h-8 gradient-primary text-primary-foreground text-xs font-medium cursor-pointer inline-flex items-center gap-1"
+                                    onClick={() => handleSendReceipt(c)}
+                                    disabled={sendingReceiptId === c.id}
+                                  >
+                                    <Send className="h-3 w-3" />
+                                    {sendingReceiptId === c.id ? "Enviando..." : "Enviar recibo"}
+                                  </Button>
+                                );
+                              } else {
+                                return (
+                                  <Button
+                                    asChild
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 border-primary/40 text-primary hover:bg-primary/10 text-xs font-medium cursor-pointer"
+                                  >
+                                    <Link to="/dashboard/recibos/$receiptId" params={{ receiptId: receipt.id }}>
+                                      Recibo Enviado
+                                    </Link>
+                                  </Button>
+                                );
+                              }
+                            } else {
+                              if (receipt) {
+                                return (
+                                  <Button
+                                    asChild
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 border-primary/40 text-primary hover:bg-primary/10 text-xs font-medium cursor-pointer"
+                                  >
+                                    <Link to="/dashboard/recibos/$receiptId" params={{ receiptId: receipt.id }}>
+                                      Recibo {isSent ? "Enviado" : "Pendente"}
+                                    </Link>
+                                  </Button>
+                                );
+                              } else {
+                                return (
+                                  <span className="text-[10px] text-muted-foreground italic">Processando...</span>
+                                );
+                              }
+                            }
+                          })()}
+                        </div>
                       ) : c.status === "cancelled" || c.status === "canceled" ? (
                         <span className="text-xs font-semibold text-slate-500 mr-2 bg-slate-500/10 px-2.5 py-1 rounded-md">Cancelada</span>
                       ) : (

@@ -21,6 +21,7 @@ export const PLANS: PlanDefinition[] = [
       "Cadastro de clientes e cobranças",
       "Geração de PIX incluída",
       "Acompanhamento de recebimentos",
+      "Emissão manual de recibos",
       "Dashboard financeiro básico"
     ]
   },
@@ -32,6 +33,7 @@ export const PLANS: PlanDefinition[] = [
     highlight: true,
     features: [
       "Tudo do plano Starter",
+      "Recibos enviados automaticamente",
       "Envio de lembretes automáticos",
       "Templates de mensagens personalizados",
       "Tags de clientes para organização",
@@ -46,6 +48,7 @@ export const PLANS: PlanDefinition[] = [
     desc: "Para times e operações maiores que precisam de controle total.",
     features: [
       "Tudo do plano Pro",
+      "Personalização futura de recibos",
       "Cobranças recorrentes automáticas",
       "Múltiplas conexões de WhatsApp",
       "Sistema de equipe (Owner/Admin/Staff)",

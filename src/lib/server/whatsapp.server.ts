@@ -271,6 +271,128 @@ export async function sendWhatsAppMessage(
   }
 }
 
+export async function sendWhatsAppReceiptMessage(
+  userId: string,
+  rawPhone: string,
+  message: string,
+  clientId?: string
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  let validatedPhone: string;
+  try {
+    validatedPhone = validateBrazilianPhone(rawPhone);
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+
+  const finalMessage = message;
+  let finalClientId = clientId;
+
+  if (clientId) {
+    const { data: clientCheck } = await supabaseAdmin
+      .from("users_clients")
+      .select("id")
+      .eq("id", clientId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    
+    if (!clientCheck) {
+      finalClientId = undefined;
+    }
+  }
+
+  // --- 2. Rate Limit Checks ---
+  // Check duplicate message to the same phone in the last 10 seconds
+  const { data: recentDup } = await supabaseAdmin
+    .from("whatsapp_message_logs")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("phone", validatedPhone)
+    .gt("created_at", new Date(Date.now() - 10000).toISOString())
+    .limit(1);
+
+  if (recentDup && recentDup.length > 0) {
+    await logMessage(userId, validatedPhone, finalMessage, "rate_limited", "Duplicate message within 10 seconds", finalClientId);
+    return { success: false, error: "Limite de envio: mensagem duplicada nos últimos 10 segundos." };
+  }
+
+  // Check burst rate limit per user (max 30 messages in the last 60 seconds)
+  const { count } = await supabaseAdmin
+    .from("whatsapp_message_logs")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .gt("created_at", new Date(Date.now() - 60000).toISOString());
+
+  const MAX_MESSAGES_PER_MINUTE = 30;
+  if (count !== null && count >= MAX_MESSAGES_PER_MINUTE) {
+    await logMessage(userId, validatedPhone, finalMessage, "rate_limited", "Burst limit exceeded (30 msgs/min)", finalClientId);
+    return { success: false, error: "Limite de taxa atingido. Máximo de 30 mensagens por minuto." };
+  }
+
+  // --- 3. Enforce Connection Check & Load Evolution API ---
+  const apiUrl = process.env.EVOLUTION_API_URL;
+  const apiKey = process.env.EVOLUTION_API_KEY;
+
+  if (!apiUrl || !apiKey) {
+    const errorMsg = "Serviço de WhatsApp não configurado no servidor.";
+    console.error("Evolution API Missing Env Variables:", { apiUrl, hasKey: !!apiKey });
+    await logMessage(userId, validatedPhone, finalMessage, "failed", errorMsg, finalClientId);
+    return { success: false, error: errorMsg };
+  }
+
+  // Enforce individual instance name based on userId
+  const instance = `recebify_${userId.replace(/-/g, "_")}`;
+
+  try {
+    const { data: conn } = await supabaseAdmin
+      .from("whatsapp_connections")
+      .select("status")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (!conn || conn.status !== "connected") {
+      const errorMsg = "WhatsApp não conectado. Por favor, conecte seu WhatsApp nas Configurações antes de enviar recibos.";
+      await logMessage(userId, validatedPhone, finalMessage, "failed", errorMsg, finalClientId);
+      return { success: false, error: errorMsg };
+    }
+  } catch (err: any) {
+    console.error("Failed to check WhatsApp connection status:", err);
+    await logMessage(userId, validatedPhone, finalMessage, "failed", "Erro ao verificar status do WhatsApp", finalClientId);
+    return { success: false, error: "Erro de rede ao validar conexão do WhatsApp." };
+  }
+
+  // --- 4. Call API ---
+  try {
+    const response = await fetch(`${apiUrl}/message/sendText/${instance}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": apiKey
+      },
+      body: JSON.stringify({
+        number: validatedPhone,
+        text: finalMessage
+      })
+    });
+
+    if (!response.ok) {
+      const responseText = await response.text();
+      const errorDetail = `Status ${response.status}: ${responseText}`;
+      await logMessage(userId, validatedPhone, finalMessage, "failed", errorDetail, finalClientId);
+      return { success: false, error: `Falha no envio da Evolution API (${response.status})` };
+    }
+
+    const data = await response.json();
+    const messageId = data?.key?.id || data?.messageId;
+
+    await logMessage(userId, validatedPhone, finalMessage, "sent", undefined, finalClientId, messageId);
+    return { success: true, messageId };
+  } catch (err: any) {
+    console.error("Evolution API Exception:", err);
+    await logMessage(userId, validatedPhone, finalMessage, "failed", err.message || "Unknown error", finalClientId);
+    return { success: false, error: "Erro de rede ao conectar à API de WhatsApp." };
+  }
+}
+
 async function logMessage(
   userId: string,
   phone: string,
