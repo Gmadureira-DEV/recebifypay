@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { getPublicReceiptServerFn } from "@/lib/receipts";
 import { Card } from "@/components/ui/card";
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/recibo/$receiptId")({
 function PublicReceiptPage() {
   const { receiptId } = Route.useParams();
   const getReceipt = useServerFn(getPublicReceiptServerFn);
+  const { user } = useAuth();
 
   const [receiptData, setReceiptData] = useState<any>(null);
   const [emitterName, setEmitterName] = useState<string>("");
@@ -72,7 +74,7 @@ function PublicReceiptPage() {
             {error || "Este link de recibo é inválido ou foi removido pelo emissor."}
           </p>
           <Button asChild className="mt-6 gradient-primary text-white font-bold w-full">
-            <Link to="/">Voltar ao início</Link>
+            <Link to={user ? "/dashboard/recibos" : "/"}>Voltar ao início</Link>
           </Button>
         </Card>
       </div>
@@ -105,7 +107,7 @@ function PublicReceiptPage() {
       {/* Action Header - hidden when printing */}
       <div className="mx-auto max-w-xl mb-6 flex justify-between items-center print:hidden">
         <Link
-          to="/"
+          to={user ? "/dashboard/recibos" : "/"}
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-semibold transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5" />

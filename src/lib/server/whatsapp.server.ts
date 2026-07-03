@@ -419,7 +419,8 @@ async function logMessage(
 }
 
 export async function getWhatsAppInstanceStatus(
-  userId: string
+  userId: string,
+  preventQr: boolean = false
 ): Promise<{ status: "connected" | "disconnected" | "connecting"; qrcode?: string; error?: string }> {
   const apiUrl = process.env.EVOLUTION_API_URL;
   const apiKey = process.env.EVOLUTION_API_KEY;
@@ -442,6 +443,7 @@ export async function getWhatsAppInstanceStatus(
       headers: { "apikey": apiKey }
     });
 
+    let stateData: any = null;
     if (stateRes.status === 404) {
       // Instance does not exist, let's create it
       console.log(`[WhatsApp Server] Creating instance for tenant ${userId}: ${instanceName}`);
@@ -463,18 +465,34 @@ export async function getWhatsAppInstanceStatus(
         return { status: "disconnected", error: `Failed to create instance: ${txt}` };
       }
     } else if (stateRes.ok) {
-      const stateData = await stateRes.json();
-      const state = stateData?.instance?.state || stateData?.state;
-      
-      if (state === "open" || state === "CONNECTED") {
-        await updateWhatsAppConnectionStatus(userId, instanceName, "connected");
-        return { status: "connected" };
+      stateData = await stateRes.json().catch(() => null);
+      if (stateData) {
+        const state = stateData?.instance?.state || stateData?.state;
+        
+        if (state === "open" || state === "CONNECTED") {
+          await updateWhatsAppConnectionStatus(userId, instanceName, "connected");
+          return { status: "connected" };
+        }
+        // Se estiver no estado connecting/CONNECTING, registramos no banco, mas não abortamos aqui.
+        // Permitimos que tente obter o QR Code para pareamento.
+        if (state === "connecting" || state === "CONNECTING") {
+          await updateWhatsAppConnectionStatus(userId, instanceName, "connecting");
+        }
       }
-      // Se estiver no estado connecting/CONNECTING, registramos no banco, mas não abortamos aqui.
-      // Permitimos que tente obter o QR Code para pareamento.
-      if (state === "connecting" || state === "CONNECTING") {
-        await updateWhatsAppConnectionStatus(userId, instanceName, "connecting");
+    }
+
+    // If we only want to check state without generating QR, return now
+    if (preventQr) {
+      let finalStatus: "connected" | "disconnected" | "connecting" = "disconnected";
+      if (stateData) {
+        const state = stateData?.instance?.state || stateData?.state;
+        if (state === "open" || state === "CONNECTED") {
+          finalStatus = "connected";
+        } else if (state === "connecting" || state === "CONNECTING") {
+          finalStatus = "connecting";
+        }
       }
+      return { status: finalStatus };
     }
 
     // 2. If disconnected, check database cache to prevent rapid API calls
@@ -654,4 +672,208 @@ export async function connectWhatsApp(userId: string): Promise<{ qrcode: string;
     return { qrcode: "", error: res.error };
   }
   return { qrcode: res.qrcode || "" };
+}
+
+export function normalizeToE164(phone: string): string {
+  let cleaned = phone.replace(/\D/g, "");
+
+  // If the number has 10 or 11 digits (Brazilian local number with DDD), prepend "55" (Brazil DDI)
+  if (cleaned.length === 10 || cleaned.length === 11) {
+    cleaned = "55" + cleaned;
+  }
+
+  // If it's a Brazilian number (starts with 55), perform additional checks
+  if (cleaned.startsWith("55")) {
+    const ddd = parseInt(cleaned.substring(2, 4), 10);
+    if (ddd < 11 || ddd > 99) {
+      throw new Error("DDD informado inválido.");
+    }
+    // Brazilian numbers must have 12 or 13 digits (with or without the 9th digit)
+    if (cleaned.length < 12 || cleaned.length > 13) {
+      throw new Error("Número de telefone inválido para o Brasil. Deve ter o formato DDD + número (ex: 11999998888).");
+    }
+  } else {
+    // International E.164 length check (usually 10 to 15 digits)
+    if (cleaned.length < 10 || cleaned.length > 15) {
+      throw new Error("Número de telefone inválido. O formato deve ser E.164 internacional.");
+    }
+  }
+
+  return cleaned;
+}
+
+export async function checkEvolutionApiSupportsPairing(apiUrl: string): Promise<boolean> {
+  try {
+    const res = await fetch(apiUrl, { method: "GET" });
+    if (!res.ok) return false;
+    const data = await res.json();
+    const version = data?.version;
+    if (!version) return false;
+
+    const cleanedVersion = version.replace(/^v/i, "");
+    const parts = cleanedVersion.split(".");
+    const major = parseInt(parts[0], 10);
+    const minor = parseInt(parts[1], 10);
+
+    if (isNaN(major)) return false;
+
+    if (major >= 2) return true;
+    if (major === 1 && minor >= 5) return true;
+    return false;
+  } catch (err) {
+    console.error("[WhatsApp Server] Error checking Evolution API version:", err);
+    return false;
+  }
+}
+
+async function getQrCodeFallback(userId: string, instanceName: string): Promise<{ success: boolean; fallbackToQr: boolean; qrcode?: string; error?: string }> {
+  const apiUrl = process.env.EVOLUTION_API_URL;
+  const apiKey = process.env.EVOLUTION_API_KEY;
+  if (!apiUrl || !apiKey) {
+    return { success: false, fallbackToQr: true, error: "WhatsApp API is not configured on the server." };
+  }
+
+  try {
+    const connectRes = await fetch(`${apiUrl}/instance/connect/${instanceName}`, {
+      method: "GET",
+      headers: { "apikey": apiKey }
+    });
+
+    if (!connectRes.ok) {
+      const txt = await connectRes.text();
+      return { success: false, fallbackToQr: true, error: `Falha ao obter QR Code de fallback: ${txt}` };
+    }
+
+    const connectData = await connectRes.json();
+    let qrCodeBase64 = "";
+    if (typeof connectData === "string" && connectData.startsWith("data:image")) {
+      qrCodeBase64 = connectData;
+    } else if (connectData?.base64) {
+      qrCodeBase64 = connectData.base64;
+    } else if (connectData?.code) {
+      qrCodeBase64 = connectData.code;
+    }
+
+    const cachePayload = JSON.stringify({
+      qrcode: qrCodeBase64,
+      expiresAt: Date.now() + 40000
+    });
+
+    await updateWhatsAppConnectionStatus(userId, instanceName, "disconnected", cachePayload);
+    return { success: true, fallbackToQr: true, qrcode: qrCodeBase64 };
+  } catch (err: any) {
+    return { success: false, fallbackToQr: true, error: `Erro ao obter QR Code de fallback: ${err.message}` };
+  }
+}
+
+export async function requestWhatsAppPairingCode(
+  userId: string,
+  rawPhone: string
+): Promise<{ success: boolean; pairingCode?: string; qrcode?: string; fallbackToQr?: boolean; error?: string }> {
+  const apiUrl = process.env.EVOLUTION_API_URL;
+  const apiKey = process.env.EVOLUTION_API_KEY;
+  if (!apiUrl || !apiKey) {
+    return { success: false, error: "WhatsApp API is not configured on the server." };
+  }
+
+  // 1. Validate & normalize phone
+  let normalizedPhone: string;
+  try {
+    normalizedPhone = normalizeToE164(rawPhone);
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+
+  // 2. Verify feature access
+  const hasFeature = await canAccessFeatureServer(userId, "connect_whatsapp");
+  if (!hasFeature) {
+    return { success: false, error: "Plano não permite conectar WhatsApp." };
+  }
+
+  const instanceName = `recebify_${userId.replace(/-/g, "_")}`;
+
+  try {
+    // 3. Check connection state first (impedir conexão duplicada)
+    const stateRes = await fetch(`${apiUrl}/instance/connectionState/${instanceName}`, {
+      method: "GET",
+      headers: { "apikey": apiKey }
+    });
+
+    let isConnected = false;
+    if (stateRes.status === 404) {
+      // Create instance
+      const createRes = await fetch(`${apiUrl}/instance/create`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": apiKey
+        },
+        body: JSON.stringify({
+          instanceName,
+          integration: "WHATSAPP-BAILEYS",
+          qrcode: true
+        })
+      });
+      if (!createRes.ok) {
+        const txt = await createRes.text();
+        return { success: false, error: `Falha ao criar instância: ${txt}` };
+      }
+    } else if (stateRes.ok) {
+      const stateData = await stateRes.json().catch(() => ({}));
+      const state = stateData?.instance?.state || stateData?.state;
+      if (state === "open" || state === "CONNECTED") {
+        isConnected = true;
+      }
+    }
+
+    if (isConnected) {
+      await updateWhatsAppConnectionStatus(userId, instanceName, "connected");
+      return { success: false, error: "WhatsApp já está conectado nesta sessão. Desconecte a conexão atual antes de tentar conectar novamente." };
+    }
+
+    // 4. Detect if Evolution API supports pairing code
+    const supportsPairing = await checkEvolutionApiSupportsPairing(apiUrl);
+    if (!supportsPairing) {
+      console.warn(`[WhatsApp Server] Evolution API version does not support pairing code. Falling back to QR code.`);
+      const fallback = await getQrCodeFallback(userId, instanceName);
+      return { success: false, fallbackToQr: true, qrcode: fallback.qrcode, error: fallback.error };
+    }
+
+    // 5. Request Pairing Code
+    console.log(`[WhatsApp Server] Requesting pairing code for tenant ${userId} with phone ${normalizedPhone}`);
+    const connectRes = await fetch(`${apiUrl}/instance/connect/${instanceName}?number=${normalizedPhone}`, {
+      method: "GET",
+      headers: { "apikey": apiKey }
+    });
+
+    if (!connectRes.ok) {
+      const txt = await connectRes.text();
+      console.warn(`[WhatsApp Server] Connect with pairing code failed: ${txt}. Falling back to QR code.`);
+      const fallback = await getQrCodeFallback(userId, instanceName);
+      return { success: false, fallbackToQr: true, qrcode: fallback.qrcode, error: fallback.error };
+    }
+
+    const connectData = await connectRes.json();
+    if (connectData && connectData.pairingCode) {
+      // Update database status and phone but do NOT store the pairing code itself in the DB
+      await supabaseAdmin
+        .from("whatsapp_connections")
+        .update({
+          status: "disconnected",
+          phone_number: normalizedPhone,
+          phone: normalizedPhone,
+          token: null // Clear any cached QR code
+        } as any)
+        .eq("user_id", userId);
+
+      return { success: true, pairingCode: connectData.pairingCode };
+    } else {
+      console.warn(`[WhatsApp Server] Connect response did not return pairingCode. Falling back to QR code.`);
+      const fallback = await getQrCodeFallback(userId, instanceName);
+      return { success: false, fallbackToQr: true, qrcode: fallback.qrcode, error: fallback.error };
+    }
+  } catch (err: any) {
+    console.error(`Error in requestWhatsAppPairingCode:`, err);
+    return { success: false, error: `Erro na Evolution API: ${err.message}` };
+  }
 }

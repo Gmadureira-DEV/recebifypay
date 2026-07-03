@@ -26,7 +26,7 @@ import {
 } from "@/lib/company";
 import { getReceiptSettingsServerFn, saveReceiptSettingsServerFn } from "@/lib/receipts";
 import { canAccessFeatureClient } from "@/lib/gating";
-import { getWhatsAppStatusFn, disconnectWhatsAppFn } from "@/lib/whatsapp";
+import { getWhatsAppStatusFn, disconnectWhatsAppFn, requestWhatsAppPairingCodeFn } from "@/lib/whatsapp";
 import { trackSettingsViewed } from "@/lib/pixel";
 
 export const Route = createFileRoute("/dashboard/configuracoes")({
@@ -66,21 +66,43 @@ function ConfigPage() {
   const [whatsappError, setWhatsappError] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
 
+  // New states for pairing code
+  const [isPairingMode, setIsPairingMode] = useState(false);
+  const [pairingPhone, setPairingPhone] = useState("");
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
+  const [requestingPairing, setRequestingPairing] = useState(false);
+  const [showQrFirst, setShowQrFirst] = useState(false);
+
   const getWhatsAppStatus = useServerFn(getWhatsAppStatusFn);
   const disconnectWhatsApp = useServerFn(disconnectWhatsAppFn);
+  const requestWhatsAppPairingCode = useServerFn(requestWhatsAppPairingCodeFn);
 
   // Poll status when modal is open and not connected
   useEffect(() => {
     if (!whatsappModalOpen || whatsappStatus === "connected" || disconnecting) return;
 
     let active = true;
+    const startTime = Date.now();
+    const TIMEOUT_MS = 120000; // 2 minutes
+
     const fetchStatus = async () => {
+      // Check timeout
+      if (Date.now() - startTime >= TIMEOUT_MS) {
+        if (active) {
+          setWhatsappError("Tempo limite de conexão atingido (2 minutos). Por favor, tente novamente.");
+          setPairingCode(null);
+        }
+        cleanup();
+        return;
+      }
+
       try {
-        const res = await getWhatsAppStatus();
+        const res = await getWhatsAppStatus({ preventQr: isPairingMode });
         if (!active) return;
         
         if (res.error) {
           setWhatsappError(res.error);
+          cleanup();
           return;
         }
 
@@ -88,7 +110,9 @@ function ConfigPage() {
         if (res.status === "connected") {
           setWhatsappQr(null);
           setWhatsappError(null);
+          setPairingCode(null);
           refreshProfile(); // refresh local profile state to show connected on settings card
+          cleanup();
         } else {
           if (res.qrcode) {
             setWhatsappQr(res.qrcode);
@@ -98,17 +122,20 @@ function ConfigPage() {
       } catch (err: any) {
         if (!active) return;
         setWhatsappError(err.message || "Erro de conexão com o servidor.");
+        cleanup();
       }
     };
 
     fetchStatus();
     const interval = setInterval(fetchStatus, 3000);
 
-    return () => {
+    const cleanup = () => {
       active = false;
       clearInterval(interval);
     };
-  }, [whatsappModalOpen, whatsappStatus, disconnecting]);
+
+    return cleanup;
+  }, [whatsappModalOpen, whatsappStatus, disconnecting, isPairingMode]);
 
   useEffect(() => {
     if (whatsappStatus === "connected") {
@@ -140,6 +167,35 @@ function ConfigPage() {
     } finally {
       setDisconnecting(false);
       setWhatsappLoading(false);
+    }
+  };
+
+  const handleGeneratePairingCode = async () => {
+    if (!pairingPhone.trim()) return;
+    
+    setRequestingPairing(true);
+    setWhatsappError(null);
+    try {
+      const res = await requestWhatsAppPairingCode({ data: { phone: pairingPhone.trim() } });
+      if (res.error) {
+        if (res.fallbackToQr) {
+          toast.warning("Código de Pareamento não suportado pelo servidor. Usando QR Code.");
+          setShowQrFirst(true);
+          setIsPairingMode(false);
+          if (res.qrcode) {
+            setWhatsappQr(res.qrcode);
+          }
+        } else {
+          setWhatsappError(res.error);
+        }
+      } else if (res.pairingCode) {
+        setPairingCode(res.pairingCode);
+        toast.success("Código de Pareamento gerado com sucesso!");
+      }
+    } catch (err: any) {
+      setWhatsappError(err.message || "Erro de rede ao solicitar código de pareamento.");
+    } finally {
+      setRequestingPairing(false);
     }
   };
 
@@ -1256,6 +1312,10 @@ function ConfigPage() {
           // Clean states when modal closes
           setWhatsappQr(null);
           setWhatsappError(null);
+          setPairingCode(null);
+          setIsPairingMode(false);
+          setRequestingPairing(false);
+          setShowQrFirst(false);
         }
       }}>
         <DialogContent className="sm:max-w-[450px]">
@@ -1302,31 +1362,164 @@ function ConfigPage() {
                 <p className="text-xs text-muted-foreground">Aguarde enquanto autenticamos o aparelho.</p>
               </div>
             ) : (
-              <div className="space-y-4 w-full">
-                <div className="text-xs text-muted-foreground px-2">
-                  Abra o WhatsApp no seu celular, vá em <strong>Aparelhos conectados</strong> &gt; <strong>Conectar um aparelho</strong> e aponte a câmera para o QR Code abaixo.
-                </div>
-
+              <div className="space-y-4 w-full text-left px-1">
                 {whatsappError && (
-                  <div className="p-3 bg-destructive/10 text-destructive text-xs rounded-lg border border-destructive/20 font-medium">
+                  <div className="p-3 bg-destructive/10 text-destructive text-xs rounded-lg border border-destructive/20 font-medium mb-3 text-center">
                     {whatsappError}
                   </div>
                 )}
 
-                <div className="relative mx-auto border rounded-xl p-3 bg-white shadow-soft flex items-center justify-center min-h-[200px] min-w-[200px]">
-                  {whatsappQr ? (
-                    <img src={whatsappQr} alt="WhatsApp QR Code" className="h-[200px] w-[200px] object-contain rounded-md" />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center gap-2 py-8">
-                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                      <span className="text-[10px] text-muted-foreground font-medium">Gerando QR Code...</span>
+                {!isPairingMode && !showQrFirst ? (
+                  <div className="space-y-4 text-center">
+                    <p className="text-xs text-muted-foreground">
+                      Escolha o método de conexão para o seu WhatsApp. O código de pareamento é recomendado caso você esteja usando apenas o seu celular.
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 pt-2">
+                      <Button
+                        onClick={() => {
+                          setIsPairingMode(true);
+                          setPairingPhone(phone || profile?.phone || "");
+                        }}
+                        className="gradient-primary text-white font-bold h-11 flex items-center justify-center gap-2 cursor-pointer shadow-soft text-xs"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        Conectar com Número (Pairing Code)
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setShowQrFirst(true);
+                          setWhatsappError(null);
+                        }}
+                        className="border-border hover:bg-secondary/40 font-medium h-11 flex items-center justify-center gap-2 cursor-pointer text-xs"
+                      >
+                        <QrCode className="h-4 w-4" />
+                        Conectar com QR Code
+                      </Button>
                     </div>
-                  )}
-                </div>
+                  </div>
+                ) : isPairingMode ? (
+                  <div className="space-y-4">
+                    {!pairingCode ? (
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="pairing-phone">Número do WhatsApp (com DDD)</Label>
+                          <Input
+                            id="pairing-phone"
+                            placeholder="Ex: (11) 99999-9999"
+                            value={pairingPhone}
+                            onChange={(e) => setPairingPhone(e.target.value)}
+                            disabled={requestingPairing}
+                          />
+                          <p className="text-[10px] text-muted-foreground">
+                            Digite o número com DDD. Apenas números brasileiros são suportados.
+                          </p>
+                        </div>
+                        <div className="flex gap-2 pt-2">
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setIsPairingMode(false);
+                              setWhatsappError(null);
+                            }}
+                            className="flex-1 text-xs border border-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                            disabled={requestingPairing}
+                          >
+                            Voltar
+                          </Button>
+                          <Button
+                            onClick={handleGeneratePairingCode}
+                            disabled={requestingPairing || !pairingPhone.trim()}
+                            className="gradient-primary text-white font-bold flex-1 shadow-soft text-xs"
+                          >
+                            {requestingPairing ? (
+                              <div className="flex items-center gap-1.5 justify-center">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                Gerando...
+                              </div>
+                            ) : (
+                              "Gerar Código"
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-5 text-center">
+                        <p className="text-xs text-muted-foreground">
+                          Digite o código abaixo no WhatsApp do seu celular:
+                        </p>
+                        
+                        <div className="py-4 px-6 bg-zinc-100 dark:bg-zinc-900 border rounded-2xl max-w-xs mx-auto">
+                          <span className="font-mono text-3xl font-black tracking-[0.2em] text-primary select-all">
+                            {pairingCode}
+                          </span>
+                        </div>
 
-                <p className="text-[10px] text-muted-foreground italic">
-                  O QR code expira e se renova automaticamente a cada 40 segundos para sua segurança.
-                </p>
+                        <div className="text-left text-xs bg-muted/30 p-4 rounded-xl space-y-2 border">
+                          <p className="font-bold text-foreground mb-1 text-[11px] uppercase tracking-wider">Como vincular no seu celular:</p>
+                          <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+                            <li>Abra o <strong>WhatsApp</strong> no celular.</li>
+                            <li>Acesse as <strong>Configurações</strong> &gt; <strong>Aparelhos conectados</strong>.</li>
+                            <li>Toque em <strong>Conectar um aparelho</strong>.</li>
+                            <li>Toque em <strong>Conectar com número de telefone</strong> na parte inferior.</li>
+                            <li>Insira o código de 8 dígitos acima.</li>
+                          </ol>
+                        </div>
+
+                        <div className="pt-2 flex flex-col gap-2">
+                          <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground animate-pulse">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            Aguardando pareamento no celular...
+                          </div>
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setPairingCode(null);
+                              setIsPairingMode(false);
+                              setWhatsappError(null);
+                            }}
+                            className="text-xs text-muted-foreground hover:text-foreground mt-2"
+                          >
+                            Cancelar e Voltar
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-4 w-full text-center">
+                    <div className="text-xs text-muted-foreground px-2">
+                      Abra o WhatsApp no seu celular, vá em <strong>Aparelhos conectados</strong> &gt; <strong>Conectar um aparelho</strong> e aponte a câmera para o QR Code abaixo.
+                    </div>
+
+                    <div className="relative mx-auto border rounded-xl p-3 bg-white shadow-soft flex items-center justify-center min-h-[200px] min-w-[200px]">
+                      {whatsappQr ? (
+                        <img src={whatsappQr} alt="WhatsApp QR Code" className="h-[200px] w-[200px] object-contain rounded-md" />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center gap-2 py-8">
+                          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                          <span className="text-[10px] text-muted-foreground font-medium">Gerando QR Code...</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="text-[10px] text-muted-foreground italic">
+                      O QR code expira e se renova automaticamente a cada 40 segundos para sua segurança.
+                    </p>
+
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setShowQrFirst(false);
+                        setWhatsappQr(null);
+                        setWhatsappError(null);
+                      }}
+                      className="text-xs text-muted-foreground hover:text-foreground w-full"
+                    >
+                      Voltar para opções
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </div>
