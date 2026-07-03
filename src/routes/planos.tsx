@@ -49,6 +49,9 @@ function PlanosPage() {
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const getSubDetails = useServerFn(getSubscriptionDetails);
 
+  const [isReactivating, setIsReactivating] = useState(false);
+  const reactivateSub = useServerFn(reactivateSubscription);
+
   useEffect(() => {
     if (isCancelModalOpen) {
       const loadDetails = async () => {
@@ -177,9 +180,6 @@ function PlanosPage() {
       setIsCancelling(false);
     }
   };
-
-  const [isReactivating, setIsReactivating] = useState(false);
-  const reactivateSub = useServerFn(reactivateSubscription);
 
   const handleReactivateSubscription = async () => {
     setIsReactivating(true);

@@ -32,7 +32,6 @@ type Profile = {
   created_at: string;
   trial_expiration_date: string | null;
   client_count: string | null;
-  is_admin: boolean | null;
 } | null;
 
 type AuthCtx = {
@@ -56,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const queryClient = useQueryClient();
 
-  const loadProfile = async (uid: string) => {
+  const loadProfile = async (uid: string, isRetry = false): Promise<Profile | null> => {
     // Warm up the effective user simulation cache asynchronously
     resolveEffectiveUserId(uid).catch((err) => {
       console.error("Failed to warm up simulation cache", err);
@@ -75,23 +74,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 2. Fetch profiles with all columns
     let { data, error } = await supabase
       .from("profiles")
-      .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count, is_admin")
+      .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count")
       .eq("user_id", uid)
       .maybeSingle();
 
     // Fallback: If data is null due to token expiration / RLS query failure, refresh the session and retry once
-    if (error || !data) {
+    if ((error || !data) && !isRetry) {
       console.warn("[Auth] Profile fetch empty or failed. Refreshing session and retrying...", error);
       const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
       if (!refreshError && refreshData?.session) {
-        const { data: retriedData } = await supabase
-          .from("profiles")
-          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count, is_admin")
-          .eq("user_id", uid)
-          .maybeSingle();
-        if (retriedData) {
-          data = retriedData;
-        }
+        return await loadProfile(uid, true);
       }
     }
 
@@ -111,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             display_name: fallbackName,
             plan: "starter"
           } as never)
-          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count, is_admin")
+          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count")
           .maybeSingle();
         if (!insError && newProfile) {
           updatedProfile = newProfile;
@@ -127,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .from("profiles")
           .update({ plan: pendingPlan } as never)
           .eq("user_id", uid)
-          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count, is_admin")
+          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count")
           .maybeSingle();
         if (newData) {
           updatedProfile = newData;

@@ -43,19 +43,6 @@ function OnboardingPage() {
   const [qrError, setQrError] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState(false);
 
-  // Elegant loading screen while authentication/profile is resolving
-  if (authLoading || (user && !profile)) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-secondary/30">
-        <div className="flex flex-col items-center gap-3">
-          <Logo />
-          <div className="mt-6 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          <p className="text-sm text-muted-foreground animate-pulse">Carregando seu perfil...</p>
-        </div>
-      </div>
-    );
-  }
-
   // Auth gate + skip if already onboarded (using centralized auth context)
   useEffect(() => {
     if (authLoading) return;
@@ -163,6 +150,20 @@ function OnboardingPage() {
       }).catch((err) => console.error("Failed to track WhatsApp connection:", err));
     }
   }, [isConnected]);
+
+  // Elegant loading screen while authentication/profile is resolving
+  // Placed after all hook declarations to satisfy the React Rules of Hooks
+  if (authLoading || (user && !profile)) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-secondary/30">
+        <div className="flex flex-col items-center gap-3">
+          <Logo />
+          <div className="mt-6 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-sm text-muted-foreground animate-pulse">Carregando seu perfil...</p>
+        </div>
+      </div>
+    );
+  }
 
   const persist = async (extra: Record<string, unknown> = {}) => {
     if (!user) return false;
