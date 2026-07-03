@@ -246,7 +246,9 @@ async function executeWhatsAppSend(receiptId: string, userId: string, charge: an
 
     // Build the public link to view the receipt
     const defaultOrigin = process.env.NODE_ENV === "production" ? "https://recebifypay.site" : "http://localhost:3000";
-    const origin = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : defaultOrigin;
+    const origin = (process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production")
+      ? "https://recebifypay.site"
+      : (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : defaultOrigin);
     const publicLink = `${origin}/recibo/${receiptId}`;
 
     const valorStr = Number(receipt.amount).toFixed(2).replace(".", ",");

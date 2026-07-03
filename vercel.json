@@ -1,0 +1,15 @@
+{
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "recebifypay.vercel.app"
+        }
+      ],
+      "destination": "https://recebifypay.site/$1",
+      "permanent": true
+    }
+  ]
+}
