@@ -25,7 +25,7 @@ const STEPS = ["Sobre seu negócio", "Sua chave Pix", "Conectar WhatsApp", "Tudo
 
 function OnboardingPage() {
   const navigate = useNavigate();
-  const { user, loading: authLoading, refreshProfile } = useAuth();
+  const { user, profile, loading: authLoading, refreshProfile } = useAuth();
   const isMobile = useIsMobile();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -43,32 +43,44 @@ function OnboardingPage() {
   const [qrError, setQrError] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState(false);
 
-  // Auth gate + skip if already onboarded
+  // Elegant loading screen while authentication/profile is resolving
+  if (authLoading || (user && !profile)) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-secondary/30">
+        <div className="flex flex-col items-center gap-3">
+          <Logo />
+          <div className="mt-6 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-sm text-muted-foreground animate-pulse">Carregando seu perfil...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Auth gate + skip if already onboarded (using centralized auth context)
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
       navigate({ to: "/login" });
       return;
     }
-    supabase
-      .from("profiles")
-      .select("onboarded, business_name, business_type, clients_range, pix_key_type, pix_key_value")
-      .eq("user_id", user.id)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data?.onboarded) {
-          navigate({ to: "/dashboard" });
-          return;
-        }
-        if (data) {
-          setBusinessName(data.business_name ?? "");
-          setBusinessType(data.business_type ?? "");
-          setClientsRange(data.clients_range ?? "");
-          setPixType(data.pix_key_type ?? "");
-          setPixValue(data.pix_key_value ?? "");
-        }
-      });
-  }, [authLoading, user, navigate]);
+    if (profile) {
+      if (profile.onboarded) {
+        navigate({ to: "/dashboard" });
+        return;
+      }
+      setBusinessName(profile.business_name ?? "");
+      setBusinessType(profile.business_type ?? "");
+      setClientsRange(profile.clients_range ?? "");
+      setPixType(profile.pix_key_type ?? "");
+      setPixValue(profile.pix_key_value ?? "");
+    } else {
+      // Fetch fallback: refresh if profile is null (e.g. trigger lag)
+      const t = setTimeout(() => {
+        refreshProfile();
+      }, 500);
+      return () => clearTimeout(t);
+    }
+  }, [authLoading, user, profile, navigate, refreshProfile]);
 
   // Confetti on final step
   useEffect(() => {

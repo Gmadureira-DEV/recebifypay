@@ -7,8 +7,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useAuth, type PlanType } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useEffect } from "react";
 
 const planLabels: Record<PlanType, string> = {
   starter: "Teste Grátis",
@@ -23,34 +22,12 @@ interface MobileDrawerProps {
 
 export function MobileDrawer({ isOpen, onClose }: MobileDrawerProps) {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, plan, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
-  const [isAdmin, setIsAdmin] = useState(false);
 
   const name = profile?.display_name ?? user?.email?.split("@")[0] ?? "Usuário";
   const email = profile?.email ?? user?.email ?? "";
   const initials = name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
-  const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
-
-  // Check admin role securely client-side
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-    supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id)
-      .eq("role", "admin")
-      .maybeSingle()
-      .then(({ data }) => {
-        if (active && data) {
-          setIsAdmin(true);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [user]);
 
   // Disable body scroll when drawer is open
   useEffect(() => {

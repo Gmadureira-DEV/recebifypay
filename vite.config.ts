@@ -13,6 +13,9 @@ export default defineConfig(({ mode, command }) => {
   envPrefix: ["VITE_"],
   server: {
     port: 3000,
+    watch: {
+      ignored: ['**/.output/**'],
+    },
   },
   plugins: [
     tailwindcss(),

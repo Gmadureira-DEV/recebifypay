@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { resolveEffectiveUserId } from "@/lib/tenant";
+import { useQueryClient } from "@tanstack/react-query";
 
 export type PlanType = "starter" | "pro" | "business";
 
@@ -11,11 +12,14 @@ type Profile = {
   plan: PlanType | null;
   current_plan: string | null;
   business_name: string | null;
+  business_type: string | null;
+  clients_range: string | null;
   phone: string | null;
   pix_key_type: string | null;
   pix_key_value: string | null;
   whatsapp_connected: boolean | null;
   onboarded: boolean | null;
+  onboarded_at: string | null;
   cancel_at_period_end: boolean | null;
   subscription_status: string | null;
   stripe_subscription_id: string | null;
@@ -27,12 +31,16 @@ type Profile = {
   default_message_template: string | null;
   created_at: string;
   trial_expiration_date: string | null;
+  client_count: string | null;
+  is_admin: boolean | null;
 } | null;
 
 type AuthCtx = {
   user: User | null;
   session: Session | null;
   profile: Profile;
+  plan: PlanType;
+  isAdmin: boolean;
   loading: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<Profile | null>;
@@ -44,7 +52,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   const loadProfile = async (uid: string) => {
     // Warm up the effective user simulation cache asynchronously
@@ -52,21 +62,72 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error("Failed to warm up simulation cache", err);
     });
 
-    const { data } = await supabase
+    // 1. Fetch user roles from database to verify admin status
+    const { data: roleData } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", uid)
+      .eq("role", "admin")
+      .maybeSingle();
+
+    setIsAdmin(!!roleData);
+
+    // 2. Fetch profiles with all columns
+    let { data, error } = await supabase
       .from("profiles")
-      .select("display_name, email, plan, current_plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date")
+      .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count, is_admin")
       .eq("user_id", uid)
       .maybeSingle();
 
+    // Fallback: If data is null due to token expiration / RLS query failure, refresh the session and retry once
+    if (error || !data) {
+      console.warn("[Auth] Profile fetch empty or failed. Refreshing session and retrying...", error);
+      const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
+      if (!refreshError && refreshData?.session) {
+        const { data: retriedData } = await supabase
+          .from("profiles")
+          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count, is_admin")
+          .eq("user_id", uid)
+          .maybeSingle();
+        if (retriedData) {
+          data = retriedData;
+        }
+      }
+    }
+
     let updatedProfile = data;
-    if (typeof window !== "undefined") {
+
+    // 3. Auto-insert profile if still missing (helps avoid trigger replication delays on new signups)
+    if (!updatedProfile) {
+      const { data: { session: activeSession } } = await supabase.auth.getSession();
+      const currentUser = activeSession?.user;
+      if (currentUser && currentUser.id === uid) {
+        const fallbackName = currentUser.user_metadata?.display_name || currentUser.user_metadata?.name || currentUser.email?.split("@")[0] || null;
+        const { data: newProfile, error: insError } = await supabase
+          .from("profiles")
+          .insert({
+            user_id: uid,
+            email: currentUser.email ?? null,
+            display_name: fallbackName,
+            plan: "starter"
+          } as never)
+          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count, is_admin")
+          .maybeSingle();
+        if (!insError && newProfile) {
+          updatedProfile = newProfile;
+        }
+      }
+    }
+
+    // 4. Update pending signup plan in localStorage if applicable
+    if (typeof window !== "undefined" && updatedProfile) {
       const pendingPlan = localStorage.getItem("pending_signup_plan");
-      if (pendingPlan && data && data.plan !== pendingPlan) {
+      if (pendingPlan && updatedProfile.plan !== pendingPlan) {
         const { data: newData } = await supabase
           .from("profiles")
           .update({ plan: pendingPlan } as never)
           .eq("user_id", uid)
-          .select("display_name, email, plan, current_plan, business_name, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date")
+          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count, is_admin")
           .maybeSingle();
         if (newData) {
           updatedProfile = newData;
@@ -82,35 +143,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_e, s) => {
-      // CORREÇÃO Bug 2: limpa chaves de simulação do admin ao fazer novo login,
-      // evitando que o dashboard exiba dados de outro usuário simulado anteriormente.
-      if (_e === "SIGNED_IN" && typeof window !== "undefined") {
-        localStorage.removeItem("admin_view_user_id");
-        localStorage.removeItem("admin_view_user_name");
-      }
-      setSession(s);
-      setUser(s?.user ?? null);
-      if (s?.user) {
-        setTimeout(() => loadProfile(s.user.id), 0);
-      } else {
-        setProfile(null);
-      }
-    });
+    let active = true;
 
+    // Load initial session
     supabase.auth.getSession().then(async ({ data: { session: s } }) => {
+      if (!active) return;
       setSession(s);
       setUser(s?.user ?? null);
       if (s?.user) {
-        await loadProfile(s.user.id);
+        try {
+          await loadProfile(s.user.id);
+        } catch (err) {
+          console.error("Initial load profile error:", err);
+        }
       }
       setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
-  }, []);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, s) => {
+      if (!active) return;
+
+      console.log(`[Auth] Event: ${event}, User: ${s?.user?.email}`);
+
+      // Hard clear all query caches on key authentication events
+      if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") && typeof window !== "undefined") {
+        localStorage.removeItem("admin_view_user_id");
+        localStorage.removeItem("admin_view_user_name");
+        queryClient.clear();
+      } else if (event === "SIGNED_OUT") {
+        queryClient.clear();
+      }
+
+      setSession(s);
+      setUser(s?.user ?? null);
+
+      if (s?.user) {
+        setLoading(true);
+        try {
+          await loadProfile(s.user.id);
+        } catch (err) {
+          console.error("Auth change load profile error:", err);
+        } finally {
+          if (active) setLoading(false);
+        }
+      } else {
+        setProfile(null);
+        setIsAdmin(false);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [queryClient]);
 
   // Realtime subscription to profiles table for the current user
   useEffect(() => {
@@ -142,6 +231,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem("admin_view_user_id");
       localStorage.removeItem("admin_view_user_name");
     }
+    queryClient.clear();
     await supabase.auth.signOut();
   };
 
@@ -150,8 +240,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   };
 
+  const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
+
   return (
-    <Ctx.Provider value={{ user, session, profile, loading, signOut, refreshProfile }}>
+    <Ctx.Provider value={{ user, session, profile, plan, isAdmin, loading, signOut, refreshProfile }}>
       {children}
     </Ctx.Provider>
   );

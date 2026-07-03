@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Logo } from "@/components/Logo";
 import {
   LayoutDashboard, Users, Receipt, QrCode, Workflow, MessageCircle,
-  LineChart, Settings, Sparkles, LogOut, CreditCard,
+  LineChart, Settings, Sparkles, LogOut, CreditCard, Shield,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -24,13 +24,12 @@ const planLabels: Record<PlanType, string> = {
 
 export function DashboardSidebar() {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, plan, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
 
   const name = profile?.display_name ?? user?.email?.split("@")[0] ?? "Usuário";
   const email = profile?.email ?? user?.email ?? "";
   const initials = name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
-  const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
 
   const handleLogout = async () => {
     await signOut();
@@ -61,6 +60,21 @@ export function DashboardSidebar() {
             </Link>
           );
         })}
+
+        {/* Secure Admin Menu Link */}
+        {isAdmin && (
+          <Link
+            to="/admin"
+            className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
+              path === "/admin"
+                ? "bg-red-500/10 text-red-600 dark:text-red-400"
+                : "text-red-500/80 hover:bg-red-500/5 hover:text-red-600"
+            }`}
+          >
+            <Shield className={`h-4 w-4 ${path === "/admin" ? "text-red-600 dark:text-red-400" : ""}`} />
+            <span className="flex-1">Admin</span>
+          </Link>
+        )}
       </nav>
       <div className="border-t p-3 space-y-3">
         <Link

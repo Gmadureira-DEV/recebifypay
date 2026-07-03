@@ -99,15 +99,10 @@ function DashboardLayout() {
 
     // Skip onboarding redirect during admin simulation
     if (typeof window !== "undefined" && localStorage.getItem("admin_view_user_id")) return;
-    supabase
-      .from("profiles")
-      .select("onboarded")
-      .eq("user_id", user.id)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data && data.onboarded === false) navigate({ to: "/onboarding" });
-      });
-  }, [loading, user, navigate, refreshProfile]);
+    if (profile && profile.onboarded === false) {
+      navigate({ to: "/onboarding" });
+    }
+  }, [loading, user, profile, navigate]);
 
   if (loading || !user) {
     return (

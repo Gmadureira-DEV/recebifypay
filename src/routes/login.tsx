@@ -55,14 +55,8 @@ function LoginPage() {
       content_name: "Login de Usuário",
     });
     toast.success("Bem-vindo de volta!");
-    // Verifica se já completou o onboarding
-    let onboarded = true;
-    if (data.user) {
-      const { data: prof } = await supabase
-        .from("profiles").select("onboarded").eq("user_id", data.user.id).maybeSingle();
-      onboarded = !!prof?.onboarded;
-    }
-    navigate({ to: onboarded ? "/dashboard" : "/onboarding" });
+    // Redirect directly to dashboard; onboarding checks are fully handled by the layout.
+    navigate({ to: "/dashboard" });
   };
 
   return (
