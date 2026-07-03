@@ -456,7 +456,7 @@ export async function getWhatsAppInstanceStatus(
         body: JSON.stringify({
           instanceName,
           integration: "WHATSAPP-BAILEYS",
-          qrcode: true
+          qrcode: false
         })
       });
 
@@ -730,7 +730,7 @@ async function getQrCodeFallback(userId: string, instanceName: string): Promise<
   const apiUrl = process.env.EVOLUTION_API_URL;
   const apiKey = process.env.EVOLUTION_API_KEY;
   if (!apiUrl || !apiKey) {
-    return { success: false, fallbackToQr: true, error: "WhatsApp API is not configured on the server." };
+    return { success: false, fallbackToQr: true, error: "Serviço de WhatsApp não configurado no servidor." };
   }
 
   try {
@@ -741,7 +741,8 @@ async function getQrCodeFallback(userId: string, instanceName: string): Promise<
 
     if (!connectRes.ok) {
       const txt = await connectRes.text();
-      return { success: false, fallbackToQr: true, error: `Falha ao obter QR Code de fallback: ${txt}` };
+      console.error(`[WhatsApp Server] Fallback QR generation failed:`, txt);
+      return { success: false, fallbackToQr: true, error: "Não foi possível gerar o código de conexão agora. Verifique sua conexão e tente novamente em alguns segundos." };
     }
 
     const connectData = await connectRes.json();
@@ -762,7 +763,8 @@ async function getQrCodeFallback(userId: string, instanceName: string): Promise<
     await updateWhatsAppConnectionStatus(userId, instanceName, "disconnected", cachePayload);
     return { success: true, fallbackToQr: true, qrcode: qrCodeBase64 };
   } catch (err: any) {
-    return { success: false, fallbackToQr: true, error: `Erro ao obter QR Code de fallback: ${err.message}` };
+    console.error(`[WhatsApp Server] Error in getQrCodeFallback:`, err);
+    return { success: false, fallbackToQr: true, error: "Não foi possível gerar o código de conexão agora. Verifique sua conexão e tente novamente em alguns segundos." };
   }
 }
 
@@ -773,7 +775,7 @@ export async function requestWhatsAppPairingCode(
   const apiUrl = process.env.EVOLUTION_API_URL;
   const apiKey = process.env.EVOLUTION_API_KEY;
   if (!apiUrl || !apiKey) {
-    return { success: false, error: "WhatsApp API is not configured on the server." };
+    return { success: false, error: "Serviço de WhatsApp não configurado no servidor." };
   }
 
   // 1. Validate & normalize phone
@@ -787,7 +789,7 @@ export async function requestWhatsAppPairingCode(
   // 2. Verify feature access
   const hasFeature = await canAccessFeatureServer(userId, "connect_whatsapp");
   if (!hasFeature) {
-    return { success: false, error: "Plano não permite conectar WhatsApp." };
+    return { success: false, error: "Seu plano não permite conectar o WhatsApp." };
   }
 
   const instanceName = `recebify_${userId.replace(/-/g, "_")}`;
@@ -800,25 +802,7 @@ export async function requestWhatsAppPairingCode(
     });
 
     let isConnected = false;
-    if (stateRes.status === 404) {
-      // Create instance
-      const createRes = await fetch(`${apiUrl}/instance/create`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "apikey": apiKey
-        },
-        body: JSON.stringify({
-          instanceName,
-          integration: "WHATSAPP-BAILEYS",
-          qrcode: true
-        })
-      });
-      if (!createRes.ok) {
-        const txt = await createRes.text();
-        return { success: false, error: `Falha ao criar instância: ${txt}` };
-      }
-    } else if (stateRes.ok) {
+    if (stateRes.ok) {
       const stateData = await stateRes.json().catch(() => ({}));
       const state = stateData?.instance?.state || stateData?.state;
       if (state === "open" || state === "CONNECTED") {
@@ -826,7 +810,14 @@ export async function requestWhatsAppPairingCode(
       }
     }
 
-    if (isConnected) {
+    // Also check database status
+    const { data: conn } = await supabaseAdmin
+      .from("whatsapp_connections")
+      .select("status")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (isConnected || (conn && conn.status === "connected")) {
       await updateWhatsAppConnectionStatus(userId, instanceName, "connected");
       return { success: false, error: "WhatsApp já está conectado nesta sessão. Desconecte a conexão atual antes de tentar conectar novamente." };
     }
@@ -839,7 +830,37 @@ export async function requestWhatsAppPairingCode(
       return { success: false, fallbackToQr: true, qrcode: fallback.qrcode, error: fallback.error };
     }
 
-    // 5. Request Pairing Code
+    // 5. Delete existing instance to ensure clean state (qrcode: false)
+    if (stateRes.status !== 404) {
+      console.log(`[WhatsApp Server] Deleting instance to ensure clean slate (qrcode: false): ${instanceName}`);
+      await fetch(`${apiUrl}/instance/delete/${instanceName}`, {
+        method: "DELETE",
+        headers: { "apikey": apiKey }
+      }).catch((e) => console.error("[WhatsApp Server] Error deleting instance:", e));
+    }
+
+    // 6. Create instance with qrcode: false
+    console.log(`[WhatsApp Server] Creating instance with qrcode: false: ${instanceName}`);
+    const createRes = await fetch(`${apiUrl}/instance/create`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": apiKey
+      },
+      body: JSON.stringify({
+        instanceName,
+        integration: "WHATSAPP-BAILEYS",
+        qrcode: false // Crucial: must be false to support pairing code connection!
+      })
+    });
+
+    if (!createRes.ok) {
+      const txt = await createRes.text();
+      console.error(`[WhatsApp Server] Failed to create instance:`, txt);
+      return { success: false, error: "Não foi possível gerar o código de conexão agora. Verifique sua conexão e tente novamente em alguns segundos." };
+    }
+
+    // 7. Request Pairing Code
     console.log(`[WhatsApp Server] Requesting pairing code for tenant ${userId} with phone ${normalizedPhone}`);
     const connectRes = await fetch(`${apiUrl}/instance/connect/${instanceName}?number=${normalizedPhone}`, {
       method: "GET",
@@ -848,7 +869,7 @@ export async function requestWhatsAppPairingCode(
 
     if (!connectRes.ok) {
       const txt = await connectRes.text();
-      console.warn(`[WhatsApp Server] Connect with pairing code failed: ${txt}. Falling back to QR code.`);
+      console.error(`[WhatsApp Server] Connect with pairing code failed:`, txt);
       const fallback = await getQrCodeFallback(userId, instanceName);
       return { success: false, fallbackToQr: true, qrcode: fallback.qrcode, error: fallback.error };
     }
@@ -873,7 +894,7 @@ export async function requestWhatsAppPairingCode(
       return { success: false, fallbackToQr: true, qrcode: fallback.qrcode, error: fallback.error };
     }
   } catch (err: any) {
-    console.error(`Error in requestWhatsAppPairingCode:`, err);
-    return { success: false, error: `Erro na Evolution API: ${err.message}` };
+    console.error(`[WhatsApp Server] Error in requestWhatsAppPairingCode:`, err);
+    return { success: false, error: "Não foi possível gerar o código de conexão agora. Verifique sua conexão e tente novamente em alguns segundos." };
   }
 }

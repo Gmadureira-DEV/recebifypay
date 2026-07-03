@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CheckCircle2, MessageCircle, CreditCard, QrCode, Users, Lock, Trash2, Palette, Loader2, RefreshCw, Receipt } from "lucide-react";
+import { CheckCircle2, MessageCircle, CreditCard, QrCode, Users, Lock, Trash2, Palette, Loader2, RefreshCw, Receipt, ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -72,6 +72,7 @@ function ConfigPage() {
   const [pairingCode, setPairingCode] = useState<string | null>(null);
   const [requestingPairing, setRequestingPairing] = useState(false);
   const [showQrFirst, setShowQrFirst] = useState(false);
+  const [isTutorialExpanded, setIsTutorialExpanded] = useState(false);
 
   const getWhatsAppStatus = useServerFn(getWhatsAppStatusFn);
   const disconnectWhatsApp = useServerFn(disconnectWhatsAppFn);
@@ -97,7 +98,7 @@ function ConfigPage() {
       }
 
       try {
-        const res = await getWhatsAppStatus({ preventQr: isPairingMode });
+        const res = await getWhatsAppStatus({ data: { preventQr: isPairingMode } });
         if (!active) return;
         
         if (res.error) {
@@ -1316,6 +1317,7 @@ function ConfigPage() {
           setIsPairingMode(false);
           setRequestingPairing(false);
           setShowQrFirst(false);
+          setIsTutorialExpanded(false);
         }
       }}>
         <DialogContent className="sm:max-w-[450px]">
@@ -1355,7 +1357,7 @@ function ConfigPage() {
                   </Button>
                 </div>
               </div>
-            ) : whatsappStatus === "connecting" ? (
+            ) : (whatsappStatus === "connecting" && showQrFirst && !whatsappQr) ? (
               <div className="space-y-3 py-4">
                 <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
                 <p className="text-sm font-medium">Estabelecendo conexão...</p>
@@ -1455,15 +1457,74 @@ function ConfigPage() {
                           </span>
                         </div>
 
-                        <div className="text-left text-xs bg-muted/30 p-4 rounded-xl space-y-2 border">
-                          <p className="font-bold text-foreground mb-1 text-[11px] uppercase tracking-wider">Como vincular no seu celular:</p>
-                          <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
-                            <li>Abra o <strong>WhatsApp</strong> no celular.</li>
-                            <li>Acesse as <strong>Configurações</strong> &gt; <strong>Aparelhos conectados</strong>.</li>
-                            <li>Toque em <strong>Conectar um aparelho</strong>.</li>
-                            <li>Toque em <strong>Conectar com número de telefone</strong> na parte inferior.</li>
-                            <li>Insira o código de 8 dígitos acima.</li>
-                          </ol>
+                        <button
+                          type="button"
+                          onClick={() => setIsTutorialExpanded(!isTutorialExpanded)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setIsTutorialExpanded(!isTutorialExpanded);
+                            }
+                          }}
+                          aria-expanded={isTutorialExpanded}
+                          aria-controls="pairing-tutorial"
+                          className="w-full flex items-center justify-between p-3.5 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50/50 dark:bg-zinc-900/30 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 cursor-pointer transition-all duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary shadow-xs font-sans text-left"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-[#10b981]">
+                              <MessageCircle className="h-4.5 w-4.5" />
+                            </div>
+                            <div>
+                              <h4 className="text-xs font-bold text-foreground font-display">
+                                Não sabe conectar usando Código?
+                              </h4>
+                              <p className="text-[10px] text-muted-foreground mt-0.5 font-medium">
+                                Clique aqui para ver como conectar utilizando o código de pareamento.
+                              </p>
+                            </div>
+                          </div>
+                          {isTutorialExpanded ? (
+                            <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0 transition-transform duration-200" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0 transition-transform duration-200" />
+                          )}
+                        </button>
+
+                        {/* Collapsible Accordion Content */}
+                        <div
+                          id="pairing-tutorial"
+                          role="region"
+                          className={`transition-all duration-300 ease-in-out overflow-hidden text-left ${
+                            isTutorialExpanded ? "max-h-[500px] opacity-100 mt-2" : "max-h-0 opacity-0"
+                          }`}
+                        >
+                          <div className="p-4 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50/20 dark:bg-zinc-900/10 space-y-3.5 text-xs text-muted-foreground leading-relaxed">
+                            <p className="font-bold text-foreground text-[10px] uppercase tracking-wider font-display">
+                              Como conectar
+                            </p>
+                            <ol className="list-decimal list-inside space-y-2 text-zinc-600 dark:text-zinc-400 font-medium">
+                              <li>
+                                Abra o <span className="text-foreground">WhatsApp</span> no celular.
+                              </li>
+                              <li>
+                                Toque em <span className="text-foreground">Configurações → Aparelhos conectados</span> (Android e iPhone).
+                              </li>
+                              <li>
+                                Toque em <span className="text-foreground">Conectar um aparelho</span>.
+                              </li>
+                              <li>
+                                Escolha <span className="text-foreground">Conectar com número de telefone</span> (em vez de QR Code).
+                              </li>
+                              <li>
+                                Digite o código gerado pelo <span className="text-foreground">Recebify Pay</span>.
+                              </li>
+                            </ol>
+                            
+                            {/* Green Box */}
+                            <div className="p-3 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 rounded-lg border border-emerald-500/20 text-[11px] font-semibold">
+                              ✅ Após confirmar o código no WhatsApp, a conexão será realizada automaticamente.
+                            </div>
+                          </div>
                         </div>
 
                         <div className="pt-2 flex flex-col gap-2">
