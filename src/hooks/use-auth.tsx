@@ -145,6 +145,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
+    console.log("[Auth] AuthProvider mounted");
+    return () => {
+      console.log("[Auth] AuthProvider unmounted");
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     initialLoadDoneRef.current = false;
     loadedUserIdRef.current = null;
@@ -207,16 +214,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(s?.user ?? null);
 
       if (s?.user) {
-        // If the initial load already loaded this exact user's profile, skip the duplicate load.
-        // This prevents the race condition where onAuthStateChange fires SIGNED_IN right after
-        // getSession already completed, causing loading to toggle true→false again.
-        if (initialLoadDoneRef.current && loadedUserIdRef.current === s.user.id && event === "SIGNED_IN") {
-          // Only clear the query cache for fresh data on navigation, but don't re-toggle loading
-          queryClient.clear();
+        const isSameUser = loadedUserIdRef.current === s.user.id;
+
+        if (isSameUser) {
+          // If it is the same user, reload the profile silently in the background.
+          // This avoids putting the app back into the "Carregando..." state on routine events or token refreshes.
+          try {
+            await loadProfile(s.user.id);
+          } catch (err) {
+            console.error("Auth change load profile error (background):", err);
+          }
           return;
         }
 
-        // For genuinely new auth events (new user, token refresh), do a full reload
+        // For genuinely new auth events (new user session), do a full blocking reload
         setLoading(true);
         queryClient.clear();
         try {
