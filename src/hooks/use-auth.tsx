@@ -57,27 +57,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
 
   const loadProfile = useCallback(async (uid: string, isRetry = false): Promise<Profile | null> => {
+    console.log("[Auth DEBUG] loadProfile started for uid:", uid);
+    
     // Warm up the effective user simulation cache asynchronously
     resolveEffectiveUserId(uid).catch((err) => {
-      console.error("Failed to warm up simulation cache", err);
+      console.error("[Auth DEBUG] Failed to warm up simulation cache", err);
     });
 
     // 1. Fetch user roles from database to verify admin status
-    const { data: roleData } = await supabase
+    console.log("[Auth DEBUG] Fetching user_roles...");
+    const { data: roleData, error: roleError } = await supabase
       .from("user_roles")
       .select("role")
       .eq("user_id", uid)
       .eq("role", "admin")
       .maybeSingle();
 
+    console.log("[Auth DEBUG] user_roles result:", roleData, "Error:", roleError);
     setIsAdmin(!!roleData);
 
     // 2. Fetch profiles with all columns
+    console.log("[Auth DEBUG] Fetching profiles...");
     let { data, error } = await supabase
       .from("profiles")
       .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, updated_at, trial_expiration_date, client_count")
       .eq("user_id", uid)
       .maybeSingle();
+
+    console.log("[Auth DEBUG] profiles result:", data ? "Profile found" : "No profile", "Error:", error);
 
     // Fallback logic has been removed to prevent infinite loops of auth events
 
@@ -85,10 +92,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // 3. Auto-insert profile if still missing (helps avoid trigger replication delays on new signups)
     if (!updatedProfile) {
+      console.log("[Auth DEBUG] Profile missing, executing fallback/auto-insert check...");
       const { data: { session: activeSession } } = await supabase.auth.getSession();
       const currentUser = activeSession?.user;
       if (currentUser && currentUser.id === uid) {
         const fallbackName = currentUser.user_metadata?.display_name || currentUser.user_metadata?.name || currentUser.email?.split("@")[0] || null;
+        console.log("[Auth DEBUG] Auto-inserting missing profile...");
         const { data: newProfile, error: insError } = await supabase
           .from("profiles")
           .insert({
@@ -99,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } as never)
           .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, updated_at, trial_expiration_date, client_count")
           .maybeSingle();
+        console.log("[Auth DEBUG] Auto-insert result:", newProfile ? "Success" : "Failed", "Error:", insError);
         if (!insError && newProfile) {
           updatedProfile = newProfile;
         }
@@ -109,6 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined" && updatedProfile) {
       const pendingPlan = localStorage.getItem("pending_signup_plan");
       if (pendingPlan && updatedProfile.plan !== pendingPlan) {
+        console.log("[Auth DEBUG] Updating pending signup plan...");
         const { data: newData } = await supabase
           .from("profiles")
           .update({ plan: pendingPlan } as never)
@@ -124,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    console.log("[Auth DEBUG] loadProfile completed successfully");
     setProfile((updatedProfile as Profile) ?? null);
     return updatedProfile as Profile;
   }, []);
