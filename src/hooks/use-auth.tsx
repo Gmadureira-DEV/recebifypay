@@ -30,6 +30,7 @@ type Profile = {
   whatsapp_instance_name: string | null;
   default_message_template: string | null;
   created_at: string;
+  updated_at: string | null;
   trial_expiration_date: string | null;
   client_count: string | null;
 } | null;
@@ -74,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 2. Fetch profiles with all columns
     let { data, error } = await supabase
       .from("profiles")
-      .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count")
+      .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, updated_at, trial_expiration_date, client_count")
       .eq("user_id", uid)
       .maybeSingle();
 
@@ -96,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             display_name: fallbackName,
             plan: "starter"
           } as never)
-          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count")
+          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, updated_at, trial_expiration_date, client_count")
           .maybeSingle();
         if (!insError && newProfile) {
           updatedProfile = newProfile;
@@ -112,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .from("profiles")
           .update({ plan: pendingPlan } as never)
           .eq("user_id", uid)
-          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, trial_expiration_date, client_count")
+          .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, updated_at, trial_expiration_date, client_count")
           .maybeSingle();
         if (newData) {
           updatedProfile = newData;
@@ -137,8 +138,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profileRef.current = profile;
   }, [profile]);
 
+  // Track whether the initial session load has completed to prevent
+  // onAuthStateChange from re-toggling loading state and causing race conditions
+  const initialLoadDoneRef = useRef(false);
+  // Track the user ID that was already loaded by getSession to avoid duplicate loadProfile calls
+  const loadedUserIdRef = useRef<string | null>(null);
+
   useEffect(() => {
     let active = true;
+    initialLoadDoneRef.current = false;
+    loadedUserIdRef.current = null;
 
     // Load initial session
     supabase.auth.getSession().then(async ({ data: { session: s } }) => {
@@ -148,11 +157,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (s?.user) {
         try {
           await loadProfile(s.user.id);
+          loadedUserIdRef.current = s.user.id;
         } catch (err) {
           console.error("Initial load profile error:", err);
         }
       }
-      setLoading(false);
+      if (active) {
+        setLoading(false);
+        initialLoadDoneRef.current = true;
+      }
     });
 
     const {
@@ -162,22 +175,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       console.log(`[Auth] Event: ${event}, User: ${s?.user?.email}`);
 
-      // Hard clear all query caches on key authentication events
+      // Skip INITIAL_SESSION — getSession() already handles the initial load.
+      // This prevents the double-load race condition that causes infinite "Carregando..."
+      if (event === "INITIAL_SESSION") {
+        return;
+      }
+
+      // On SIGNED_OUT, clear everything
+      if (event === "SIGNED_OUT") {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("admin_view_user_id");
+          localStorage.removeItem("admin_view_user_name");
+        }
+        queryClient.clear();
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+        setIsAdmin(false);
+        loadedUserIdRef.current = null;
+        setLoading(false);
+        return;
+      }
+
+      // For SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED: clear simulation caches
       if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") && typeof window !== "undefined") {
         localStorage.removeItem("admin_view_user_id");
         localStorage.removeItem("admin_view_user_name");
-        queryClient.clear();
-      } else if (event === "SIGNED_OUT") {
-        queryClient.clear();
       }
 
       setSession(s);
       setUser(s?.user ?? null);
 
       if (s?.user) {
+        // If the initial load already loaded this exact user's profile, skip the duplicate load.
+        // This prevents the race condition where onAuthStateChange fires SIGNED_IN right after
+        // getSession already completed, causing loading to toggle true→false again.
+        if (initialLoadDoneRef.current && loadedUserIdRef.current === s.user.id && event === "SIGNED_IN") {
+          // Only clear the query cache for fresh data on navigation, but don't re-toggle loading
+          queryClient.clear();
+          return;
+        }
+
+        // For genuinely new auth events (new user, token refresh), do a full reload
         setLoading(true);
+        queryClient.clear();
         try {
           await loadProfile(s.user.id);
+          loadedUserIdRef.current = s.user.id;
         } catch (err) {
           console.error("Auth change load profile error:", err);
         } finally {
