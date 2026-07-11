@@ -263,13 +263,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [queryClient]);
 
-  // Realtime subscription to profiles table for the current user
-  // Temporarily disabled for diagnosis to isolate WebSocket/network hang in browser
-  /*
+  const refreshProfileRef = useRef(refreshProfile);
   useEffect(() => {
-    if (!user) return;
+    refreshProfileRef.current = refreshProfile;
+  }, [refreshProfile]);
+
+  // Realtime subscription to profiles table for the current user
+  useEffect(() => {
+    if (!user?.id) return;
 
     let debounceTimer: any;
+    console.log("[Auth] Setting up profile Realtime sync for user:", user.id);
 
     const channel = supabase
       .channel(`profile-sync-${user.id}`)
@@ -294,18 +298,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           clearTimeout(debounceTimer);
           debounceTimer = setTimeout(() => {
             console.log("[Auth] Profile update detected in database. Refreshing...", payload.new);
-            refreshProfile();
+            refreshProfileRef.current();
           }, 300);
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log(`[Auth] Realtime channel status for user ${user.id}:`, status);
+      });
 
     return () => {
+      console.log("[Auth] Cleaning up profile Realtime sync for user:", user.id);
       clearTimeout(debounceTimer);
       supabase.removeChannel(channel);
     };
-  }, [user, refreshProfile]);
-  */
+  }, [user?.id]);
 
   const signOut = async () => {
     if (typeof window !== "undefined") {
