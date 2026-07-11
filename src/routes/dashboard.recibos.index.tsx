@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffectiveUserId } from "@/lib/tenant";
+import { useQuery } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/dashboard/recibos/")({
   component: DashboardRecibosList,
@@ -28,33 +29,27 @@ function DashboardRecibosList() {
   const listReceipts = useServerFn(listReceiptsServerFn);
   const resendReceipt = useServerFn(resendReceiptServerFn);
 
-  const [receipts, setReceipts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [resendingId, setResendingId] = useState<string | null>(null);
 
-  const load = async () => {
-    setLoading(true);
-    try {
+  const { data: receipts = [], isLoading: isLoadingReceipts, refetch: refetchReceipts } = useQuery({
+    queryKey: ["receipts", simulatedUserId, filter],
+    queryFn: async () => {
       const payload = simulatedUserId && simulatedUserId !== user?.id
         ? { status: filter, simulatedUserId }
         : { status: filter };
       const data = await listReceipts({ data: payload });
-      setReceipts(data || []);
-    } catch (err: any) {
-      console.error(err);
-      toast.error("Erro ao carregar recibos: " + (err.message || err));
-    } finally {
-      setLoading(false);
-    }
-  };
+      return data || [];
+    },
+    enabled: !!user?.id,
+    staleTime: 1000 * 60 * 5, // 5 minutes cache
+  });
 
-  useEffect(() => {
-    if (user?.id) {
-      load();
-    }
-  }, [user?.id, filter, simulatedUserId]);
+  const loading = isLoadingReceipts;
+  const load = async () => {
+    await refetchReceipts();
+  };
 
   // Client-side local search filtering
   const filteredList = useMemo(() => {

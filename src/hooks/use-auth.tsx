@@ -204,10 +204,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // For SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED: clear simulation caches
-      if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") && typeof window !== "undefined") {
-        localStorage.removeItem("admin_view_user_id");
-        localStorage.removeItem("admin_view_user_name");
+      // Clear simulation caches ONLY if a genuinely different user signs in
+      if (event === "SIGNED_IN" && s?.user && loadedUserIdRef.current && loadedUserIdRef.current !== s.user.id) {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("admin_view_user_id");
+          localStorage.removeItem("admin_view_user_name");
+        }
       }
 
       setSession(s);

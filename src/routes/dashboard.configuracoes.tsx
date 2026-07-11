@@ -345,7 +345,7 @@ function ConfigPage() {
     fetchTeam();
     fetchCustomPayment();
     fetchReceiptSettings();
-  }, [userId, isBusiness, profile]);
+  }, [userId, isBusiness, profile?.id, profile?.company_name, profile?.business_name]);
 
   const initials = (displayName || email || "U")
     .split(" ")

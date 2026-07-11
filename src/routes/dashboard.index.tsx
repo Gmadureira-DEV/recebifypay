@@ -9,10 +9,11 @@ import {
   TrendingUp, TrendingDown, Wallet, Clock, CheckCircle2, AlertCircle, Plus, ArrowUpRight, Zap,
 } from "lucide-react";
 import { useAuth, type PlanType } from "@/hooks/use-auth";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getEffectiveUserId, resolveEffectiveUserId } from "@/lib/tenant";
 import { trackDashboardViewed } from "@/lib/pixel";
+import { useQuery } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/dashboard/")({
   component: DashboardHome,
@@ -44,8 +45,6 @@ function DashboardHome() {
   const firstName = fullName.split(" ")[0];
   const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
 
-  const [charges, setCharges] = useState<Charge[]>([]);
-
   useEffect(() => {
     if (user?.id) {
       resolveEffectiveUserId(user.id).then((uid) => {
@@ -56,40 +55,34 @@ function DashboardHome() {
     }
   }, [user?.id]);
 
-  useEffect(() => {
-    if (!resolvedUserId) return;
+  const { data: rawCharges = [] } = useQuery({
+    queryKey: ["charges", resolvedUserId],
+    queryFn: async () => {
+      if (!resolvedUserId) return [];
+      const { data, error } = await supabase
+        .from("charges")
+        .select("id, amount, due_date, status, paid_at, created_at, client_id, users_clients(name)")
+        .eq("user_id", resolvedUserId)
+        .order("created_at", { ascending: false });
 
-    const loadDashboardData = async () => {
-      try {
-        const todayStr = new Date().toISOString().split("T")[0];
+      if (error) throw error;
+      return (data as unknown as Charge[]) ?? [];
+    },
+    enabled: !!resolvedUserId,
+    staleTime: 1000 * 60 * 5, // 5 minutes cache
+  });
 
-        // 1. Auto-update overdue charges in the database
-        await supabase
-          .from("charges")
-          .update({ status: "overdue" })
-          .eq("user_id", resolvedUserId)
-          .lt("due_date", todayStr)
-          .neq("status", "paid")
-          .neq("status", "canceled")
-          .neq("status", "cancelled")
-          .neq("status", "overdue");
-
-        // 2. Fetch the charges
-        const { data, error } = await supabase
-          .from("charges")
-          .select("id, amount, due_date, status, paid_at, created_at, client_id, users_clients(name)")
-          .eq("user_id", resolvedUserId)
-          .order("created_at", { ascending: false });
-
-        if (error) throw error;
-        setCharges((data as unknown as Charge[]) ?? []);
-      } catch (err) {
-        console.error("Erro ao carregar dados do dashboard:", err);
+  const charges = useMemo(() => {
+    const todayStr = new Date().toISOString().split("T")[0];
+    return rawCharges.map((c) => {
+      const isPastDue = c.due_date && c.due_date < todayStr;
+      const isUnpaid = c.status !== "paid" && c.status !== "canceled" && c.status !== "cancelled";
+      if (isPastDue && isUnpaid && c.status !== "overdue") {
+        return { ...c, status: "overdue" };
       }
-    };
-
-    loadDashboardData();
-  }, [resolvedUserId]);
+      return c;
+    });
+  }, [rawCharges]);
 
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);

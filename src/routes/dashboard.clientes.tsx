@@ -21,6 +21,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { sendWhatsAppServerFn } from "@/lib/whatsapp";
 import { canAccessFeatureClient } from "@/lib/gating";
 import { confirmPaymentServerFn, generateAndSendReceiptServerFn } from "@/lib/receipts";
+import { useQuery } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/dashboard/clientes")({
   component: ClientesPage,
@@ -54,17 +55,13 @@ type ChargeWithClient = {
 function ClientesPage() {
   const { user, profile } = useAuth();
   const userId = useEffectiveUserId(user?.id);
-  const [charges, setCharges] = useState<ChargeWithClient[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "pending" | "sent" | "paid" | "overdue" | "cancelled">("all");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Tags & Recurring states
-  const [clientTags, setClientTags] = useState<Record<string, string[]>>({});
-  const [recurringTemplates, setRecurringTemplates] = useState<Record<string, { amount: number; due_day: number; status: string }>>({});
 
+  // Let's restore it exactly:
   const sendWhatsApp = useServerFn(sendWhatsAppServerFn);
   const confirmPayment = useServerFn(confirmPaymentServerFn);
   const generateAndSendReceipt = useServerFn(generateAndSendReceiptServerFn);
@@ -100,25 +97,10 @@ function ClientesPage() {
   const hasRecurringAccess = canAccessFeatureClient(profile, "recurring_billing");
   const hasExportAccess = canAccessFeatureClient(profile, "export_excel");
 
-  const load = async () => {
-    if (!userId) return;
-    setLoading(true);
-    
-    try {
-      const todayStr = new Date().toISOString().split("T")[0];
-      
-      // 1. Auto-update overdue charge statuses in the database
-      await supabase
-        .from("charges")
-        .update({ status: "overdue" })
-        .eq("user_id", userId)
-        .lt("due_date", todayStr)
-        .neq("status", "paid")
-        .neq("status", "canceled")
-        .neq("status", "cancelled")
-        .neq("status", "overdue");
-
-      // 2. Load the charges joined with their clients and receipts
+  const { data: rawCharges = [], isLoading: isLoadingCharges, refetch: refetchCharges } = useQuery({
+    queryKey: ["charges-with-clients", userId],
+    queryFn: async () => {
+      if (!userId) return [];
       const { data, error } = await supabase
         .from("charges")
         .select(`
@@ -147,12 +129,18 @@ function ClientesPage() {
         `)
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
-
       if (error) throw error;
-      setCharges((data as any) ?? []);
+      return (data as any) ?? [];
+    },
+    enabled: !!userId,
+    staleTime: 1000 * 60 * 5,
+  });
 
-      // 3. Load tags for clients of this user
-      const { data: tagsData } = await supabase
+  const { data: clientTags = {}, isLoading: isLoadingTags, refetch: refetchTags } = useQuery({
+    queryKey: ["client-tags", userId],
+    queryFn: async () => {
+      if (!userId) return {};
+      const { data } = await supabase
         .from("client_tags")
         .select(`
           client_id,
@@ -164,8 +152,8 @@ function ClientesPage() {
         .eq("tags.user_id", userId);
       
       const tagMap: Record<string, string[]> = {};
-      if (tagsData) {
-        tagsData.forEach((item: any) => {
+      if (data) {
+        data.forEach((item: any) => {
           const cid = item.client_id;
           const tagName = (item.tags as any)?.name;
           if (cid && tagName) {
@@ -174,17 +162,24 @@ function ClientesPage() {
           }
         });
       }
-      setClientTags(tagMap);
+      return tagMap;
+    },
+    enabled: !!userId,
+    staleTime: 1000 * 60 * 5,
+  });
 
-      // 4. Load recurring templates
-      const { data: recurringData } = await supabase
+  const { data: recurringTemplates = {}, isLoading: isLoadingTemplates, refetch: refetchTemplates } = useQuery({
+    queryKey: ["recurring-templates", userId],
+    queryFn: async () => {
+      if (!userId) return {};
+      const { data } = await supabase
         .from("recurring_templates")
         .select("client_id, amount, due_day, status")
         .eq("user_id", userId);
 
       const recurMap: Record<string, { amount: number; due_day: number; status: string }> = {};
-      if (recurringData) {
-        recurringData.forEach((item: any) => {
+      if (data) {
+        data.forEach((item: any) => {
           if (item.client_id) {
             recurMap[item.client_id] = {
               amount: item.amount,
@@ -194,19 +189,33 @@ function ClientesPage() {
           }
         });
       }
-      setRecurringTemplates(recurMap);
+      return recurMap;
+    },
+    enabled: !!userId,
+    staleTime: 1000 * 60 * 5,
+  });
 
-    } catch (err: any) {
-      console.error(err);
-      toast.error("Não foi possível carregar cobranças.");
-    } finally {
-      setLoading(false);
-    }
+  const charges = useMemo(() => {
+    const todayStr = new Date().toISOString().split("T")[0];
+    return rawCharges.map((c: any) => {
+      const isPastDue = c.due_date && c.due_date < todayStr;
+      const isUnpaid = c.status !== "paid" && c.status !== "canceled" && c.status !== "cancelled";
+      if (isPastDue && isUnpaid && c.status !== "overdue") {
+        return { ...c, status: "overdue" };
+      }
+      return c;
+    });
+  }, [rawCharges]);
+
+  const loading = isLoadingCharges || isLoadingTags || isLoadingTemplates;
+
+  const load = async () => {
+    await Promise.all([
+      refetchCharges(),
+      refetchTags(),
+      refetchTemplates()
+    ]);
   };
-
-  useEffect(() => {
-    load();
-  }, [userId]);
 
   const list = useMemo(() => {
     return charges.filter((c) => {

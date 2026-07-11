@@ -68,6 +68,20 @@ export const Route = createFileRoute("/api/cron/send-reminders")({
         };
 
         try {
+          // --- 2.5. Atualização Global de Cobranças Atrasadas ---
+          const { error: overdueErr } = await supabaseAdmin
+            .from("charges")
+            .update({ status: "overdue" })
+            .lt("due_date", todayStr)
+            .neq("status", "paid")
+            .neq("status", "canceled")
+            .neq("status", "cancelled")
+            .neq("status", "overdue");
+
+          if (overdueErr) {
+            report.errors.push(`Erro ao atualizar cobranças vencidas em lote: ${overdueErr.message}`);
+          }
+
           // --- 3. Geração Recorrente (Business Feature) ---
           const { data: templates, error: tempErr } = await supabaseAdmin
             .from("recurring_templates")
