@@ -264,6 +264,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   // Realtime subscription to profiles table for the current user
+  // Temporarily disabled for diagnosis to isolate WebSocket/network hang in browser
+  /*
   useEffect(() => {
     if (!user) return;
 
@@ -303,6 +305,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       supabase.removeChannel(channel);
     };
   }, [user, refreshProfile]);
+  */
 
   const signOut = async () => {
     if (typeof window !== "undefined") {
