@@ -10,11 +10,18 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/dashboard")({
   component: DashboardLayout,
   head: () => ({ meta: [{ title: "Dashboard — Recebify Pay" }] }),
+  validateSearch: (search: Record<string, unknown>): { checkout?: string; session_id?: string } => {
+    return {
+      checkout: typeof search.checkout === "string" ? search.checkout : undefined,
+      session_id: typeof search.session_id === "string" ? search.session_id : undefined,
+    };
+  },
 });
 
 function DashboardLayout() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const navigate = useNavigate();
+  const { checkout, session_id } = Route.useSearch();
 
   useEffect(() => {
     if (loading) return;
@@ -37,48 +44,43 @@ function DashboardLayout() {
       }
     }
 
-    if (typeof window !== "undefined" && window.location.search.includes("checkout=success")) {
-      const params = new URLSearchParams(window.location.search);
-      const sessionId = params.get("session_id");
+    if (checkout === "success" && session_id) {
+      const storageKey = `tracked_checkout_${session_id}`;
+      const hasTracked = sessionStorage.getItem(storageKey);
+      
+      if (!hasTracked) {
+        sessionStorage.setItem(storageKey, "true");
 
-      if (sessionId) {
-        const storageKey = `tracked_checkout_${sessionId}`;
-        const hasTracked = sessionStorage.getItem(storageKey);
-        
-        if (!hasTracked) {
-          sessionStorage.setItem(storageKey, "true");
+        import("@/lib/pixel").then(({ trackPurchase, trackSubscriptionActivated, trackSubscribe }) => {
+          const planName = profile?.plan || "pro";
+          const val = planName === "business" ? 199 : 79;
+          
+          trackPurchase({
+            value: val,
+            currency: "BRL",
+            transaction_id: session_id,
+            plan_name: planName,
+            content_name: `Upgrade para ${planName.toUpperCase()}`,
+          }, { eventID: session_id });
 
-          import("@/lib/pixel").then(({ trackPurchase, trackSubscriptionActivated, trackSubscribe }) => {
-            const planName = profile?.plan || "pro";
-            const val = planName === "business" ? 199 : 79;
-            
-            trackPurchase({
-              value: val,
-              currency: "BRL",
-              transaction_id: sessionId,
-              plan_name: planName,
-              content_name: `Upgrade para ${planName.toUpperCase()}`,
-            }, { eventID: sessionId });
+          trackSubscriptionActivated({
+            plan_name: planName,
+            value: val,
+            currency: "BRL",
+          }, { eventID: session_id });
 
-            trackSubscriptionActivated({
-              plan_name: planName,
-              value: val,
-              currency: "BRL",
-            }, { eventID: sessionId });
-
-            trackSubscribe({
-              value: val,
-              currency: "BRL",
-              content_name: `Assinatura Plano ${planName.toUpperCase()}`,
-            }, { eventID: sessionId });
-          }).catch(err => {
-            console.error("Failed to track client-side checkout purchase:", err);
-          });
-        }
+          trackSubscribe({
+            value: val,
+            currency: "BRL",
+            content_name: `Assinatura Plano ${planName.toUpperCase()}`,
+          }, { eventID: session_id });
+        }).catch(err => {
+          console.error("Failed to track client-side checkout purchase:", err);
+        });
       }
 
       refreshProfile().then(() => {
-        navigate({ to: "/dashboard", replace: true });
+        navigate({ to: "/dashboard", replace: true, search: {} });
       });
 
       // Poll profile for 10 seconds (every 2s) to handle Stripe webhook propagation delay
@@ -102,7 +104,7 @@ function DashboardLayout() {
     if (profile && profile.onboarded === false) {
       navigate({ to: "/onboarding" });
     }
-  }, [loading, user, profile, navigate]);
+  }, [loading, user, profile, navigate, checkout, session_id]);
 
   if (loading || !user) {
     return (

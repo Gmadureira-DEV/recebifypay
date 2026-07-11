@@ -12,7 +12,7 @@ import { CheckCircle2, MessageCircle, CreditCard, QrCode, Users, Lock, Trash2, P
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { getEffectiveUserId } from "@/lib/tenant";
+import { useEffectiveUserId } from "@/lib/tenant";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -46,7 +46,7 @@ type TeamMember = {
 
 function ConfigPage() {
   const { user, profile, refreshProfile } = useAuth();
-  const userId = getEffectiveUserId(user?.id);
+  const userId = useEffectiveUserId(user?.id);
   const navigate = useNavigate();
 
   // Profile fields

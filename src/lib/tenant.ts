@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { useEffect, useState } from "react";
 
 let cachedUserId: string | null = null;
 let cachedIsAdmin: boolean | null = null;
@@ -58,4 +59,20 @@ export async function resolveEffectiveUserId(authUserId: string | undefined): Pr
   localStorage.removeItem("admin_view_user_id");
   localStorage.removeItem("admin_view_user_name");
   return authUserId;
+}
+
+export function useEffectiveUserId(authUserId: string | undefined): string | undefined {
+  const [userId, setUserId] = useState<string | undefined>(authUserId);
+
+  useEffect(() => {
+    if (authUserId) {
+      resolveEffectiveUserId(authUserId).then((uid) => {
+        setUserId(uid);
+      });
+    } else {
+      setUserId(undefined);
+    }
+  }, [authUserId]);
+
+  return userId;
 }

@@ -133,20 +133,38 @@ export const listReceiptsServerFn = createServerFn({ method: "GET" })
   .inputValidator((data) =>
     z.object({
       search: z.string().optional(),
-      status: z.string().optional()
+      status: z.string().optional(),
+      simulatedUserId: z.string().uuid().optional()
     }).parse(data)
   )
   .handler(async ({ context, data }) => {
     const userId = context.userId;
+    let effectiveOwnerId = userId;
 
-    // Resolve effective owner ID if user is a team member
-    const { data: membership } = await supabaseAdmin
-      .from("team_members")
-      .select("owner_id")
-      .eq("member_id", userId)
-      .maybeSingle();
+    // 1. If simulatedUserId is provided, verify calling user is admin
+    if (data.simulatedUserId && data.simulatedUserId !== userId) {
+      const { data: adminRole } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId)
+        .eq("role", "admin")
+        .maybeSingle();
 
-    const effectiveOwnerId = membership?.owner_id || userId;
+      if (adminRole?.role === "admin") {
+        effectiveOwnerId = data.simulatedUserId;
+      } else {
+        throw new Error("Acesso negado: Somente administradores podem simular outros usuários.");
+      }
+    } else {
+      // 2. Resolve effective owner ID if user is a team member
+      const { data: membership } = await supabaseAdmin
+        .from("team_members")
+        .select("owner_id")
+        .eq("member_id", userId)
+        .maybeSingle();
+
+      effectiveOwnerId = membership?.owner_id || userId;
+    }
 
     let query = supabaseAdmin
       .from("receipts")

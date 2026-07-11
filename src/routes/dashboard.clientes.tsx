@@ -15,7 +15,7 @@ import { Plus, Search, Edit, Send, Check, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { getEffectiveUserId } from "@/lib/tenant";
+import { useEffectiveUserId } from "@/lib/tenant";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { sendWhatsAppServerFn } from "@/lib/whatsapp";
@@ -53,7 +53,7 @@ type ChargeWithClient = {
 
 function ClientesPage() {
   const { user, profile } = useAuth();
-  const userId = getEffectiveUserId(user?.id);
+  const userId = useEffectiveUserId(user?.id);
   const [charges, setCharges] = useState<ChargeWithClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -681,11 +681,17 @@ function ClientesPage() {
 
   const formatDate = (val: string) => {
     if (!val) return "—";
-    const parts = val.split("-");
-    if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    try {
+      const date = new Date(val);
+      if (isNaN(date.getTime())) return "—";
+      const year = date.getUTCFullYear();
+      if (year < 2000 || year > 2100) {
+        return "—";
+      }
+      return date.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+    } catch {
+      return "—";
     }
-    return new Date(val).toLocaleDateString("pt-BR");
   };
 
   const handleExportCSV = () => {

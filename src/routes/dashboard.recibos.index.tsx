@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
+import { useEffectiveUserId } from "@/lib/tenant";
 
 export const Route = createFileRoute("/dashboard/recibos/")({
   component: DashboardRecibosList,
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/dashboard/recibos/")({
 
 function DashboardRecibosList() {
   const { user } = useAuth();
+  const simulatedUserId = useEffectiveUserId(user?.id);
   const listReceipts = useServerFn(listReceiptsServerFn);
   const resendReceipt = useServerFn(resendReceiptServerFn);
 
@@ -35,7 +37,10 @@ function DashboardRecibosList() {
   const load = async () => {
     setLoading(true);
     try {
-      const data = await listReceipts({ data: { status: filter } });
+      const payload = simulatedUserId && simulatedUserId !== user?.id
+        ? { status: filter, simulatedUserId }
+        : { status: filter };
+      const data = await listReceipts({ data: payload });
       setReceipts(data || []);
     } catch (err: any) {
       console.error(err);
@@ -49,7 +54,7 @@ function DashboardRecibosList() {
     if (user?.id) {
       load();
     }
-  }, [user?.id, filter]);
+  }, [user?.id, filter, simulatedUserId]);
 
   // Client-side local search filtering
   const filteredList = useMemo(() => {

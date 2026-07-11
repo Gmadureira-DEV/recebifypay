@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useRef, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { resolveEffectiveUserId } from "@/lib/tenant";
@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const queryClient = useQueryClient();
 
-  const loadProfile = async (uid: string, isRetry = false): Promise<Profile | null> => {
+  const loadProfile = useCallback(async (uid: string, isRetry = false): Promise<Profile | null> => {
     // Warm up the effective user simulation cache asynchronously
     resolveEffectiveUserId(uid).catch((err) => {
       console.error("Failed to warm up simulation cache", err);
@@ -78,14 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq("user_id", uid)
       .maybeSingle();
 
-    // Fallback: If data is null due to token expiration / RLS query failure, refresh the session and retry once
-    if ((error || !data) && !isRetry) {
-      console.warn("[Auth] Profile fetch empty or failed. Refreshing session and retrying...", error);
-      const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession();
-      if (!refreshError && refreshData?.session) {
-        return await loadProfile(uid, true);
-      }
-    }
+    // Fallback logic has been removed to prevent infinite loops of auth events
 
     let updatedProfile = data;
 
@@ -132,7 +125,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setProfile((updatedProfile as Profile) ?? null);
     return updatedProfile as Profile;
-  };
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    if (user) return await loadProfile(user.id);
+    return null;
+  }, [user, loadProfile]);
+
+  const profileRef = useRef<Profile>(null);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   useEffect(() => {
     let active = true;
@@ -197,6 +200,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return;
 
+    let debounceTimer: any;
+
     const channel = supabase
       .channel(`profile-sync-${user.id}`)
       .on(
@@ -208,15 +213,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           filter: `user_id=eq.${user.id}`,
         },
         (payload) => {
-          setProfile(payload.new as Profile);
+          const newUpdatedAt = payload.new?.updated_at;
+          const currentUpdatedAt = profileRef.current?.updated_at;
+
+          // Deduplicate by updated_at timestamp
+          if (newUpdatedAt && currentUpdatedAt && newUpdatedAt === currentUpdatedAt) {
+            return;
+          }
+
+          // Debounce profile refresh to avoid hitting rate limits on rapid updates
+          clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => {
+            console.log("[Auth] Profile update detected in database. Refreshing...", payload.new);
+            refreshProfile();
+          }, 300);
         }
       )
       .subscribe();
 
     return () => {
+      clearTimeout(debounceTimer);
       supabase.removeChannel(channel);
     };
-  }, [user]);
+  }, [user, refreshProfile]);
 
   const signOut = async () => {
     if (typeof window !== "undefined") {
@@ -225,11 +244,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     queryClient.clear();
     await supabase.auth.signOut();
-  };
-
-  const refreshProfile = async () => {
-    if (user) return await loadProfile(user.id);
-    return null;
   };
 
   const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
