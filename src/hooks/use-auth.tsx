@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { resolveEffectiveUserId } from "@/lib/tenant";
 import { useQueryClient } from "@tanstack/react-query";
 
+
 export type PlanType = "starter" | "pro" | "business";
 
 type Profile = {
@@ -56,6 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const queryClient = useQueryClient();
 
+  const sessionRef = useRef<Session | null>(null);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
   const loadProfile = useCallback(async (uid: string, isRetry = false): Promise<Profile | null> => {
     // Warm up the effective user simulation cache asynchronously
     resolveEffectiveUserId(uid).catch(() => {});
@@ -77,15 +83,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq("user_id", uid)
       .maybeSingle();
 
-
-
-    // Fallback logic has been removed to prevent infinite loops of auth events
-
     let updatedProfile = data;
 
     // 3. Auto-insert profile if still missing (helps avoid trigger replication delays on new signups)
     if (!updatedProfile) {
-
       const { data: { session: activeSession } } = await supabase.auth.getSession();
       const currentUser = activeSession?.user;
       if (currentUser && currentUser.id === uid) {
@@ -112,13 +113,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined" && updatedProfile) {
       const pendingPlan = localStorage.getItem("pending_signup_plan");
       if (pendingPlan && updatedProfile.plan !== pendingPlan) {
-
         const { data: newData } = await supabase
           .from("profiles")
           .update({ plan: pendingPlan } as never)
           .eq("user_id", uid)
           .select("display_name, email, plan, current_plan, business_name, business_type, clients_range, phone, pix_key_type, pix_key_value, whatsapp_connected, onboarded, onboarded_at, cancel_at_period_end, subscription_status, stripe_subscription_id, stripe_test_subscription_id, stripe_current_period_end, company_name, pix_key, whatsapp_instance_name, default_message_template, created_at, updated_at, trial_expiration_date, client_count")
           .maybeSingle();
+
         if (newData) {
           updatedProfile = newData;
         }
@@ -127,7 +128,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem("pending_signup_plan");
       }
     }
-
 
     setProfile((updatedProfile as Profile) ?? null);
     return updatedProfile as Profile;
@@ -161,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       setSession(s);
       setUser(s?.user ?? null);
-      if (s?.user) {
+      if (s?.user && loadedUserIdRef.current !== s.user.id) {
         try {
           await loadProfile(s.user.id);
           loadedUserIdRef.current = s.user.id;
@@ -183,7 +183,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.log(`[Auth] Event: ${event}, User: ${s?.user?.email}`);
 
       // Skip INITIAL_SESSION — getSession() already handles the initial load.
-      // This prevents the double-load race condition that causes infinite "Carregando..."
       if (event === "INITIAL_SESSION") {
         return;
       }
@@ -220,7 +219,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (isSameUser) {
           // If it is the same user, reload the profile silently in the background.
-          // This avoids putting the app back into the "Carregando..." state on routine events or token refreshes.
           try {
             await loadProfile(s.user.id);
           } catch (err) {
@@ -229,7 +227,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        // For genuinely new auth events (new user session), do a full blocking reload
+        // If no user was loaded yet, this is the initial session resolution on mount.
+        // We do not need to clear the cache or toggle the blocking loading state.
+        if (!loadedUserIdRef.current) {
+          loadedUserIdRef.current = s.user.id;
+          try {
+            await loadProfile(s.user.id);
+          } catch (err) {
+            console.error("Auth change initial load profile error:", err);
+          }
+          return;
+        }
+
+        // For genuinely new auth events (switching users), do a full blocking reload
         setLoading(true);
         queryClient.clear();
         try {
@@ -251,7 +261,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       subscription.unsubscribe();
     };
-  }, [queryClient]);
+  }, [queryClient, loadProfile]);
 
   const refreshProfileRef = useRef(refreshProfile);
   useEffect(() => {

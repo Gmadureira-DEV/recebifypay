@@ -60,8 +60,6 @@ function ClientesPage() {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-
-  // Let's restore it exactly:
   const sendWhatsApp = useServerFn(sendWhatsAppServerFn);
   const confirmPayment = useServerFn(confirmPaymentServerFn);
   const generateAndSendReceipt = useServerFn(generateAndSendReceiptServerFn);
@@ -129,6 +127,7 @@ function ClientesPage() {
         `)
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
+
       if (error) throw error;
       return (data as any) ?? [];
     },
@@ -140,7 +139,7 @@ function ClientesPage() {
     queryKey: ["client-tags", userId],
     queryFn: async () => {
       if (!userId) return {};
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("client_tags")
         .select(`
           client_id,
@@ -150,6 +149,8 @@ function ClientesPage() {
           )
         `)
         .eq("tags.user_id", userId);
+
+      if (error) throw error;
       
       const tagMap: Record<string, string[]> = {};
       if (data) {
@@ -172,10 +173,12 @@ function ClientesPage() {
     queryKey: ["recurring-templates", userId],
     queryFn: async () => {
       if (!userId) return {};
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("recurring_templates")
         .select("client_id, amount, due_day, status")
         .eq("user_id", userId);
+
+      if (error) throw error;
 
       const recurMap: Record<string, { amount: number; due_day: number; status: string }> = {};
       if (data) {

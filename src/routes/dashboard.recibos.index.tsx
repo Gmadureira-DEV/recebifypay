@@ -24,7 +24,7 @@ export const Route = createFileRoute("/dashboard/recibos/")({
 });
 
 function DashboardRecibosList() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const simulatedUserId = useEffectiveUserId(user?.id);
   const listReceipts = useServerFn(listReceiptsServerFn);
   const resendReceipt = useServerFn(resendReceiptServerFn);
@@ -39,6 +39,7 @@ function DashboardRecibosList() {
       const payload = simulatedUserId && simulatedUserId !== user?.id
         ? { status: filter, simulatedUserId }
         : { status: filter };
+
       const data = await listReceipts({ data: payload });
       return data || [];
     },

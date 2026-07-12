@@ -191,6 +191,7 @@ export const listReceiptsServerFn = createServerFn({ method: "GET" })
     }
 
     const { data: receipts, error } = await query;
+
     if (error) {
       throw new Error(`Erro ao listar recibos: ${error.message}`);
     }

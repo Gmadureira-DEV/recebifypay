@@ -13,20 +13,25 @@ import {
 export const checkAdmin = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const userId = context.userId;
+
     await checkRateLimit("check_admin", 10);
-    const { data } = await supabaseAdmin
+    
+    const { data, error } = await supabaseAdmin
       .from("user_roles")
       .select("role")
-      .eq("user_id", context.userId)
+      .eq("user_id", userId)
       .eq("role", "admin")
       .maybeSingle();
+
     const isAdmin = !!data;
     if (!isAdmin) {
       await logSecurityEvent({
-        userId: context.userId,
+        userId,
         action: "non_admin_check_attempt",
       });
     }
+
     return { isAdmin };
   });
 
