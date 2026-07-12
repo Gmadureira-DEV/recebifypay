@@ -30,7 +30,7 @@ export const getWhatsAppStatusFn = createServerFn({ method: "POST" })
   .inputValidator((data) =>
     z.object({
       preventQr: z.boolean().optional(),
-    }).parse(data)
+    }).parse(data ?? {})
   )
   .handler(async ({ context, data }) => {
     return await getWhatsAppInstanceStatus(context.userId, data?.preventQr);

@@ -8,13 +8,11 @@ import { Card } from "@/components/ui/card";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, ArrowRight, CheckCircle2, QrCode, Check, MessageCircle, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, MessageCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
-import { getWhatsAppStatusFn } from "@/lib/whatsapp";
+import { WhatsAppConnectionPanel } from "@/components/dashboard/WhatsAppConnectionPanel";
 
 export const Route = createFileRoute("/onboarding")({
   component: OnboardingPage,
@@ -26,7 +24,6 @@ const STEPS = ["Sobre seu negócio", "Sua chave Pix", "Conectar WhatsApp", "Tudo
 function OnboardingPage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading, refreshProfile } = useAuth();
-  const isMobile = useIsMobile();
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
 
@@ -36,11 +33,7 @@ function OnboardingPage() {
   const [pixType, setPixType] = useState("");
   const [pixValue, setPixValue] = useState("");
 
-  // Real WhatsApp connection state
-  const getWhatsAppStatus = useServerFn(getWhatsAppStatusFn);
-  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
-  const [qrLoading, setQrLoading] = useState(false);
-  const [qrError, setQrError] = useState<string | null>(null);
+  // WhatsApp connection status (managed by WhatsAppConnectionPanel)
   const [isConnected, setIsConnected] = useState(false);
 
   // Auth gate + skip if already onboarded (using centralized auth context)
@@ -95,61 +88,6 @@ function OnboardingPage() {
     };
   }, [step]);
 
-  // Poll WhatsApp Connection Status when on step 2
-  useEffect(() => {
-    if (step !== 2 || !user) return;
-
-    let active = true;
-    setQrLoading(true);
-
-    const checkStatus = async () => {
-      try {
-        const res = await getWhatsAppStatus();
-        if (!active) return;
-        setQrLoading(false);
-
-        if (res.error) {
-          setQrError(res.error);
-          return;
-        }
-
-        if (res.status === "connected") {
-          setIsConnected(true);
-          setQrCodeUrl(null);
-          setQrError(null);
-        } else {
-          setIsConnected(false);
-          if (res.qrcode) {
-            setQrCodeUrl(res.qrcode);
-          }
-          setQrError(null);
-        }
-      } catch (err: any) {
-        if (!active) return;
-        setQrLoading(false);
-        setQrError(err.message || "Erro de rede ao carregar QR Code.");
-      }
-    };
-
-    checkStatus();
-
-    // Poll every 3 seconds
-    const interval = setInterval(() => checkStatus(), 3000);
-
-    return () => {
-      active = false;
-      clearInterval(interval);
-    };
-  }, [step, user]);
-
-  useEffect(() => {
-    if (isConnected) {
-      import("@/lib/pixel").then(({ trackWhatsAppConnected, trackContact }) => {
-        trackWhatsAppConnected({ timestamp: Date.now() });
-        trackContact({ content_name: "WhatsApp Connected" });
-      }).catch((err) => console.error("Failed to track WhatsApp connection:", err));
-    }
-  }, [isConnected]);
 
   // Elegant loading screen while authentication/profile is resolving
   // Placed after all hook declarations to satisfy the React Rules of Hooks
@@ -337,55 +275,15 @@ function OnboardingPage() {
               </div>
               <h1 className="mt-5 text-center font-display text-2xl font-bold tracking-tight">Conectar WhatsApp</h1>
               <p className="mt-1.5 text-center text-sm text-muted-foreground">
-                {isConnected 
-                  ? "Seu WhatsApp foi pareado com sucesso!" 
-                  : "Escaneie o QR Code abaixo com seu WhatsApp em Aparelhos conectados → Conectar um aparelho."}
+                {isConnected
+                  ? "Seu WhatsApp foi pareado com sucesso!"
+                  : "Conecte seu WhatsApp para enviar cobranças automáticas aos clientes."}
               </p>
-
-              {!isConnected && isMobile && (
-                <div className="mt-4 p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 text-amber-800 dark:text-amber-400 text-xs leading-relaxed animate-fade-up">
-                  <div className="flex gap-2.5 items-start">
-                    <AlertTriangle className="h-4.5 w-4.5 text-amber-500 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-bold">Está usando o celular?</p>
-                      <p className="mt-1 text-zinc-600 dark:text-zinc-400">
-                        Como você está no celular, você pode tirar um print deste QR Code e enviá-lo para outro dispositivo (como computador ou tablet) para escanear, ou preferencialmente acessar esta página de onboarding diretamente de um computador para realizar o pareamento com facilidade.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-7 grid place-items-center">
-                <div className="rounded-2xl border-2 border-[#25D366] bg-background p-5 shadow-soft">
-                  <div className="grid h-48 w-48 place-items-center rounded-lg bg-white p-4">
-                    {isConnected ? (
-                      <div className="text-center animate-scale-in">
-                        <Check className="mx-auto h-16 w-16 text-emerald-500" strokeWidth={3} />
-                        <span className="mt-2 block text-xs font-semibold text-emerald-600">Conectado!</span>
-                      </div>
-                    ) : qrLoading && !qrCodeUrl ? (
-                      <div className="text-center text-xs text-muted-foreground animate-pulse">
-                        Inicializando instância...
-                      </div>
-                    ) : qrError ? (
-                      <div className="text-center text-xs text-destructive p-2 font-medium">
-                        {qrError}
-                      </div>
-                    ) : qrCodeUrl ? (
-                      <img src={qrCodeUrl} className="h-44 w-44 object-contain animate-fade-in" alt="WhatsApp QR Code" />
-                    ) : (
-                      <div className="text-center text-xs text-muted-foreground animate-pulse">
-                        Gerando QR Code...
-                      </div>
-                    )}
-                  </div>
-                  {!isConnected && (
-                    <div className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                      <QrCode className="h-3.5 w-3.5 animate-pulse" /> Status atualizado em tempo real
-                    </div>
-                  )}
-                </div>
+              <div className="mt-7">
+                <WhatsAppConnectionPanel
+                  profile={profile}
+                  onStatusChange={setIsConnected}
+                />
               </div>
             </div>
           )}
