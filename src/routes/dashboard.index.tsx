@@ -9,9 +9,9 @@ import {
   TrendingUp, TrendingDown, Wallet, Clock, CheckCircle2, AlertCircle, Plus, ArrowUpRight, Zap,
 } from "lucide-react";
 import { useAuth, type PlanType } from "@/hooks/use-auth";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { getEffectiveUserId, resolveEffectiveUserId } from "@/lib/tenant";
+import { useEffectiveUserId } from "@/lib/tenant";
 import { trackDashboardViewed } from "@/lib/pixel";
 import { useQuery } from "@tanstack/react-query";
 
@@ -36,24 +36,14 @@ const fmt = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 
 function DashboardHome() {
   const { user, profile } = useAuth();
-  const [resolvedUserId, setResolvedUserId] = useState<string | undefined>(undefined);
-  
+  const resolvedUserId = useEffectiveUserId(user?.id);
+
   useEffect(() => {
     trackDashboardViewed();
   }, []);
   const fullName = profile?.display_name ?? user?.email?.split("@")[0] ?? "por aí";
   const firstName = fullName.split(" ")[0];
   const plan: PlanType = (profile?.plan as PlanType) ?? "starter";
-
-  useEffect(() => {
-    if (user?.id) {
-      resolveEffectiveUserId(user.id).then((uid) => {
-        setResolvedUserId(uid);
-      });
-    } else {
-      setResolvedUserId(undefined);
-    }
-  }, [user?.id]);
 
   const { data: rawCharges = [] } = useQuery({
     queryKey: ["charges", resolvedUserId],
