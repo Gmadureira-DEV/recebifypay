@@ -110,9 +110,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     // 4. Update pending signup plan in localStorage if applicable
+    // Only apply if the current plan is still "starter" — never overwrite a paid plan
+    // that was set by the admin or Stripe with a stale value from localStorage.
     if (typeof window !== "undefined" && updatedProfile) {
       const pendingPlan = localStorage.getItem("pending_signup_plan");
-      if (pendingPlan && updatedProfile.plan !== pendingPlan) {
+      if (pendingPlan && updatedProfile.plan === "starter" && updatedProfile.plan !== pendingPlan) {
         const { data: newData } = await supabase
           .from("profiles")
           .update({ plan: pendingPlan } as never)
