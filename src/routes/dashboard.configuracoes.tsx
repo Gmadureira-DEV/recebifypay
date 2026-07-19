@@ -58,6 +58,7 @@ function ConfigPage() {
   const [pixKey, setPixKey] = useState("");
   const [defaultMessageTemplate, setDefaultMessageTemplate] = useState("");
   const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState<"perfil" | "pix" | "whatsapp" | "recibos" | "equipe" | "fatura">("perfil");
 
   // WhatsApp connection modal state
   const [whatsappModalOpen, setWhatsappModalOpen] = useState(false);
@@ -413,226 +414,419 @@ function ConfigPage() {
   };
 
   return (
-    <>
-      <DashboardHeader title="Configurações" subtitle="Personalize sua conta e integrações." />
-      <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-        <Card className="p-6">
-          <h2 className="font-display text-base font-semibold">Perfil</h2>
-          <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center">
-            <Avatar className="h-20 w-20">
-              <AvatarFallback className="gradient-primary text-xl font-bold text-primary-foreground">{initials}</AvatarFallback>
-            </Avatar>
-            <div className="grid flex-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Nome</Label>
-                <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Seu nome" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>E-mail</Label>
-                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Empresa (Nome do Negócio)</Label>
-                <Input value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Nome do negócio" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>WhatsApp</Label>
-                <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 99999-9999" />
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 flex justify-end">
-            <Button disabled={saving} onClick={save} className="gradient-primary text-primary-foreground shadow-soft">
-              {saving ? "Salvando…" : "Salvar perfil"}
-            </Button>
-          </div>
-        </Card>
+    <main className="rp-main">
+      {/* Page Header */}
+      <div>
+        <h2 style={{ fontSize: "1.45rem", fontWeight: 700, marginBottom: 6 }}>Configurações</h2>
+        <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)" }}>Ajuste suas conexões, dados de faturamento e preferências.</p>
+      </div>
 
-        {/* Configuration of Recebimento Card */}
-        <Card className="p-6">
-          <h2 className="font-display text-base font-semibold">Configurações de Recebimento (PIX Manual)</h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Configure os dados de recebimento do Pix da sua empresa. Estes dados serão enviados automaticamente nas mensagens de cobrança aos seus clientes.
-          </p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Nome da Empresa (exibido na cobrança)</Label>
-              <Input
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="Nome da sua Empresa"
-              />
+      {/* Setup Progress Bar */}
+      <div className="card" style={{ background: "white", padding: "16px 20px", display: "flex", flexDirection: "column", gap: 12, marginTop: 16, marginBottom: 16, borderColor: "rgba(16, 185, 129, 0.15)", boxShadow: "var(--shadow-sm)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--fg-color)" }}>
+            Ativação da Conta: <span style={{ color: "var(--primary-color)" }}>{profile?.whatsapp_connected ? "Concluída (100%)" : "3 de 4 etapas concluídas (75%)"}</span>
+          </span>
+          {!profile?.whatsapp_connected && (
+            <div style={{ display: "flex", gap: 12, alignItems: "center", fontSize: "0.78rem" }}>
+              <span style={{ color: "var(--fg-light)" }}>Etapa pendente:</span>
+              <button onClick={() => setActiveTab("whatsapp")} style={{ background: "none", border: "none", color: "var(--primary-color)", fontWeight: 700, textDecoration: "underline", cursor: "pointer", padding: 0 }}>
+                Parear WhatsApp API
+              </button>
             </div>
-            <div className="space-y-1.5">
-              <Label>Favorecido (Recebedor do PIX)</Label>
-              <Input
-                value={pixReceiverName}
-                onChange={(e) => setPixReceiverName(e.target.value)}
-                placeholder="Nome completo do beneficiário"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Tipo da Chave PIX</Label>
-              <select
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                value={pixKeyType}
-                onChange={(e) => setPixKeyType(e.target.value)}
-              >
-                <option value="cnpj">CNPJ</option>
-                <option value="cpf">CPF</option>
-                <option value="phone">Celular</option>
-                <option value="email">E-mail</option>
-                <option value="random">Chave Aleatória</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Chave PIX</Label>
-              <Input
-                value={newPixKey}
-                onChange={(e) => setNewPixKey(e.target.value)}
-                placeholder="Sua chave PIX"
-              />
-            </div>
-          </div>
-          <div className="mt-4 flex justify-end">
-            <Button
-              disabled={savingCompany}
-              onClick={handleSaveCompanySettings}
-              className="gradient-primary text-primary-foreground shadow-soft"
-            >
-              {savingCompany ? "Salvando…" : "Salvar Configurações"}
-            </Button>
-          </div>
-        </Card>
+          )}
+        </div>
+        <div style={{ width: "100%", height: 6, backgroundColor: "#e7e5e4", borderRadius: 9999, overflow: "hidden" }}>
+          <div style={{ width: profile?.whatsapp_connected ? "100%" : "75%", backgroundColor: "var(--primary-color)", height: "100%", borderRadius: 9999 }} />
+        </div>
+      </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
-          <IntegrationCard
-            icon={MessageCircle}
-            title="WhatsApp"
-            desc={profile?.whatsapp_connected ? "Seu número está ativo e enviando cobranças." : "Conecte seu WhatsApp para enviar mensagens automáticas."}
-            connected={!!profile?.whatsapp_connected}
-            onManage={() => setWhatsappModalOpen(true)}
-          />
-          <IntegrationCard
-            icon={CreditCard}
-            title="Gateway de pagamento"
-            desc="Integração em breve (Mercado Pago)"
-            connected={false}
-          />
-          <IntegrationCard
-            icon={QrCode}
-            title="Chave Pix"
-            desc={pixLabel}
-            connected={!!newPixKey || !!pixKey}
-          />
+      {/* Tab View layout */}
+      <div className="card animate-fade-up" style={{ background: "white", padding: 32, display: "flex", flexDirection: "row", gap: 24, minHeight: 500, flexWrap: "wrap" }}>
+        {/* Left Tab selectors */}
+        <div className="tabs-nav-box" style={{ width: "100%", maxWidth: "200px" }}>
+          <div onClick={() => setActiveTab("perfil")} className={`tab-link-item ${activeTab === "perfil" ? "active" : ""}`}>Meu Perfil</div>
+          <div onClick={() => setActiveTab("pix")} className={`tab-link-item ${activeTab === "pix" ? "active" : ""}`}>Chave Pix</div>
+          <div onClick={() => setActiveTab("whatsapp")} className={`tab-link-item ${activeTab === "whatsapp" ? "active" : ""}`}>WhatsApp API</div>
+          <div onClick={() => setActiveTab("recibos")} className={`tab-link-item ${activeTab === "recibos" ? "active" : ""}`}>Recibos PDF</div>
+          <div onClick={() => setActiveTab("equipe")} className={`tab-link-item ${activeTab === "equipe" ? "active" : ""}`}>Gestão de Equipe</div>
+          <div onClick={() => setActiveTab("fatura")} className={`tab-link-item ${activeTab === "fatura" ? "active" : ""}`}>Página de Pagamento</div>
         </div>
 
-        <Card className="p-6">
-          <h2 className="font-display text-base font-semibold">Mensagem de Cobrança Personalizada (WhatsApp)</h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Defina o modelo de texto enviado no WhatsApp. Use variáveis como {"{{nome_cliente}}"}, {"{{company_name}}"}, {"{{valor}}"}, {"{{vencimento}}"}, {"{{pix_key}}"} e {"{{pix_receiver_name}}"}.
-          </p>
-          <div className="mt-5 space-y-4">
-            <div className="space-y-1.5">
-              <Label>Template da Mensagem</Label>
-              <Textarea
+        {/* Tab 1: Meu Perfil */}
+        <div className={`tab-pane ${activeTab === "perfil" ? "active" : ""}`} style={{ flexGrow: 1, paddingLeft: 24, display: activeTab === "perfil" ? "block" : "none" }}>
+          <div style={{ maxWidth: 600, width: "100%" }}>
+            <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>Dados do Perfil</h3>
+            <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 24 }}>Gerencie suas informações cadastrais básicas.</p>
+            
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="prof-name">Nome Completo</label>
+                  <input type="text" id="prof-name" className="form-input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Seu nome" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="prof-email">E-mail</label>
+                  <input type="email" id="prof-email" className="form-input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" />
+                </div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="prof-business">Empresa (Nome do Negócio)</label>
+                  <input type="text" id="prof-business" className="form-input" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Nome do negócio" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="prof-phone">WhatsApp Cadastrado</label>
+                  <input type="text" id="prof-phone" className="form-input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 99999-9999" />
+                </div>
+              </div>
+              <button onClick={save} disabled={saving} className="btn btn-primary btn-sm" style={{ fontWeight: 700, alignSelf: "flex-start", marginTop: 8 }}>
+                {saving ? "Salvando..." : "Salvar Alterações"}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Tab 2: Chave Pix */}
+        <div className={`tab-pane ${activeTab === "pix" ? "active" : ""}`} style={{ flexGrow: 1, paddingLeft: 24, display: activeTab === "pix" ? "block" : "none" }}>
+          <div style={{ maxWidth: 600, width: "100%" }}>
+            <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>Dados da Conta Pix (PIX Manual)</h3>
+            <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 24 }}>Configure os dados de recebimento Pix. Eles serão enviados nas cobranças aos seus clientes.</p>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="company-name">Nome da Empresa (exibido na cobrança)</label>
+                  <input type="text" id="company-name" className="form-input" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Minha Empresa Ltda" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="pix-receiver">Favorecido (Recebedor do PIX)</label>
+                  <input type="text" id="pix-receiver" className="form-input" value={pixReceiverName} onChange={(e) => setPixReceiverName(e.target.value)} placeholder="Nome completo do beneficiário" />
+                </div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="pix-key-type">Tipo da Chave PIX</label>
+                  <select id="pix-key-type" className="form-input" style={{ backgroundColor: "white" }} value={pixKeyType} onChange={(e) => setPixKeyType(e.target.value)}>
+                    <option value="cnpj">CNPJ</option>
+                    <option value="cpf">CPF</option>
+                    <option value="phone">Celular</option>
+                    <option value="email">E-mail</option>
+                    <option value="random">Chave Aleatória</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="new-pix-key">Chave PIX</label>
+                  <input type="text" id="new-pix-key" className="form-input" value={newPixKey} onChange={(e) => setNewPixKey(e.target.value)} placeholder="Sua chave PIX" />
+                </div>
+              </div>
+              <button onClick={handleSaveCompanySettings} disabled={savingCompany} className="btn btn-primary btn-sm" style={{ fontWeight: 700, alignSelf: "flex-start", marginTop: 8 }}>
+                {savingCompany ? "Salvando..." : "Salvar Chave Pix"}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Tab 3: WhatsApp API */}
+        <div className={`tab-pane ${activeTab === "whatsapp" ? "active" : ""}`} style={{ flexGrow: 1, paddingLeft: 24, display: activeTab === "whatsapp" ? "block" : "none" }}>
+          <div style={{ maxWidth: 650, width: "100%" }}>
+            <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>WhatsApp API</h3>
+            <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 24 }}>Conecte e gerencie a conexão do seu WhatsApp comercial para o disparo de mensagens.</p>
+
+            <div style={{ background: "var(--bg-color)", border: "1px solid var(--panel-border)", borderRadius: "var(--radius-md)", padding: 20, marginBottom: 24 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <strong style={{ fontSize: "0.85rem", color: "var(--fg-color)" }}>Status da Conexão</strong>
+                {profile?.whatsapp_connected ? (
+                  <span className="badge badge-success"><span className="badge-dot" />Conectado</span>
+                ) : (
+                  <span className="badge badge-danger"><span className="badge-dot" />Desconectado</span>
+                )}
+              </div>
+              <p style={{ fontSize: "0.8rem", color: "var(--fg-muted)", margin: 0 }}>
+                {profile?.whatsapp_connected 
+                  ? "Seu número está pareado e pronto para enviar mensagens de cobrança Pix automáticas." 
+                  : "A API do WhatsApp está desconectada. Você precisa parear seu celular para iniciar disparos automáticos."}
+              </p>
+              
+              <div style={{ marginTop: 16 }}>
+                <WhatsAppConnectionPanel
+                  profile={profile}
+                  onRefreshProfile={refreshProfile}
+                  onStatusChange={(connected) => {
+                    if (connected) refreshProfile();
+                  }}
+                />
+              </div>
+            </div>
+
+            <hr style={{ border: "none", borderTop: "1px solid var(--panel-border)", margin: "24px 0" }} />
+
+            <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>Mensagem de Cobrança (WhatsApp)</h3>
+            <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 20 }}>
+              Defina o modelo de texto enviado no WhatsApp. Use variáveis como {"{{nome_cliente}}"}, {"{{company_name}}"}, {"{{valor}}"}, {"{{vencimento}}"}, {"{{pix_key}}"} e {"{{pix_receiver_name}}"}.
+            </p>
+            
+            <div className="form-group" style={{ marginBottom: 16 }}>
+              <label className="form-label" htmlFor="msg-template">Template da Mensagem</label>
+              <textarea
+                id="msg-template"
                 rows={5}
+                className="form-input"
+                style={{ fontFamily: "inherit", resize: "vertical" }}
                 value={defaultMessageTemplate}
                 onChange={(e) => setDefaultMessageTemplate(e.target.value)}
                 placeholder={`Olá {{nome_cliente}}.\n\nAqui é {{company_name}}.\n\nIdentificamos uma cobrança pendente no valor de R$ {{valor}} com vencimento em {{vencimento}}.\n\nChave Pix: {{pix_key}}\nFavorecido: {{pix_receiver_name}}\n\nCaso já tenha efetuado o pagamento, desconsidere esta mensagem.\n\nAtenciosamente,\n{{company_name}}`}
               />
             </div>
+            
+            <button onClick={save} disabled={saving} className="btn btn-primary btn-sm" style={{ fontWeight: 700 }}>
+              {saving ? "Salvando..." : "Salvar Template de Mensagem"}
+            </button>
           </div>
-        </Card>
+        </div>
 
-        {/* Gestão de Equipe (Business Gated) */}
-        <Card className="relative overflow-hidden p-6 border-slate-200">
-          <div className="flex items-center justify-between border-b pb-4 mb-5">
-            <div>
-              <h2 className="font-display text-base font-semibold flex items-center gap-2">
-                <Users className="h-5 w-5 text-primary" /> Gestão de Equipe
-              </h2>
-              <p className="text-xs text-muted-foreground mt-1">
-                Adicione administradores ou funcionários para gerenciar suas cobranças de forma conjunta.
-              </p>
-            </div>
-            {!isBusiness && (
-              <Badge variant="outline" className="border-amber-500/20 bg-amber-500/10 text-amber-600 gap-1 font-semibold">
-                <Lock className="h-3 w-3" /> Plano Business
-              </Badge>
-            )}
-          </div>
-
-          <div className={!isBusiness ? "opacity-30 pointer-events-none filter blur-[1.5px]" : ""}>
-            {/* Form to Invite */}
-            <form onSubmit={handleAddMember} className="grid gap-4 sm:grid-cols-3 items-end mb-6">
-              <div className="space-y-1.5 sm:col-span-1">
-                <Label>E-mail do Membro</Label>
-                <Input
-                  type="email"
-                  placeholder="email@membro.com"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  disabled={!isBusiness || inviting}
-                  required={isBusiness}
-                />
+        {/* Tab 4: Recibos PDF (Business Gated) */}
+        <div className={`tab-pane ${activeTab === "recibos" ? "active" : ""}`} style={{ flexGrow: 1, paddingLeft: 24, display: activeTab === "recibos" ? "block" : "none", position: "relative" }}>
+          {!isBusiness && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/60 backdrop-blur-xs p-6 text-center" style={{ zIndex: 20 }}>
+              <div className="rounded-full bg-primary/10 p-3 text-primary mb-3">
+                <Lock className="h-6 w-6" />
               </div>
-              <div className="space-y-1.5 sm:col-span-1">
-                <Label>Cargo / Permissão</Label>
-                <select
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                  value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as any)}
-                  disabled={!isBusiness || inviting}
-                >
+              <h3 className="font-display text-base font-semibold">Módulo de Recibos Bloqueado</h3>
+              <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
+                Apenas clientes no plano Business podem personalizar logotipo, dados corporativos e modelos de recibos.
+              </p>
+              <button onClick={() => navigate({ to: "/planos" })} className="btn btn-primary font-semibold shadow-soft">
+                Fazer Upgrade para Business
+              </button>
+            </div>
+          )}
+
+          <div style={{ opacity: isBusiness ? 1 : 0.25, pointerEvents: isBusiness ? "auto" : "none" }}>
+            <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>Personalização de Recibos</h3>
+            <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 24 }}>Ajuste a identidade visual e dados que aparecem no recibo em PDF gerado.</p>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 24, flexWrap: "wrap" }}>
+              {/* Form Settings */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <div className="form-group">
+                  <label className="form-label">Logotipo da Empresa</label>
+                  <input
+                    type="file"
+                    accept="image/png, image/jpeg, image/jpg, image/webp"
+                    onChange={handleLogoUpload}
+                    disabled={uploadingLogo}
+                    className="form-input"
+                    style={{ fontSize: "0.8rem", padding: "6px 12px" }}
+                  />
+                  {receiptLogoUrl && (
+                    <span style={{ fontSize: "0.7rem", color: "var(--fg-light)", wordBreak: "break-all", marginTop: 4, display: "block" }}>
+                      Enviado: <a href={receiptLogoUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--primary-color)", textDecoration: "underline" }}>ver imagem</a>
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="receipt-name">Razão Social</label>
+                    <input type="text" id="receipt-name" className="form-input" value={receiptCompanyName} onChange={(e) => setReceiptCompanyName(e.target.value)} placeholder="Minha Empresa Ltda" />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="receipt-trade">Nome Fantasia (opcional)</label>
+                    <input type="text" id="receipt-trade" className="form-input" value={receiptTradeName} onChange={(e) => setReceiptTradeName(e.target.value)} placeholder="Nome Fantasia" />
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="receipt-cnpj">CNPJ (opcional)</label>
+                    <input type="text" id="receipt-cnpj" className="form-input" value={receiptCnpj} onChange={(e) => setReceiptCnpj(e.target.value)} placeholder="00.000.000/0001-00" />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="receipt-phone">Telefone</label>
+                    <input type="text" id="receipt-phone" className="form-input" value={receiptPhone} onChange={(e) => setReceiptPhone(e.target.value)} placeholder="(11) 99999-9999" />
+                  </div>
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="receipt-email">E-mail</label>
+                    <input type="email" id="receipt-email" className="form-input" value={receiptEmail} onChange={(e) => setReceiptEmail(e.target.value)} placeholder="contato@empresa.com" />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="receipt-website">Site</label>
+                    <input type="text" id="receipt-website" className="form-input" value={receiptWebsite} onChange={(e) => setReceiptWebsite(e.target.value)} placeholder="www.empresa.com" />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="receipt-addr">Endereço Completo</label>
+                  <input type="text" id="receipt-addr" className="form-input" value={receiptAddress} onChange={(e) => setReceiptAddress(e.target.value)} placeholder="Av. Paulista, 1000 - São Paulo/SP" />
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+                  <div className="form-group">
+                    <label className="form-label">Cor Principal</label>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input type="color" value={receiptPrimaryColor} onChange={(e) => setReceiptPrimaryColor(e.target.value)} style={{ width: 32, height: 32, border: "none", padding: 0, cursor: "pointer", borderRadius: 4 }} />
+                      <input type="text" className="form-input font-mono" value={receiptPrimaryColor} onChange={(e) => setReceiptPrimaryColor(e.target.value)} style={{ padding: 4, fontSize: "0.75rem" }} />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Cor Títulos</label>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input type="color" value={receiptTitleColor} onChange={(e) => setReceiptTitleColor(e.target.value)} style={{ width: 32, height: 32, border: "none", padding: 0, cursor: "pointer", borderRadius: 4 }} />
+                      <input type="text" className="form-input font-mono" value={receiptTitleColor} onChange={(e) => setReceiptTitleColor(e.target.value)} style={{ padding: 4, fontSize: "0.75rem" }} />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Destaque</label>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input type="color" value={receiptAccentColor} onChange={(e) => setReceiptAccentColor(e.target.value)} style={{ width: 32, height: 32, border: "none", padding: 0, cursor: "pointer", borderRadius: 4 }} />
+                      <input type="text" className="form-input font-mono" value={receiptAccentColor} onChange={(e) => setReceiptAccentColor(e.target.value)} style={{ padding: 4, fontSize: "0.75rem" }} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="receipt-footer">Rodapé do Recibo</label>
+                  <textarea id="receipt-footer" rows={2} className="form-input" value={receiptFooterMessage} onChange={(e) => setReceiptFooterMessage(e.target.value)} placeholder="Obrigado pela preferência!" style={{ fontFamily: "inherit" }} />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="receipt-whatsapp-msg">Mensagem WhatsApp Customizada</label>
+                  <textarea id="receipt-whatsapp-msg" rows={3} className="form-input" value={receiptCustomMessage} onChange={(e) => setReceiptCustomMessage(e.target.value)} placeholder="Olá {{cliente_nome}}! Segue seu recibo..." style={{ fontFamily: "inherit" }} />
+                </div>
+
+                <button onClick={handleSaveReceiptSettings} disabled={savingReceiptSettings} className="btn btn-primary btn-sm" style={{ fontWeight: 700, alignSelf: "flex-start", marginTop: 8 }}>
+                  {savingReceiptSettings ? "Salvando..." : "Salvar Configurações"}
+                </button>
+              </div>
+
+              {/* Real-time Preview Box */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--fg-light)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Pré-visualização em Tempo Real</span>
+                
+                <div className="card" style={{ background: "white", padding: 24, border: "1px solid var(--panel-border)", boxShadow: "var(--shadow-md)", borderRadius: "var(--radius-lg)", position: "relative", overflow: "hidden" }}>
+                  <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 4, backgroundColor: receiptPrimaryColor }} />
+                  
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--panel-border)", paddingBottom: 12, marginBottom: 16 }}>
+                    {receiptLogoUrl ? (
+                      <img src={receiptLogoUrl} alt="Logo" style={{ height: 24, maxWidth: 100, objectFit: "contain" }} />
+                    ) : (
+                      <strong style={{ fontSize: "0.85rem", color: receiptTitleColor }}>{receiptTradeName || receiptCompanyName || "Sua Empresa"}</strong>
+                    )}
+                    <span className="badge badge-success" style={{ backgroundColor: `${receiptPrimaryColor}15`, color: receiptPrimaryColor, border: "none" }}><span className="badge-dot" style={{ backgroundColor: receiptPrimaryColor }} />PAGO</span>
+                  </div>
+
+                  <div style={{ textAlign: "center", padding: "12px 0" }}>
+                    <h4 style={{ fontSize: "1.1rem", fontWeight: 800, margin: 0, color: receiptTitleColor }}>Recibo de Pagamento</h4>
+                    <span style={{ fontSize: "0.68rem", color: "var(--fg-light)" }}>Comprovante Pix oficial</span>
+                    <h3 style={{ fontSize: "1.65rem", fontWeight: 900, marginTop: 12, marginBottom: 0, color: receiptPrimaryColor }}>R$ 350,00</h3>
+                  </div>
+
+                  <hr style={{ border: "none", borderTop: "1px dashed var(--panel-border)", margin: "16px 0" }} />
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: "0.78rem" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: "var(--fg-muted)" }}>Cliente:</span>
+                      <strong style={{ color: "var(--fg-color)" }}>João da Silva</strong>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: "var(--fg-muted)" }}>Forma:</span>
+                      <strong style={{ color: "var(--fg-color)" }}>Pix</strong>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: "var(--fg-muted)" }}>Emissão:</span>
+                      <strong style={{ color: "var(--fg-color)" }}>18/07/2026 às 14:37</strong>
+                    </div>
+                  </div>
+
+                  <div style={{ background: "var(--bg-color)", padding: 10, borderRadius: "var(--radius-sm)", fontSize: "0.78rem", marginTop: 12 }}>
+                    <span style={{ color: "var(--fg-light)", display: "block", fontSize: "0.68rem" }}>Serviço</span>
+                    <strong style={{ color: "var(--fg-color)" }}>Consultoria Financeira</strong>
+                  </div>
+
+                  <hr style={{ border: "none", borderTop: "1px solid var(--panel-border)", margin: "16px 0" }} />
+
+                  <div style={{ textAlign: "center", fontSize: "0.72rem", color: "var(--fg-light)", whiteSpace: "pre-line" }}>
+                    {receiptFooterMessage || "Obrigado pela preferência! Em caso de dúvidas entre em contato conosco."}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Tab 5: Gestão de Equipe (Business Gated) */}
+        <div className={`tab-pane ${activeTab === "equipe" ? "active" : ""}`} style={{ flexGrow: 1, paddingLeft: 24, display: activeTab === "equipe" ? "block" : "none", position: "relative" }}>
+          {!isBusiness && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/60 backdrop-blur-xs p-6 text-center" style={{ zIndex: 20 }}>
+              <div className="rounded-full bg-primary/10 p-3 text-primary mb-3">
+                <Lock className="h-6 w-6" />
+              </div>
+              <h3 className="font-display text-base font-semibold">Módulo de Equipe Bloqueado</h3>
+              <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
+                Apenas clientes no plano Business podem convidar funcionários e gerenciar permissões da equipe.
+              </p>
+              <button onClick={() => navigate({ to: "/planos" })} className="btn btn-primary font-semibold shadow-soft">
+                Fazer Upgrade para Business
+              </button>
+            </div>
+          )}
+
+          <div style={{ opacity: isBusiness ? 1 : 0.25, pointerEvents: isBusiness ? "auto" : "none" }}>
+            <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>Gestão de Equipe</h3>
+            <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 24 }}>Adicione administradores ou funcionários para gerenciar suas cobranças de forma conjunta.</p>
+
+            <form onSubmit={handleAddMember} style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 24 }}>
+              <div className="form-group" style={{ flexGrow: 1, minWidth: 200 }}>
+                <label className="form-label" htmlFor="team-email">E-mail do Membro</label>
+                <input type="email" id="team-email" className="form-input" placeholder="email@membro.com" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required={isBusiness} />
+              </div>
+              <div className="form-group" style={{ width: 200 }}>
+                <label className="form-label" htmlFor="team-role">Cargo / Permissão</label>
+                <select id="team-role" className="form-input" style={{ backgroundColor: "white" }} value={inviteRole} onChange={(e) => setInviteRole(e.target.value as any)}>
                   <option value="admin">Administrador (Total)</option>
                   <option value="staff">Funcionário (Visualização/Envio)</option>
                 </select>
               </div>
-              <Button
-                type="submit"
-                disabled={!isBusiness || inviting || !inviteEmail}
-                className="gradient-primary text-primary-foreground shadow-soft sm:col-span-1 h-9"
-              >
+              <button type="submit" disabled={inviting || !inviteEmail} className="btn btn-primary btn-sm" style={{ fontWeight: 700, height: 38 }}>
                 {inviting ? "Convidando..." : "Convidar"}
-              </Button>
+              </button>
             </form>
 
-            {/* Members List */}
-            <div className="border rounded-lg divide-y bg-card/50">
+            <h4 style={{ fontSize: "0.9rem", fontWeight: 700, marginBottom: 12 }}>Membros da Equipe</h4>
+            <div style={{ border: "1px solid var(--panel-border)", borderRadius: "var(--radius-md)", overflow: "hidden" }}>
               {loadingTeam ? (
-                <div className="p-4 text-center text-xs text-muted-foreground">Carregando membros da equipe...</div>
+                <div style={{ padding: 16, textAlign: "center", fontSize: "0.8rem", color: "var(--fg-light)" }}>Carregando equipe...</div>
               ) : teamMembers.length === 0 ? (
-                <div className="p-4 text-center text-xs text-muted-foreground">Nenhum membro na equipe ainda.</div>
+                <div style={{ padding: 16, textAlign: "center", fontSize: "0.8rem", color: "var(--fg-light)" }}>Nenhum membro convidado ainda.</div>
               ) : (
                 teamMembers.map((member) => {
                   const mEmail = member.profiles?.email || "—";
                   const mName = member.profiles?.display_name || "Membro";
-                  const mInitials = mName.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase();
                   return (
-                    <div key={member.id} className="flex items-center justify-between p-3">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">{mInitials}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="text-sm font-medium">{mName}</p>
-                          <p className="text-xs text-muted-foreground">{mEmail}</p>
-                        </div>
+                    <div key={member.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", borderBottom: "1px solid var(--panel-border)" }}>
+                      <div>
+                        <strong style={{ fontSize: "0.85rem", color: "var(--fg-color)" }}>{mName}</strong>
+                        <span style={{ fontSize: "0.75rem", color: "var(--fg-light)", display: "block" }}>{mEmail}</span>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <Badge variant="outline" className={member.role === 'admin' ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-slate-50 text-slate-700 border-slate-200'}>
+                      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                        <span className={`badge ${member.role === 'admin' ? 'badge-info' : 'badge-muted'}`} style={{ fontSize: "0.68rem" }}>
                           {member.role === "admin" ? "Admin" : "Staff"}
-                        </Badge>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                          disabled={removingId === member.id}
+                        </span>
+                        <button
                           onClick={() => handleRemoveMember(member.id)}
+                          disabled={removingId === member.id}
+                          className="btn btn-ghost btn-xs"
+                          style={{ color: "var(--danger-color)" }}
+                          title="Remover"
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                          <svg style={{ width: 14, height: 14 }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
                       </div>
                     </div>
                   );
@@ -640,161 +834,12 @@ function ConfigPage() {
               )}
             </div>
           </div>
+        </div>
 
+        {/* Tab 6: Página de Pagamento (Business Gated) */}
+        <div className={`tab-pane ${activeTab === "fatura" ? "active" : ""}`} style={{ flexGrow: 1, paddingLeft: 24, display: activeTab === "fatura" ? "block" : "none", position: "relative" }}>
           {!isBusiness && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/20 backdrop-blur-xs p-6 text-center">
-              <div className="rounded-full bg-primary/10 p-3 text-primary mb-3">
-                <Lock className="h-6 w-6" />
-              </div>
-              <h3 className="font-display text-base font-semibold">Módulo de Equipe Bloqueado</h3>
-              <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
-                Apenas clientes no plano Business podem convidar funcionários e gerenciar permissões.
-              </p>
-              <Button onClick={() => navigate({ to: "/planos" })} className="gradient-primary text-primary-foreground font-semibold shadow-soft">
-                Fazer Upgrade para Business
-              </Button>
-            </div>
-          )}
-        </Card>
-
-        {/* Página de Pagamento Personalizada (Business Gated) */}
-        <Card className="relative overflow-hidden p-6 border-slate-200">
-          <div className="flex items-center justify-between border-b pb-4 mb-5">
-            <div>
-              <h2 className="font-display text-base font-semibold flex items-center gap-2">
-                <Palette className="h-5 w-5 text-primary" /> Página de Pagamento Personalizada
-              </h2>
-              <p className="text-xs text-muted-foreground mt-1">
-                Personalize a página pública que seu cliente acessa para ver a cobrança Pix e o QR Code.
-              </p>
-            </div>
-            {!isBusiness && (
-              <Badge variant="outline" className="border-amber-500/20 bg-amber-500/10 text-amber-600 gap-1 font-semibold">
-                <Lock className="h-3 w-3" /> Plano Business
-              </Badge>
-            )}
-          </div>
-
-          <div className={!isBusiness ? "opacity-30 pointer-events-none filter blur-[1.5px]" : ""}>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label>Nome da Empresa (Página de Fatura)</Label>
-                  <Input
-                    placeholder="Minha Empresa Ltda"
-                    value={customCompanyName}
-                    onChange={(e) => setCustomCompanyName(e.target.value)}
-                    disabled={!isBusiness}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>URL do Logotipo da Empresa</Label>
-                  <Input
-                    placeholder="https://suaempresa.com/logo.png"
-                    value={customLogoUrl}
-                    onChange={(e) => setCustomLogoUrl(e.target.value)}
-                    disabled={!isBusiness}
-                  />
-                  <p className="text-[10px] text-muted-foreground">Cole o link da imagem do seu logo (PNG ou JPG com fundo transparente).</p>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Cor de Destaque da Fatura</Label>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="color"
-                      className="h-10 w-10 cursor-pointer rounded-lg border border-input bg-transparent"
-                      value={customThemeColor}
-                      onChange={(e) => setCustomThemeColor(e.target.value)}
-                      disabled={!isBusiness}
-                    />
-                    <Input
-                      type="text"
-                      className="font-mono"
-                      placeholder="#000000"
-                      value={customThemeColor}
-                      onChange={(e) => setCustomThemeColor(e.target.value)}
-                      disabled={!isBusiness}
-                    />
-                  </div>
-                  <div className="flex flex-wrap gap-2 mt-1">
-                    {["#6366F1", "#10B981", "#F43F5E", "#F59E0B", "#000000", "#2563EB"].map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        className="h-6 w-6 rounded-full border border-border transition-transform hover:scale-110"
-                        style={{ backgroundColor: color }}
-                        onClick={() => setCustomThemeColor(color)}
-                        disabled={!isBusiness}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label>Modelo de Layout</Label>
-                  <select
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                    value={customLayout}
-                    onChange={(e) => setCustomLayout(e.target.value)}
-                    disabled={!isBusiness}
-                  >
-                    <option value="classic">Clássico (Foco no Pix)</option>
-                    <option value="modern">Moderno (Detalhado com Itens)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Visual Live Preview Box */}
-              <div className="border rounded-xl p-4 bg-muted/40 flex flex-col justify-between min-h-[240px]">
-                <div>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Pré-visualização da Fatura</span>
-                  <div className="mt-4 flex items-center gap-3">
-                    {customLogoUrl ? (
-                      <img src={customLogoUrl} alt="Logo" className="h-8 max-w-[120px] object-contain rounded-md" onError={(e) => (e.currentTarget.style.display = "none")} />
-                    ) : (
-                      <div className="h-8 w-8 rounded-md flex items-center justify-center text-xs font-bold font-display text-white" style={{ backgroundColor: customThemeColor }}>
-                        {(customCompanyName || "E")[0]?.toUpperCase() || "E"}
-                      </div>
-                    )}
-                    <span className="text-sm font-semibold">{customCompanyName || "Sua Empresa"}</span>
-                  </div>
-                  <div className="mt-6 border-t pt-4 space-y-2">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-muted-foreground">Valor Cobrado:</span>
-                      <span className="font-semibold text-foreground">R$ 150,00</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-muted-foreground">Vencimento:</span>
-                      <span className="font-semibold text-foreground">15/06/2026</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-4 border-t flex flex-col items-center">
-                  <div className="h-20 w-20 bg-card border rounded-lg flex items-center justify-center text-[10px] text-muted-foreground">
-                    [ QR CODE ]
-                  </div>
-                  <Button size="sm" className="mt-3 w-full text-xs text-white" style={{ backgroundColor: customThemeColor }}>
-                    Copiar Código Pix
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 flex justify-end">
-              <Button
-                disabled={!isBusiness || savingCustomPaymentPage}
-                onClick={handleSaveCustomPage}
-                className="gradient-primary text-primary-foreground shadow-soft"
-              >
-                {savingCustomPaymentPage ? "Salvando..." : "Salvar Página de Pagamento"}
-              </Button>
-            </div>
-          </div>
-
-          {!isBusiness && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/20 backdrop-blur-xs p-6 text-center">
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/60 backdrop-blur-xs p-6 text-center" style={{ zIndex: 20 }}>
               <div className="rounded-full bg-primary/10 p-3 text-primary mb-3">
                 <Lock className="h-6 w-6" />
               </div>
@@ -802,373 +847,93 @@ function ConfigPage() {
               <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
                 Apenas clientes no plano Business podem personalizar logo, cores e layout de suas faturas.
               </p>
-              <Button onClick={() => navigate({ to: "/planos" })} className="gradient-primary text-primary-foreground font-semibold shadow-soft">
+              <button onClick={() => navigate({ to: "/planos" })} className="btn btn-primary font-semibold shadow-soft">
                 Fazer Upgrade para Business
-              </Button>
+              </button>
             </div>
           )}
-        </Card>
 
-        {/* Personalização de Recibos (Business Gated) */}
-        <Card className="relative overflow-hidden p-6 border-slate-200">
-          <div className="flex items-center justify-between border-b pb-4 mb-5">
-            <div>
-              <h2 className="font-display text-base font-semibold flex items-center gap-2">
-                <Receipt className="h-5 w-5 text-primary" /> Personalização de Recibos
-              </h2>
-              <p className="text-xs text-muted-foreground mt-1">
-                Personalize a identidade visual, dados corporativos e modelos de mensagens do recibo emitido.
-              </p>
+          <div style={{ opacity: isBusiness ? 1 : 0.25, pointerEvents: isBusiness ? "auto" : "none" }}>
+            <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>Página de Pagamento Personalizada</h3>
+            <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 24 }}>Configure a página de cobrança que seu cliente acessará para fazer o pagamento Pix.</p>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 24, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="pay-company-name">Nome da Empresa (Página de Fatura)</label>
+                  <input type="text" id="pay-company-name" className="form-input" value={customCompanyName} onChange={(e) => setCustomCompanyName(e.target.value)} placeholder="Minha Empresa Ltda" />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="pay-logo-url">URL do Logotipo da Empresa</label>
+                  <input type="text" id="pay-logo-url" className="form-input" value={customLogoUrl} onChange={(e) => setCustomLogoUrl(e.target.value)} placeholder="https://suaempresa.com/logo.png" />
+                  <span style={{ fontSize: "0.68rem", color: "var(--fg-light)", marginTop: 4, display: "block" }}>Cole o link da imagem do seu logo (PNG ou JPG com fundo transparente).</span>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Cor de Destaque da Fatura</label>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input type="color" value={customThemeColor} onChange={(e) => setCustomThemeColor(e.target.value)} style={{ width: 40, height: 40, border: "none", padding: 0, cursor: "pointer", borderRadius: 6 }} />
+                    <input type="text" className="form-input font-mono" value={customThemeColor} onChange={(e) => setCustomThemeColor(e.target.value)} placeholder="#000000" />
+                  </div>
+                  <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                    {["#6366F1", "#10B981", "#F43F5E", "#F59E0B", "#000000", "#2563EB"].map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        style={{ width: 24, height: 24, borderRadius: "50%", backgroundColor: color, border: "1px solid var(--panel-border)", cursor: "pointer", transition: "transform var(--transition-fast)" }}
+                        onClick={() => setCustomThemeColor(color)}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <button onClick={handleSaveCustomPage} disabled={savingCustomPaymentPage} className="btn btn-primary btn-sm" style={{ fontWeight: 700, alignSelf: "flex-start", marginTop: 8 }}>
+                  {savingCustomPaymentPage ? "Salvando..." : "Salvar Configurações"}
+                </button>
+              </div>
+
+              {/* Preview Box */}
+              <div>
+                <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--fg-light)", textTransform: "uppercase", letterSpacing: "0.05em", display: "block", marginBottom: 12 }}>Pré-visualização da Fatura</span>
+                <div className="card" style={{ background: "var(--bg-color)", padding: 20, border: "1px solid var(--panel-border)", borderRadius: "var(--radius-lg)", minHeight: 300, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      {customLogoUrl ? (
+                        <img src={customLogoUrl} alt="Logo" style={{ height: 28, maxWidth: 100, objectFit: "contain" }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                      ) : (
+                        <div style={{ width: 28, height: 28, borderRadius: "var(--radius-md)", backgroundColor: customThemeColor, color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: "0.9rem" }}>
+                          {(customCompanyName || "E")[0]?.toUpperCase() || "E"}
+                        </div>
+                      )}
+                      <strong style={{ fontSize: "0.85rem" }}>{customCompanyName || "Sua Empresa"}</strong>
+                    </div>
+
+                    <div style={{ marginTop: 24, borderTop: "1px solid var(--panel-border)", paddingTop: 16, display: "flex", flexDirection: "column", gap: 10, fontSize: "0.78rem" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between" }}>
+                        <span style={{ color: "var(--fg-light)" }}>Valor Cobrado:</span>
+                        <strong style={{ color: "var(--fg-color)" }}>R$ 150,00</strong>
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between" }}>
+                        <span style={{ color: "var(--fg-light)" }}>Vencimento:</span>
+                        <strong style={{ color: "var(--fg-color)" }}>15/06/2026</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 24 }}>
+                    <div style={{ width: 80, height: 80, backgroundColor: "white", border: "1px solid var(--panel-border)", borderRadius: "var(--radius-md)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.68rem", color: "var(--fg-light)" }}>
+                      [ QR CODE ]
+                    </div>
+                    <button className="btn btn-primary btn-xs" style={{ backgroundColor: customThemeColor, color: "white", width: "100%", marginTop: 12 }}>
+                      Copiar Código Pix
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-            {!isBusiness && (
-              <Badge variant="outline" className="border-amber-500/20 bg-amber-500/10 text-amber-600 gap-1 font-semibold">
-                <Lock className="h-3 w-3" /> Plano Business
-              </Badge>
-            )}
           </div>
-
-          <div className={!isBusiness ? "opacity-30 pointer-events-none filter blur-[1.5px]" : ""}>
-            <div className="grid gap-6 lg:grid-cols-12">
-              
-              {/* Form Settings */}
-              <div className="lg:col-span-7 space-y-5">
-                
-                {/* Logo & Identity */}
-                <div className="space-y-4 border rounded-xl p-4 bg-card">
-                  <h3 className="text-sm font-semibold border-b pb-2">Identidade Visual</h3>
-                  
-                  <div className="space-y-1.5">
-                    <Label>Logotipo da Empresa</Label>
-                    <div className="flex items-center gap-3">
-                      <Input
-                        type="file"
-                        accept="image/png, image/jpeg, image/jpg, image/webp"
-                        onChange={handleLogoUpload}
-                        disabled={!isBusiness || uploadingLogo}
-                        className="cursor-pointer font-medium text-xs text-muted-foreground"
-                      />
-                    </div>
-                    {receiptLogoUrl ? (
-                      <p className="text-[10px] text-muted-foreground truncate">
-                        Logotipo carregado: <a href={receiptLogoUrl} target="_blank" rel="noopener noreferrer" className="underline text-primary hover:text-primary/80 font-mono">{receiptLogoUrl}</a>
-                      </p>
-                    ) : (
-                      <p className="text-[10px] text-muted-foreground">PNG, JPG, JPEG ou WEBP de até 2MB.</p>
-                    )}
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label>Razão Social</Label>
-                      <Input
-                        placeholder="Minha Empresa Ltda"
-                        value={receiptCompanyName}
-                        onChange={(e) => setReceiptCompanyName(e.target.value)}
-                        disabled={!isBusiness}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Nome Fantasia (opcional)</Label>
-                      <Input
-                        placeholder="Nome Fantasia"
-                        value={receiptTradeName}
-                        onChange={(e) => setReceiptTradeName(e.target.value)}
-                        disabled={!isBusiness}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Corporate Info */}
-                <div className="space-y-4 border rounded-xl p-4 bg-card">
-                  <h3 className="text-sm font-semibold border-b pb-2">Informações da Empresa</h3>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label>CNPJ (opcional)</Label>
-                      <Input
-                        placeholder="00.000.000/0001-00"
-                        value={receiptCnpj}
-                        onChange={(e) => setReceiptCnpj(e.target.value)}
-                        disabled={!isBusiness}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Telefone</Label>
-                      <Input
-                        placeholder="(11) 99999-9999"
-                        value={receiptPhone}
-                        onChange={(e) => setReceiptPhone(e.target.value)}
-                        disabled={!isBusiness}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>E-mail</Label>
-                      <Input
-                        type="email"
-                        placeholder="contato@empresa.com"
-                        value={receiptEmail}
-                        onChange={(e) => setReceiptEmail(e.target.value)}
-                        disabled={!isBusiness}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Site</Label>
-                      <Input
-                        placeholder="www.empresa.com"
-                        value={receiptWebsite}
-                        onChange={(e) => setReceiptWebsite(e.target.value)}
-                        disabled={!isBusiness}
-                      />
-                    </div>
-                    <div className="space-y-1.5 sm:col-span-2">
-                      <Label>Endereço Completo</Label>
-                      <Input
-                        placeholder="Av. Paulista, 1000 - São Paulo/SP"
-                        value={receiptAddress}
-                        onChange={(e) => setReceiptAddress(e.target.value)}
-                        disabled={!isBusiness}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Dynamic Colors */}
-                <div className="space-y-4 border rounded-xl p-4 bg-card">
-                  <h3 className="text-sm font-semibold border-b pb-2">Aparência & Cores</h3>
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <div className="space-y-1.5">
-                      <Label>Cor Principal</Label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          className="h-8 w-8 cursor-pointer rounded-lg border border-input bg-transparent"
-                          value={receiptPrimaryColor}
-                          onChange={(e) => setReceiptPrimaryColor(e.target.value)}
-                          disabled={!isBusiness}
-                        />
-                        <Input
-                          type="text"
-                          className="font-mono text-xs h-8"
-                          value={receiptPrimaryColor}
-                          onChange={(e) => setReceiptPrimaryColor(e.target.value)}
-                          disabled={!isBusiness}
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Cor dos Títulos</Label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          className="h-8 w-8 cursor-pointer rounded-lg border border-input bg-transparent"
-                          value={receiptTitleColor}
-                          onChange={(e) => setReceiptTitleColor(e.target.value)}
-                          disabled={!isBusiness}
-                        />
-                        <Input
-                          type="text"
-                          className="font-mono text-xs h-8"
-                          value={receiptTitleColor}
-                          onChange={(e) => setReceiptTitleColor(e.target.value)}
-                          disabled={!isBusiness}
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Cor de Destaque</Label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          className="h-8 w-8 cursor-pointer rounded-lg border border-input bg-transparent"
-                          value={receiptAccentColor}
-                          onChange={(e) => setReceiptAccentColor(e.target.value)}
-                          disabled={!isBusiness}
-                        />
-                        <Input
-                          type="text"
-                          className="font-mono text-xs h-8"
-                          value={receiptAccentColor}
-                          onChange={(e) => setReceiptAccentColor(e.target.value)}
-                          disabled={!isBusiness}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Templates Messages & Footer */}
-                <div className="space-y-4 border rounded-xl p-4 bg-card">
-                  <h3 className="text-sm font-semibold border-b pb-2">Conteúdo & WhatsApp</h3>
-                  
-                  <div className="space-y-1.5">
-                    <Label>Rodapé Personalizado do Recibo</Label>
-                    <Textarea
-                      rows={2}
-                      placeholder="Obrigado pela preferência! Em caso de dúvidas entre em contato conosco."
-                      value={receiptFooterMessage}
-                      onChange={(e) => setReceiptFooterMessage(e.target.value)}
-                      disabled={!isBusiness}
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label>Mensagem WhatsApp Customizada</Label>
-                    <Textarea
-                      rows={4}
-                      placeholder="Olá {{cliente_nome}}! Segue seu recibo..."
-                      value={receiptCustomMessage}
-                      onChange={(e) => setReceiptCustomMessage(e.target.value)}
-                      disabled={!isBusiness}
-                    />
-                    <p className="text-[10px] text-muted-foreground leading-relaxed mt-1">
-                      Variáveis aceitas: <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{cliente_nome}}"}</code>, <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{valor}}"}</code>, <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{descricao}}"}</code>, <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{data}}"}</code>, <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{hora}}"}</code>, <code className="bg-muted px-1 py-0.5 rounded font-mono text-[9px] font-semibold text-primary">{"{{empresa}}"}</code>.
-                    </p>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Real-time Preview */}
-              <div className="lg:col-span-5 space-y-5">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Pré-visualização do Recibo (Tempo Real)</span>
-                
-                {/* Receipt Card Mock */}
-                <div className="border rounded-2xl bg-card p-5 shadow-elegant relative overflow-hidden text-sm">
-                  {/* Decorative primary color bar */}
-                  <div className="absolute top-0 left-0 right-0 h-1" style={{ backgroundColor: receiptPrimaryColor }} />
-                  
-                  {/* Mock Emitter Header */}
-                  <div className="flex justify-between items-center border-b pb-4 mb-4">
-                    {receiptLogoUrl ? (
-                      <img src={receiptLogoUrl} alt="Logo Preview" className="h-6 max-w-[120px] object-contain" />
-                    ) : (
-                      <div className="flex items-center gap-1.5 font-bold font-display text-xs">
-                        <div className="h-5 w-5 rounded gradient-primary flex items-center justify-center text-white text-[10px]">RP</div>
-                        <span>RecebifyPay</span>
-                      </div>
-                    )}
-                    <Badge className="border-0 font-medium inline-flex items-center gap-1 text-[10px] px-2 py-0" style={{ backgroundColor: `${receiptPrimaryColor}15`, color: receiptPrimaryColor }}>
-                      <span className="h-1 w-1 rounded-full animate-pulse" style={{ backgroundColor: receiptPrimaryColor }} />
-                      PAGO
-                    </Badge>
-                  </div>
-
-                  {/* Mock Emitter info */}
-                  <div className="text-center py-2 flex flex-col items-center">
-                    <div className="h-10 w-10 rounded-full flex items-center justify-center mb-2" style={{ backgroundColor: `${receiptPrimaryColor}10`, color: receiptPrimaryColor }}>
-                      <CheckCircle2 className="h-6 w-6" style={{ color: receiptPrimaryColor }} />
-                    </div>
-                    <h4 className="font-extrabold text-foreground truncate max-w-full" style={{ color: receiptTitleColor }}>
-                      {receiptTradeName || receiptCompanyName || "Sua Empresa"}
-                    </h4>
-                    <p className="text-[10px] text-muted-foreground">Recibo de Pagamento Confirmado</p>
-                    <h3 className="text-xl font-black mt-2" style={{ color: receiptPrimaryColor }}>
-                      R$ 350,00
-                    </h3>
-                  </div>
-
-                  <hr className="my-4 border-t border-border border-dashed" />
-
-                  {/* Mock Details */}
-                  <div className="space-y-3">
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider" style={{ color: receiptAccentColor }}>Detalhamento</p>
-                    
-                    <div className="grid grid-cols-2 gap-2 text-xs bg-muted/30 p-3 rounded-lg">
-                      <div>
-                        <span className="text-[9px] text-muted-foreground block font-semibold uppercase tracking-wider">Cliente</span>
-                        <span className="font-semibold text-foreground">João da Silva</span>
-                      </div>
-                      <div>
-                        <span className="text-[9px] text-muted-foreground block font-semibold uppercase tracking-wider">Forma</span>
-                        <span className="font-semibold text-foreground">Pix</span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-[9px] text-muted-foreground block font-semibold uppercase tracking-wider">Emissão</span>
-                        <span className="font-semibold text-foreground">02/07/2026 às 14:37</span>
-                      </div>
-                    </div>
-
-                    <div className="bg-muted/30 p-3 rounded-lg text-xs">
-                      <span className="text-[9px] text-muted-foreground block font-semibold uppercase tracking-wider">Descrição do Serviço</span>
-                      <span className="font-medium text-foreground">Consultoria Financeira</span>
-                    </div>
-
-                    {/* Mock Corporate */}
-                    {(receiptCnpj || receiptPhone || receiptEmail || receiptWebsite || receiptAddress) && (
-                      <div className="bg-muted/30 p-3 rounded-lg text-[10px] space-y-1 border border-dashed">
-                        <span className="text-[9px] text-muted-foreground block font-semibold uppercase tracking-wider">Emissor</span>
-                        {receiptCnpj && <p className="text-foreground"><span className="text-muted-foreground">CNPJ:</span> {receiptCnpj}</p>}
-                        {receiptPhone && <p className="text-foreground"><span className="text-muted-foreground">Tel:</span> {receiptPhone}</p>}
-                        {receiptEmail && <p className="text-foreground"><span className="text-muted-foreground">E-mail:</span> {receiptEmail}</p>}
-                        {receiptWebsite && <p className="text-foreground"><span className="text-muted-foreground">Site:</span> {receiptWebsite}</p>}
-                        {receiptAddress && <p className="text-foreground"><span className="text-muted-foreground">Endereço:</span> {receiptAddress}</p>}
-                      </div>
-                    )}
-                  </div>
-
-                  <hr className="my-4 border-t border-border" />
-
-                  {/* Mock Footer */}
-                  <div className="text-center text-[10px]">
-                    <p className="text-muted-foreground whitespace-pre-line leading-relaxed">
-                      {receiptFooterMessage || "Obrigado pela preferência! Em caso de dúvidas entre em contato conosco."}
-                    </p>
-                    <p className="text-[8px] text-muted-foreground/60 mt-1.5">
-                      Chave Autenticidade: 5f4688cd-81c5-4783-af73-0f537d4ecc05
-                    </p>
-                  </div>
-                </div>
-
-                {/* WhatsApp Message Bubble Mock */}
-                <div className="border rounded-2xl bg-[#e5ddd5]/45 dark:bg-[#0b141a]/45 p-4 text-xs">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block mb-2">Mensagem WhatsApp</span>
-                  <div className="bg-white dark:bg-[#202c33] rounded-2xl rounded-tl-none p-3 text-foreground shadow-soft whitespace-pre-line leading-relaxed max-w-[280px]">
-                    {(() => {
-                      let template = receiptCustomMessage || "Olá {{cliente_nome}}!\n\nRecebemos seu pagamento com sucesso.\n\nSegue abaixo seu recibo.\n\nMuito obrigado pela confiança!";
-                      template = template.replace(/\{\{cliente_nome\}\}/g, "João da Silva");
-                      template = template.replace(/\{\{valor\}\}/g, "R$ 350,00");
-                      template = template.replace(/\{\{descricao\}\}/g, "Consultoria Financeira");
-                      template = template.replace(/\{\{data\}\}/g, "02/07/2026");
-                      template = template.replace(/\{\{hora\}\}/g, "14:37");
-                      template = template.replace(/\{\{empresa\}\}/g, receiptTradeName || receiptCompanyName || "Sua Empresa");
-
-                      return `${template}\n\n━━━━━━━━━━━━━━━━━━\n\n🧾 *DETALHES DO RECIBO*\n\nRecibo: *REC-2026-000001*\nCliente: *João da Silva*\nDescrição: *Consultoria Financeira*\nValor: *R$ 350,00*\nData/Hora: *02/07/2026 às 14:37*\n\nVisualizar completo:\nhttps://recebifypay.site/recibo/uuid\n\n━━━━━━━━━━━━━━━━━━\n\n${receiptFooterMessage || "Obrigado pela preferência!"}\n\nEste recibo foi gerado automaticamente pelo Recebify Pay.`;
-                    })()}
-                  </div>
-                </div>
-
-              </div>
-
-            </div>
-
-            {/* Save Button */}
-            <div className="mt-6 flex justify-end">
-              <Button
-                disabled={!isBusiness || savingReceiptSettings || uploadingLogo}
-                onClick={handleSaveReceiptSettings}
-                className="gradient-primary text-primary-foreground shadow-soft"
-              >
-                {savingReceiptSettings ? "Salvando..." : "Salvar Configurações do Recibo"}
-              </Button>
-            </div>
-
-          </div>
-
-          {!isBusiness && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/20 backdrop-blur-xs p-6 text-center">
-              <div className="rounded-full bg-primary/10 p-3 text-primary mb-3">
-                <Lock className="h-6 w-6" />
-              </div>
-              <h3 className="font-display text-base font-semibold">Personalização de Recibos Bloqueada</h3>
-              <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
-                Apenas clientes no plano Business podem personalizar logotipo, dados corporativos, cores e rodapé de recibos.
-              </p>
-              <Button onClick={() => navigate({ to: "/planos" })} className="gradient-primary text-primary-foreground font-semibold shadow-soft">
-                Fazer Upgrade para Business
-              </Button>
-            </div>
-          )}
-        </Card>
+        </div>
       </div>
 
       <Dialog open={whatsappModalOpen} onOpenChange={setWhatsappModalOpen}>
@@ -1190,42 +955,6 @@ function ConfigPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </>
-  );
-}
-
-function IntegrationCard({ icon: Icon, title, desc, connected, onManage }: {
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  desc: string;
-  connected: boolean;
-  onManage?: () => void;
-}) {
-  return (
-    <Card className="p-5 flex flex-col justify-between">
-      <div>
-        <div className="flex items-start justify-between">
-          <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
-            <Icon className="h-5 w-5" />
-          </div>
-          {connected && (
-            <Badge variant="secondary" className="gap-1 bg-primary/10 text-primary border-primary/20 bg-emerald-50 text-emerald-700 border-emerald-200">
-              <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Ativo
-            </Badge>
-          )}
-        </div>
-        <p className="mt-4 font-semibold">{title}</p>
-        <p className="text-xs text-muted-foreground mt-1">{desc}</p>
-      </div>
-      <Button 
-        variant="outline" 
-        size="sm" 
-        className="mt-4 w-full cursor-pointer hover:bg-primary/5 transition-all" 
-        onClick={onManage}
-        disabled={!onManage}
-      >
-        {connected ? "Gerenciar" : "Conectar"}
-      </Button>
-    </Card>
+    </main>
   );
 }

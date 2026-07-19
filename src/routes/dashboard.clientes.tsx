@@ -1,17 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { DashboardHeader } from "@/components/dashboard/Header";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Plus, Search, Edit, Send, Check, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -22,6 +9,7 @@ import { sendWhatsAppServerFn } from "@/lib/whatsapp";
 import { canAccessFeatureClient } from "@/lib/gating";
 import { confirmPaymentServerFn, generateAndSendReceiptServerFn } from "@/lib/receipts";
 import { useQuery } from "@tanstack/react-query";
+
 
 export const Route = createFileRoute("/dashboard/clientes")({
   component: ClientesPage,
@@ -221,7 +209,7 @@ function ClientesPage() {
   };
 
   const list = useMemo(() => {
-    return charges.filter((c) => {
+    return charges.filter((c: any) => {
       if (filter !== "all" && c.status !== filter) return false;
       const clientName = c.users_clients?.name || "";
       if (search.trim() && !clientName.toLowerCase().includes(search.toLowerCase())) return false;
@@ -401,7 +389,7 @@ function ClientesPage() {
         });
 
         if (isPaidStatus) {
-          const hasAnyPaidBefore = charges.some((c) => c.status === "paid");
+          const hasAnyPaidBefore = charges.some((c: any) => c.status === "paid");
           if (!hasAnyPaidBefore) {
             trackFirstInvoicePaid({
               value: Number(form.amount),
@@ -550,7 +538,7 @@ function ClientesPage() {
       }
 
       if (isPaidStatus && editingCharge.status !== "paid") {
-        const hasAnyPaidBefore = charges.some((c) => c.status === "paid" && c.id !== editingCharge.id);
+        const hasAnyPaidBefore = charges.some((c: any) => c.status === "paid" && c.id !== editingCharge.id);
         if (!hasAnyPaidBefore) {
           import("@/lib/pixel").then(({ trackFirstInvoicePaid }) => {
             trackFirstInvoicePaid({
@@ -624,7 +612,7 @@ function ClientesPage() {
       const res = await confirmPayment({ data: { chargeId: charge.id } }) as any;
       if (!res.success) throw new Error(res.error || "Erro ao registrar pagamento.");
 
-      const hasAnyPaidBefore = charges.some((c) => c.status === "paid" && c.id !== charge.id);
+      const hasAnyPaidBefore = charges.some((c: any) => c.status === "paid" && c.id !== charge.id);
       if (!hasAnyPaidBefore) {
         import("@/lib/pixel").then(({ trackFirstInvoicePaid }) => {
           trackFirstInvoicePaid({
@@ -718,7 +706,7 @@ function ClientesPage() {
     }
 
     const headers = ["Cliente", "Telefone", "E-mail", "Valor", "Status", "Vencimento", "Recorrente", "Tags"];
-    const rows = charges.map((c) => {
+    const rows = charges.map((c: any) => {
       const isRecur = recurringTemplates[c.client_id || ""] ? "Sim" : "Não";
       const tags = clientTags[c.client_id || ""]?.join("; ") || "";
       return [
@@ -734,7 +722,7 @@ function ClientesPage() {
     });
 
     const csvContent = [headers, ...rows]
-      .map((row) => row.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(","))
+      .map((row: any[]) => row.map((val: any) => `"${String(val).replace(/"/g, '""')}"`).join(","))
       .join("\n");
 
     const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: "text/csv;charset=utf-8;" });
@@ -748,518 +736,227 @@ function ClientesPage() {
     toast.success("Cobranças exportadas com sucesso!");
   };
 
+  const paidCount = charges.filter((c: any) => c.status === "paid").length;
+  const pendingCount = charges.filter((c: any) => c.status === "pending" || c.status === "sent").length;
+  const overdueCount = charges.filter((c: any) => c.status === "overdue").length;
+  const totalRevenue = charges.filter((c: any) => c.status === "paid").reduce((s: number, c: any) => s + Number(c.amount), 0);
+
+  function StatusBadge({ status }: { status: string }) {
+    if (status === "paid") return <span className="badge badge-success"><span className="badge-dot" />Pago</span>;
+    if (status === "pending") return <span className="badge badge-warning"><span className="badge-dot" />Pendente</span>;
+    if (status === "sent") return <span className="badge badge-info"><span className="badge-dot" />Enviado</span>;
+    if (status === "overdue") return <span className="badge badge-danger"><span className="badge-dot" />Atrasado</span>;
+    if (status === "cancelled" || status === "canceled") return <span className="badge badge-muted"><span className="badge-dot" />Cancelado</span>;
+    return <span className="badge badge-muted">{status}</span>;
+  }
+
   return (
-    <>
-      <DashboardHeader
-        title="Clientes"
-        subtitle={loading ? "Carregando…" : `${list.length} ${list.length === 1 ? "cobrança" : "cobranças"}`}
-        action={
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleExportCSV}
-              className="border-primary/40 text-primary hover:bg-primary/10 transition-all font-medium inline-flex items-center gap-1 cursor-pointer"
-            >
-              Exportar CSV
-            </Button>
-            <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm" className="gradient-primary text-primary-foreground shadow-soft">
-                  <Plus className="mr-1 h-4 w-4" /> Novo cliente
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[500px]">
-                <DialogHeader><DialogTitle>Novo cliente e cobrança</DialogTitle></DialogHeader>
-                <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">Nome</Label>
-                    <Input
-                      className="col-span-3"
-                      value={form.name}
-                      onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                      placeholder="Nome completo"
-                    />
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">E-mail</Label>
-                    <Input
-                      className="col-span-3"
-                      type="email"
-                      value={form.email}
-                      onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                      placeholder="cliente@email.com"
-                    />
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">Telefone</Label>
-                    <Input
-                      className="col-span-3"
-                      value={form.phone}
-                      onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                      placeholder="DDD + número"
-                    />
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">Valor</Label>
-                    <Input
-                      className="col-span-3"
-                      type="number"
-                      step="0.01"
-                      value={form.amount}
-                      onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
-                      placeholder="0.00"
-                    />
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">Vencimento</Label>
-                    <Input
-                      className="col-span-3"
-                      type="date"
-                      value={form.due_date}
-                      onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value }))}
-                    />
-                  </div>
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">Status</Label>
-                    <select
-                      className="col-span-3 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                      value={form.status}
-                      onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
-                    >
-                      <option value="pending">Pendente</option>
-                      <option value="sent">Enviado</option>
-                      <option value="paid">Pago</option>
-                      <option value="overdue">Atrasado</option>
-                      <option value="cancelled">Cancelado</option>
-                    </select>
-                  </div>
-
-                  {/* Visual Gating: Tags Input */}
-                  {hasTagsAccess ? (
-                    <div className="grid grid-cols-4 items-center gap-4">
-                      <Label className="text-right">Etiquetas</Label>
-                      <Input
-                        className="col-span-3"
-                        value={form.tags}
-                        onChange={(e) => setForm((f) => ({ ...f, tags: e.target.value }))}
-                        placeholder="VIP, Mensalista, Academia (separadas por vírgula)"
-                      />
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-4 items-center gap-4 opacity-60">
-                      <Label className="text-right">Etiquetas</Label>
-                      <Input
-                        className="col-span-3"
-                        disabled
-                        placeholder="🔒 Etiquetas (Disponível no plano PRO)"
-                      />
-                    </div>
-                  )}
-
-                  {/* Visual Gating: Recurrence Check */}
-                  {hasRecurringAccess ? (
-                    <>
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label className="text-right">Recorrente</Label>
-                        <div className="col-span-3 flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            id="isRecurring"
-                            className="h-4 w-4 rounded-sm border-primary"
-                            checked={form.isRecurring}
-                            onChange={(e) => setForm((f) => ({ ...f, isRecurring: e.target.checked }))}
-                          />
-                          <Label htmlFor="isRecurring" className="cursor-pointer text-sm">Gerar automaticamente todo mês</Label>
-                        </div>
-                      </div>
-                      {form.isRecurring && (
-                        <div className="grid grid-cols-4 items-center gap-4">
-                          <Label className="text-right">Vencimento (Dia)</Label>
-                          <Input
-                            className="col-span-3"
-                            type="number"
-                            min="1"
-                            max="31"
-                            value={form.due_day_recurring}
-                            onChange={(e) => setForm((f) => ({ ...f, due_day_recurring: e.target.value }))}
-                            placeholder="10"
-                          />
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="grid grid-cols-4 items-center gap-4 opacity-60">
-                      <Label className="text-right">Recorrente</Label>
-                      <div className="col-span-3 flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          disabled
-                          className="h-4 w-4 rounded-sm"
-                        />
-                        <Label className="text-muted-foreground text-sm">🔒 Cobrança Recorrente (Plano BUSINESS)</Label>
-                      </div>
-                    </div>
-                  )}
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-                  <Button disabled={saving} onClick={addClient} className="gradient-primary text-primary-foreground">
-                    {saving ? "Salvando…" : "Salvar"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </div>
-        }
-      />
-      
-      <div className="space-y-5 p-4 sm:p-6 lg:p-8">
-        <Card className="p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por nome..."
-                className="pl-9"
-              />
-            </div>
-            <div className="flex gap-2 flex-wrap">
-              {([
-                ["all", "Todos"],
-                ["pending", "Pendentes"],
-                ["sent", "Enviados"],
-                ["paid", "Pagos"],
-                ["overdue", "Atrasados"],
-                ["cancelled", "Cancelados"],
-              ] as const).map(([k, l]) => (
-                <Badge
-                  key={k}
-                  variant={filter === k ? "default" : "outline"}
-                  className={`cursor-pointer ${filter === k ? "gradient-primary text-primary-foreground border-0" : ""}`}
-                  onClick={() => setFilter(k)}
-                >{l}</Badge>
-              ))}
-            </div>
-          </div>
-        </Card>
-
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Telefone</TableHead>
-                  <TableHead>E-mail</TableHead>
-                  <TableHead>Valor</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Vencimento</TableHead>
-                  <TableHead className="w-[240px] text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {list.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center text-sm text-muted-foreground py-8">
-                      {loading ? "Carregando…" : "Nenhuma cobrança encontrada."}
-                    </TableCell>
-                  </TableRow>
-                ) : list.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="font-medium">
-                      <div>{c.users_clients?.name ?? "—"}</div>
-                      {clientTags[c.client_id || ""]?.length > 0 && (
-                        <div className="flex gap-1 mt-1 flex-wrap">
-                          {clientTags[c.client_id || ""].map((tag) => (
-                            <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 py-0 bg-primary/10 text-primary border-primary/20">
-                              {tag}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{c.users_clients?.phone ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.users_clients?.email ?? "—"}</TableCell>
-                    <TableCell className="font-medium">
-                      <div>{formatCurrency(c.amount)}</div>
-                      {recurringTemplates[c.client_id || ""] && (
-                        <div className="text-[10px] text-primary font-semibold mt-0.5">Recorrência ativa (Dia {recurringTemplates[c.client_id!].due_day})</div>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {c.status === "paid" && (
-                        <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0 font-medium inline-flex items-center gap-1">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          Pago
-                        </Badge>
-                      )}
-                      {c.status === "pending" && (
-                        <Badge className="bg-amber-500/15 text-amber-700 hover:bg-amber-500/15 border-0 font-medium inline-flex items-center gap-1">
-                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                          Pendente
-                        </Badge>
-                      )}
-                      {c.status === "sent" && (
-                        <Badge className="bg-blue-500/15 text-blue-700 hover:bg-blue-500/15 border-0 font-medium inline-flex items-center gap-1">
-                          <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-                          Enviado
-                        </Badge>
-                      )}
-                      {c.status === "overdue" && (
-                        <Badge className="bg-destructive/15 text-destructive hover:bg-destructive/15 border-0 font-medium inline-flex items-center gap-1">
-                          <span className="h-1.5 w-1.5 rounded-full bg-destructive animate-pulse" />
-                          Atrasado
-                        </Badge>
-                      )}
-                      {(c.status === "cancelled" || c.status === "canceled") && (
-                        <Badge className="bg-slate-500/15 text-slate-700 hover:bg-slate-500/15 border-0 font-medium inline-flex items-center gap-1">
-                          <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
-                          Cancelado
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(c.due_date)}</TableCell>
-                    <TableCell className="text-right">
-                      {c.status === "paid" ? (
-                        <div className="inline-flex items-center gap-1.5 mr-2">
-                          <span className="text-xs font-semibold text-emerald-600 bg-emerald-500/10 px-2.5 py-1 rounded-md">Paga</span>
-                          {(() => {
-                            const receipt = (c as any).receipts?.[0];
-                            const isSent = receipt?.status === "sent";
-                            const userPlan = profile?.plan || "starter";
-                            
-                            if (userPlan === "starter") {
-                              if (!receipt || !isSent) {
-                                return (
-                                  <Button
-                                    size="sm"
-                                    className="h-8 gradient-primary text-primary-foreground text-xs font-medium cursor-pointer inline-flex items-center gap-1"
-                                    onClick={() => handleSendReceipt(c)}
-                                    disabled={sendingReceiptId === c.id}
-                                  >
-                                    <Send className="h-3 w-3" />
-                                    {sendingReceiptId === c.id ? "Enviando..." : "Enviar recibo"}
-                                  </Button>
-                                );
-                              } else {
-                                return (
-                                  <Button
-                                    asChild
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-8 border-primary/40 text-primary hover:bg-primary/10 text-xs font-medium cursor-pointer"
-                                  >
-                                    <Link to="/dashboard/recibos/$receiptId" params={{ receiptId: receipt.id }}>
-                                      Recibo Enviado
-                                    </Link>
-                                  </Button>
-                                );
-                              }
-                            } else {
-                              if (receipt) {
-                                return (
-                                  <Button
-                                    asChild
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-8 border-primary/40 text-primary hover:bg-primary/10 text-xs font-medium cursor-pointer"
-                                  >
-                                    <Link to="/dashboard/recibos/$receiptId" params={{ receiptId: receipt.id }}>
-                                      Recibo {isSent ? "Enviado" : "Pendente"}
-                                    </Link>
-                                  </Button>
-                                );
-                              } else {
-                                return (
-                                  <span className="text-[10px] text-muted-foreground italic">Processando...</span>
-                                );
-                              }
-                            }
-                          })()}
-                        </div>
-                      ) : c.status === "cancelled" || c.status === "canceled" ? (
-                        <span className="text-xs font-semibold text-slate-500 mr-2 bg-slate-500/10 px-2.5 py-1 rounded-md">Cancelada</span>
-                      ) : (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 border-primary/40 text-primary hover:bg-primary/15 hover:text-primary transition-all mr-1.5 px-2 text-xs font-medium cursor-pointer inline-flex items-center gap-1"
-                            onClick={() => handleCobrar(c)}
-                            disabled={billingClientId === c.id}
-                          >
-                            <Send className="h-3 w-3" />
-                            {billingClientId === c.id ? "Enviando" : "Cobrar"}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/15 hover:text-emerald-600 transition-all mr-1.5 px-2 text-xs font-medium cursor-pointer inline-flex items-center gap-1"
-                            onClick={() => handleMarcarComoPago(c)}
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            Recebi
-                          </Button>
-                        </>
-                      )}
-                      <Button variant="ghost" size="icon" onClick={() => startEdit(c)} className="mr-1">
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDelete(c)} className="text-destructive hover:text-destructive hover:bg-destructive/10">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
+    <main className="rp-main">
+      {/* Page header */}
+      <div className="page-header">
+        <div>
+          <h2 style={{ fontSize: "1.45rem", fontWeight: 700 }}>Clientes e Cobranças</h2>
+          <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)" }}>
+            {loading ? "Carregando..." : `${list.length} ${list.length === 1 ? "cobrança" : "cobranças"}`}
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: 12 }}>
+          <button onClick={handleExportCSV} className="btn btn-secondary btn-sm">Exportar CSV</button>
+          <button onClick={() => setOpen(true)} className="btn btn-primary btn-sm" style={{ fontWeight: 700 }}>+ Adicionar</button>
+        </div>
       </div>
 
-      {/* Edit Client Dialog */}
-      <Dialog open={!!editingCharge} onOpenChange={(open) => !open && setEditingCharge(null)}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader><DialogTitle>Editar cobrança e dados do cliente</DialogTitle></DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">Nome</Label>
-              <Input
-                className="col-span-3"
-                value={editForm.name}
-                onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">E-mail</Label>
-              <Input
-                className="col-span-3"
-                type="email"
-                value={editForm.email}
-                onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">Telefone</Label>
-              <Input
-                className="col-span-3"
-                value={editForm.phone}
-                onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">Valor</Label>
-              <Input
-                className="col-span-3"
-                type="number"
-                step="0.01"
-                value={editForm.amount}
-                onChange={(e) => setEditForm((f) => ({ ...f, amount: e.target.value }))}
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">Vencimento</Label>
-              <Input
-                className="col-span-3"
-                type="date"
-                value={editForm.due_date}
-                onChange={(e) => setEditForm((f) => ({ ...f, due_date: e.target.value }))}
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label className="text-right">Status</Label>
-              <select
-                className="col-span-3 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                value={editForm.status}
-                onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value }))}
-              >
-                <option value="pending">Pendente</option>
-                <option value="sent">Enviado</option>
-                <option value="paid">Pago</option>
-                <option value="overdue">Atrasado</option>
-                <option value="cancelled">Cancelado</option>
-              </select>
-            </div>
+      {/* Stats bar */}
+      <div className="stats-bar animate-fade-up">
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span className="stats-bar-label">Recebido:</span>
+          <strong className="stats-bar-value">R$ {totalRevenue.toFixed(2).replace(".", ",")}</strong>
+        </div>
+        <div className="stats-bar-divider" />
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span className="stats-bar-label">Pagas:</span>
+          <strong className="stats-bar-value">{paidCount}</strong>
+        </div>
+        <div className="stats-bar-divider" />
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span className="stats-bar-label">Pendentes:</span>
+          <strong className="stats-bar-value">{pendingCount}</strong>
+        </div>
+        <div className="stats-bar-divider" />
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span className="stats-bar-label">Atrasadas:</span>
+          <strong className="stats-bar-value" style={{ color: overdueCount > 0 ? "var(--danger-color)" : undefined }}>{overdueCount}</strong>
+        </div>
+      </div>
 
-            {/* Visual Gating: Tags Input */}
-            {hasTagsAccess ? (
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label className="text-right">Etiquetas</Label>
-                <Input
-                  className="col-span-3"
-                  value={editForm.tags}
-                  onChange={(e) => setEditForm((f) => ({ ...f, tags: e.target.value }))}
-                  placeholder="VIP, Mensalista, Academia (separadas por vírgula)"
-                />
-              </div>
-            ) : (
-              <div className="grid grid-cols-4 items-center gap-4 opacity-60">
-                <Label className="text-right">Etiquetas</Label>
-                <Input
-                  className="col-span-3"
-                  disabled
-                  placeholder="🔒 Etiquetas (Disponível no plano PRO)"
-                />
-              </div>
-            )}
+      {/* Search + filters */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="input-container">
+          <svg className="input-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{ width: 16, height: 16 }}>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome do cliente..." className="form-input has-icon" />
+        </div>
+        <div className="filter-tabs">
+          {([ ["all","Todos"], ["pending","Pendentes"], ["sent","Enviados"], ["paid","Pagos"], ["overdue","Atrasados"], ["cancelled","Cancelados"] ] as const).map(([k, l]) => (
+            <button key={k} className={`filter-tab${filter === k ? " active" : ""}`} onClick={() => setFilter(k)}>{l}</button>
+          ))}
+        </div>
+      </div>
 
-            {/* Visual Gating: Recurrence Check */}
-            {hasRecurringAccess ? (
-              <>
-                <div className="grid grid-cols-4 items-center gap-4">
-                  <Label className="text-right">Recorrente</Label>
-                  <div className="col-span-3 flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id="isRecurringEdit"
-                      className="h-4 w-4 rounded-sm border-primary"
-                      checked={editForm.isRecurring}
-                      onChange={(e) => setEditForm((f) => ({ ...f, isRecurring: e.target.checked }))}
-                    />
-                    <Label htmlFor="isRecurringEdit" className="cursor-pointer text-sm">Gerar automaticamente todo mês</Label>
+      {/* Table */}
+      <div className="table-wrapper animate-fade-up">
+        <table className="data-table">
+          <thead><tr>
+            <th>Cliente</th><th>Telefone</th><th>E-mail</th><th>Valor</th><th>Status</th><th>Vencimento</th><th style={{ textAlign: "right" }}>Ações</th>
+          </tr></thead>
+          <tbody>
+            {list.length === 0 ? (
+              <tr><td colSpan={7} style={{ textAlign: "center", color: "var(--fg-muted)", padding: "32px 16px" }}>{loading ? "Carregando..." : "Nenhuma cobrança encontrada."}</td></tr>
+            ) : list.map((c: any) => (
+              <tr key={c.id}>
+                <td>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <div className="avatar-initials-sm">{(c.users_clients?.name ?? "?").split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()}</div>
+                    <div>
+                      <strong style={{ color: "var(--fg-color)" }}>{c.users_clients?.name ?? "—"}</strong>
+                      {clientTags[c.client_id || ""]?.length > 0 && (
+                        <div style={{ display: "flex", gap: 4, marginTop: 2, flexWrap: "wrap" }}>
+                          {clientTags[c.client_id || ""].map((tag) => <span key={tag} className="badge badge-success" style={{ fontSize: "0.62rem" }}>{tag}</span>)}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-                {editForm.isRecurring && (
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">Vencimento (Dia)</Label>
-                    <Input
-                      className="col-span-3"
-                      type="number"
-                      min="1"
-                      max="31"
-                      value={editForm.due_day_recurring}
-                      onChange={(e) => setEditForm((f) => ({ ...f, due_day_recurring: e.target.value }))}
-                      placeholder="10"
-                    />
+                </td>
+                <td style={{ color: "var(--fg-muted)" }}>{c.users_clients?.phone ?? "—"}</td>
+                <td style={{ color: "var(--fg-muted)" }}>{c.users_clients?.email ?? "—"}</td>
+                <td>
+                  <strong>{formatCurrency(c.amount)}</strong>
+                  {recurringTemplates[c.client_id || ""] && <div style={{ fontSize: "0.68rem", color: "var(--primary-dark)", fontWeight: 700 }}>Recorrente (Dia {recurringTemplates[c.client_id!].due_day})</div>}
+                </td>
+                <td><StatusBadge status={c.status} /></td>
+                <td style={{ color: "var(--fg-muted)" }}>{formatDate(c.due_date)}</td>
+                <td style={{ textAlign: "right" }}>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    {c.status === "paid" ? (
+                      (() => {
+                        const receipt = (c as any).receipts?.[0];
+                        const isSent = receipt?.status === "sent";
+                        const userPlan = profile?.plan || "starter";
+                        if (userPlan === "starter") {
+                          if (!receipt || !isSent) return <button className="btn btn-primary btn-xs" onClick={() => handleSendReceipt(c)} disabled={sendingReceiptId === c.id}>{sendingReceiptId === c.id ? "Enviando..." : "Enviar recibo"}</button>;
+                          return <Link to="/dashboard/recibos/$receiptId" params={{ receiptId: receipt.id }} className="btn btn-secondary btn-xs">Recibo Enviado</Link>;
+                        }
+                        if (receipt) return <Link to="/dashboard/recibos/$receiptId" params={{ receiptId: receipt.id }} className="btn btn-secondary btn-xs">Recibo {isSent ? "Enviado" : "Pendente"}</Link>;
+                        return <span style={{ fontSize: "0.65rem", color: "var(--fg-light)", fontStyle: "italic" }}>Processando...</span>;
+                      })()
+                    ) : c.status === "cancelled" || c.status === "canceled" ? (
+                      <span className="badge badge-muted">Cancelada</span>
+                    ) : (
+                      <>
+                        <button className="btn btn-secondary btn-xs" onClick={() => handleCobrar(c)} disabled={billingClientId === c.id}>{billingClientId === c.id ? "Enviando..." : "Cobrar"}</button>
+                        <button className="btn btn-primary btn-xs" onClick={() => handleMarcarComoPago(c)}>Recebi</button>
+                      </>
+                    )}
+                    <button className="btn btn-ghost btn-xs" onClick={() => startEdit(c)} title="Editar" style={{ padding: "4px 6px" }}>
+                      <svg style={{ width: 14, height: 14 }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                    </button>
+                    <button className="btn btn-ghost btn-xs" onClick={() => handleDelete(c)} title="Excluir" style={{ color: "var(--danger-color)", padding: "4px 6px" }}>
+                      <svg style={{ width: 14, height: 14 }} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
                   </div>
-                )}
-              </>
-            ) : (
-              <div className="grid grid-cols-4 items-center gap-4 opacity-60">
-                <Label className="text-right">Recorrente</Label>
-                <div className="col-span-3 flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    disabled
-                    className="h-4 w-4 rounded-sm"
-                  />
-                  <Label className="text-muted-foreground text-sm">🔒 Cobrança Recorrente (Plano BUSINESS)</Label>
-                </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Add Modal */}
+      {open && (
+        <div className="modal-overlay open" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
+          <div className="modal-card animate-fade-up" style={{ maxWidth: 520 }}>
+            <div className="modal-header">
+              <h3 style={{ fontSize: "1.2rem", fontWeight: 800 }}>Novo cliente e cobrança</h3>
+              <button className="modal-close" onClick={() => setOpen(false)}>×</button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div className="form-group"><label className="form-label" htmlFor="add-name">Nome</label><input id="add-name" type="text" className="form-input" placeholder="João da Silva" value={form.name} onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label" htmlFor="add-phone">Telefone</label><input id="add-phone" type="tel" className="form-input" placeholder="(11) 90000-0000" value={form.phone} onChange={(e) => setForm(f => ({ ...f, phone: e.target.value }))} /></div>
               </div>
-            )}
+              <div className="form-group"><label className="form-label" htmlFor="add-email">E-mail</label><input id="add-email" type="email" className="form-input" placeholder="cliente@email.com" value={form.email} onChange={(e) => setForm(f => ({ ...f, email: e.target.value }))} /></div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div className="form-group"><label className="form-label" htmlFor="add-amount">Valor (R$)</label><input id="add-amount" type="number" step="0.01" className="form-input" placeholder="0.00" value={form.amount} onChange={(e) => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label" htmlFor="add-duedate">Vencimento</label><input id="add-duedate" type="date" className="form-input" value={form.due_date} onChange={(e) => setForm(f => ({ ...f, due_date: e.target.value }))} /></div>
+              </div>
+              <div className="form-group"><label className="form-label" htmlFor="add-status">Status</label>
+                <select id="add-status" className="form-input" value={form.status} onChange={(e) => setForm(f => ({ ...f, status: e.target.value }))}>
+                  <option value="pending">Pendente</option><option value="sent">Enviado</option><option value="paid">Pago</option><option value="overdue">Atrasado</option><option value="cancelled">Cancelado</option>
+                </select>
+              </div>
+              {hasTagsAccess ? (
+                <div className="form-group"><label className="form-label" htmlFor="add-tags">Etiquetas</label><input id="add-tags" type="text" className="form-input" placeholder="VIP, Mensalista (vírgula separado)" value={form.tags} onChange={(e) => setForm(f => ({ ...f, tags: e.target.value }))} /></div>
+              ) : (
+                <div className="form-group" style={{ opacity: 0.6 }}><label className="form-label">Etiquetas</label><input type="text" className="form-input" disabled placeholder="🔒 Disponível no plano PRO" /></div>
+              )}
+              {hasRecurringAccess ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <input type="checkbox" id="add-recur" checked={form.isRecurring} onChange={(e) => setForm(f => ({ ...f, isRecurring: e.target.checked }))} style={{ accentColor: "var(--primary-color)", width: 16, height: 16 }} />
+                  <label htmlFor="add-recur" style={{ fontSize: "0.85rem", color: "var(--fg-muted)", cursor: "pointer" }}>Cobrança recorrente (gerar todo mês)</label>
+                </div>
+              ) : (
+                <div style={{ display: "flex", alignItems: "center", gap: 10, opacity: 0.6 }}>
+                  <input type="checkbox" disabled style={{ width: 16, height: 16 }} />
+                  <span style={{ fontSize: "0.82rem", color: "var(--fg-muted)" }}>🔒 Recorrência (Plano Business)</span>
+                </div>
+              )}
+              {form.isRecurring && (
+                <div className="form-group"><label className="form-label" htmlFor="add-day">Dia de vencimento mensal</label><input id="add-day" type="number" min="1" max="31" className="form-input" placeholder="10" value={form.due_day_recurring} onChange={(e) => setForm(f => ({ ...f, due_day_recurring: e.target.value }))} /></div>
+              )}
+              <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", marginTop: 8 }}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(false)}>Cancelar</button>
+                <button type="button" className="btn btn-primary btn-sm" style={{ fontWeight: 700 }} onClick={addClient} disabled={saving}>{saving ? "Salvando..." : "Salvar"}</button>
+              </div>
+            </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingCharge(null)}>Cancelar</Button>
-            <Button disabled={saving} onClick={updateClient} className="gradient-primary text-primary-foreground">
-              {saving ? "Salvando…" : "Salvar Alterações"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {editingCharge && (
+        <div className="modal-overlay open" onClick={(e) => e.target === e.currentTarget && setEditingCharge(null)}>
+          <div className="modal-card animate-fade-up" style={{ maxWidth: 520 }}>
+            <div className="modal-header">
+              <h3 style={{ fontSize: "1.2rem", fontWeight: 800 }}>Editar cobrança</h3>
+              <button className="modal-close" onClick={() => setEditingCharge(null)}>×</button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div className="form-group"><label className="form-label" htmlFor="edit-name">Nome</label><input id="edit-name" type="text" className="form-input" value={editForm.name} onChange={(e) => setEditForm(f => ({ ...f, name: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label" htmlFor="edit-phone">Telefone</label><input id="edit-phone" type="tel" className="form-input" value={editForm.phone} onChange={(e) => setEditForm(f => ({ ...f, phone: e.target.value }))} /></div>
+              </div>
+              <div className="form-group"><label className="form-label" htmlFor="edit-email">E-mail</label><input id="edit-email" type="email" className="form-input" value={editForm.email} onChange={(e) => setEditForm(f => ({ ...f, email: e.target.value }))} /></div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div className="form-group"><label className="form-label" htmlFor="edit-amount">Valor</label><input id="edit-amount" type="number" step="0.01" className="form-input" value={editForm.amount} onChange={(e) => setEditForm(f => ({ ...f, amount: e.target.value }))} /></div>
+                <div className="form-group"><label className="form-label" htmlFor="edit-duedate">Vencimento</label><input id="edit-duedate" type="date" className="form-input" value={editForm.due_date} onChange={(e) => setEditForm(f => ({ ...f, due_date: e.target.value }))} /></div>
+              </div>
+              <div className="form-group"><label className="form-label" htmlFor="edit-status">Status</label>
+                <select id="edit-status" className="form-input" value={editForm.status} onChange={(e) => setEditForm(f => ({ ...f, status: e.target.value }))}>
+                  <option value="pending">Pendente</option><option value="sent">Enviado</option><option value="paid">Pago</option><option value="overdue">Atrasado</option><option value="cancelled">Cancelado</option>
+                </select>
+              </div>
+              {hasTagsAccess && (
+                <div className="form-group"><label className="form-label" htmlFor="edit-tags">Etiquetas</label><input id="edit-tags" type="text" className="form-input" placeholder="VIP, Mensalista..." value={editForm.tags} onChange={(e) => setEditForm(f => ({ ...f, tags: e.target.value }))} /></div>
+              )}
+              <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", marginTop: 8 }}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingCharge(null)}>Cancelar</button>
+                <button type="button" className="btn btn-primary btn-sm" style={{ fontWeight: 700 }} onClick={updateClient} disabled={saving}>{saving ? "Salvando..." : "Salvar Alterações"}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
   );
 }
-

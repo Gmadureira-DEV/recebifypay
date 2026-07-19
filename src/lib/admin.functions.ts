@@ -102,8 +102,7 @@ export const adminUpdatePlan = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin
       .from("profiles")
       .update({ 
-        plan: data.plan,
-        updated_at: new Date().toISOString()
+        plan: data.plan
       })
       .eq("user_id", data.targetUserId);
     if (error) throw new Error(error.message);

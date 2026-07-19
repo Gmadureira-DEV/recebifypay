@@ -30,6 +30,15 @@ function DashboardLayout() {
       return;
     }
 
+    // If user is logged in but profile is null (new user or profile not yet created),
+    // redirect to onboarding to let the user complete their registration
+    if (!profile) {
+      // Skip admin simulation
+      if (typeof window !== "undefined" && localStorage.getItem("admin_view_user_id")) return;
+      navigate({ to: "/onboarding" });
+      return;
+    }
+
     if (profile) {
       const isExpired = (profile.plan === "starter" || !profile.plan) && (
         profile.trial_expiration_date
@@ -106,24 +115,22 @@ function DashboardLayout() {
     }
   }, [loading, user, profile, navigate, checkout, session_id]);
 
-  if (loading || !user) {
+  if (loading || !user || !profile) {
     return (
-      <div className="grid min-h-screen place-items-center bg-secondary/30">
-        <div className="text-sm text-muted-foreground">Carregando...</div>
+      <div style={{ display: "grid", minHeight: "100vh", placeItems: "center", backgroundColor: "var(--bg-color)" }}>
+        <div style={{ fontSize: "0.875rem", color: "var(--fg-muted)" }}>Carregando...</div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen w-full bg-secondary/30">
+    <div className="dashboard-layout">
       <DashboardSidebar />
-      <main className="flex flex-1 min-w-0 flex-col">
+      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
         <SimulationBanner />
-        <div className="flex-1">
-          <Outlet />
-        </div>
+        <Outlet />
         <DashboardFooter />
-      </main>
+      </div>
     </div>
   );
 }

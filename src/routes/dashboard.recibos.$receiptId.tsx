@@ -2,13 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getReceiptDetailsServerFn, resendReceiptServerFn } from "@/lib/receipts";
-import { DashboardHeader } from "@/components/dashboard/Header";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowLeft, Send, Download, ExternalLink, Calendar,
-  CheckCircle2, AlertTriangle, Phone, Mail, User, Info, Clock, FileText
+  ArrowLeft, CheckCircle2, AlertTriangle, User, Info, Clock, FileText
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -123,175 +119,131 @@ function DashboardReceiptDetails() {
   };
 
   return (
-    <>
-      <DashboardHeader
-        title={`Recibo ${receipt.receipt_number}`}
-        subtitle="Detalhamento e histórico de transmissão."
-        action={
-          <Button asChild size="sm" variant="outline" className="border-border hover:bg-secondary/40 font-medium">
-            <Link to="/dashboard/recibos">
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
-              Voltar
-            </Link>
-          </Button>
-        }
-      />
-
-      <div className="p-4 sm:p-6 lg:p-8 space-y-6">
-        
-        {/* Quick actions panel */}
-        <div className="flex flex-wrap gap-3 items-center justify-between border-b pb-4 mb-4">
-          <div className="flex items-center gap-2">
-            <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0 font-medium inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Pago
-            </Badge>
-            <span className="text-xs text-muted-foreground">Emitido em: {formatShortDate(receipt.issued_at)}</span>
-          </div>
-          
-          <div className="flex items-center gap-2">
-            <Button
-              asChild
-              size="sm"
-              variant="outline"
-              className="border-primary/40 text-primary hover:bg-primary/10 transition-all font-medium inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <a href={`/recibo/${receipt.id}`} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="h-3.5 w-3.5" />
-                Ver Página Pública
-              </a>
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleDownloadPlaceholder}
-              className="border-border text-foreground hover:bg-accent font-medium inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Baixar / Imprimir
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleResend}
-              disabled={resending}
-              className="gradient-primary text-primary-foreground font-bold shadow-soft inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Send className="h-3.5 w-3.5" />
-              {resending ? "Reenviando..." : "Reenviar WhatsApp"}
-            </Button>
-          </div>
+    <main className="rp-main">
+      {/* Page Header */}
+      <div className="page-header">
+        <div>
+          <h2 style={{ fontSize: "1.45rem", fontWeight: 700 }}>Recibo {receipt.receipt_number}</h2>
+          <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)" }}>Detalhamento e histórico de transmissão do comprovante.</p>
         </div>
-
-        <div className="grid gap-6 md:grid-cols-12 items-start">
-          
-          {/* Main Info Blocks */}
-          <div className="md:col-span-8 space-y-6">
-            
-            {/* Recipient Details & Payment Details */}
-            <div className="grid gap-6 sm:grid-cols-2">
-              <Card className="p-5 space-y-4">
-                <h4 className="text-sm font-bold text-foreground border-b pb-2 flex items-center gap-1.5">
-                  <User className="h-4.5 w-4.5 text-primary" />
-                  Dados do Cliente
-                </h4>
-                <div className="space-y-3 text-sm">
-                  <div>
-                    <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Nome</p>
-                    <p className="font-semibold text-foreground mt-0.5">{client?.name || "—"}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Telefone</p>
-                    <p className="font-semibold text-foreground mt-0.5">{client?.phone || "—"}</p>
-                  </div>
-                  {client?.email && (
-                    <div>
-                      <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">E-mail</p>
-                      <p className="font-semibold text-foreground mt-0.5">{client.email}</p>
-                    </div>
-                  )}
-                </div>
-              </Card>
-
-              <Card className="p-5 space-y-4">
-                <h4 className="text-sm font-bold text-foreground border-b pb-2 flex items-center gap-1.5">
-                  <Info className="h-4.5 w-4.5 text-primary" />
-                  Detalhes do Pagamento
-                </h4>
-                <div className="space-y-3 text-sm">
-                  <div>
-                    <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Valor Pago</p>
-                    <p className="font-bold text-emerald-600 mt-0.5 text-base">{formatCurrency(receipt.amount)}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Descrição</p>
-                    <p className="font-semibold text-foreground mt-0.5">{receipt.description || "Serviços Prestados"}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Forma de Pagamento</p>
-                    <p className="font-semibold text-foreground mt-0.5">Pix</p>
-                  </div>
-                </div>
-              </Card>
-            </div>
-
-            {/* Receipt Summary Template view */}
-            <Card className="p-6 space-y-3">
-              <h4 className="text-sm font-bold text-foreground flex items-center gap-2 border-b pb-3 mb-2">
-                <FileText className="h-4.5 w-4.5 text-primary" />
-                Mensagem WhatsApp Enviada
-              </h4>
-              <div className="rounded-xl bg-[#e5ddd5]/45 dark:bg-[#0b141a]/45 p-4 border max-w-md">
-                <div className="bg-white dark:bg-[#202c33] rounded-2xl rounded-tl-none p-3.5 text-xs sm:text-sm leading-relaxed text-foreground shadow-soft whitespace-pre-line">
-                  {`Olá, ${client?.name || "Cliente"}! 👋\n\nRecebemos o pagamento da cobrança referente a:\n\n*${receipt.description || "Serviços Prestados"}*\n\nValor:\n*${formatCurrency(receipt.amount)}*\n\nSegue seu recibo:\n[link-do-recibo]\n\nObrigado!`}
-                </div>
-              </div>
-            </Card>
-
-          </div>
-
-          {/* Timeline History */}
-          <div className="md:col-span-4">
-            <Card className="p-5 space-y-4">
-              <h4 className="text-sm font-bold text-foreground border-b pb-2 flex items-center gap-1.5">
-                <Clock className="h-4.5 w-4.5 text-primary" />
-                Histórico & Rastreabilidade
-              </h4>
-              
-              <div className="flow-root mt-2">
-                <ul className="-mb-8">
-                  {timeline.map((item: any, itemIdx: number) => (
-                    <li key={itemIdx}>
-                      <div className="relative pb-8">
-                        {itemIdx !== timeline.length - 1 ? (
-                          <span className="absolute top-4 left-4 -ml-px h-full w-0.5 bg-border" aria-hidden="true" />
-                        ) : null}
-                        <div className="relative flex space-x-3">
-                          <div>
-                            <span className={`h-8 w-8 rounded-full flex items-center justify-center ring-8 ring-card ${
-                              item.type === "success" ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-600" :
-                              item.type === "sent" ? "bg-blue-100 dark:bg-blue-950 text-blue-600" :
-                              item.type === "failed" ? "bg-red-100 dark:bg-red-950 text-red-600" :
-                              item.type === "info" ? "bg-zinc-100 dark:bg-zinc-800 text-zinc-600" :
-                              "bg-primary/10 text-primary"
-                            }`}>
-                              <CheckCircle2 className="h-4 w-4" />
-                            </span>
-                          </div>
-                          <div className="flex-1 min-w-0 pt-1.5">
-                            <p className="text-xs font-semibold text-foreground">{item.event}</p>
-                            <p className="text-[10px] text-muted-foreground mt-0.5">{formatDate(item.date)}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Card>
-          </div>
-
+        <div>
+          <Link to="/dashboard/recibos" className="btn btn-secondary btn-sm" style={{ fontWeight: 700 }}>
+            <ArrowLeft style={{ marginRight: 6, width: 14, height: 14 }} />
+            Voltar para Recibos
+          </Link>
         </div>
       </div>
-    </>
+
+      {/* Quick Actions Panel */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid var(--panel-border)", paddingBottom: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span className="badge badge-success">
+            <span className="badge-dot" />Pago
+          </span>
+          <span style={{ fontSize: "0.78rem", color: "var(--fg-light)" }}>Emitido em: {formatShortDate(receipt.issued_at)}</span>
+        </div>
+        
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <a href={`/recibo/${receipt.id}`} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm" style={{ fontWeight: 700 }}>
+            Visualizar Página Pública
+          </a>
+          <button onClick={handleDownloadPlaceholder} className="btn btn-secondary btn-sm" style={{ fontWeight: 700 }}>
+            Baixar / Imprimir
+          </button>
+          <button onClick={handleResend} disabled={resending} className="btn btn-primary btn-sm" style={{ fontWeight: 700 }}>
+            {resending ? "Reenviando..." : "Reenviar WhatsApp"}
+          </button>
+        </div>
+      </div>
+
+      {/* Grid Content */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 24 }} className="animate-fade-up">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24 }}>
+          {/* Card: Client Info */}
+          <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+            <h4 style={{ fontSize: "0.9rem", fontWeight: 700, margin: 0, color: "var(--fg-color)", borderBottom: "1px solid var(--panel-border)", paddingBottom: 10, display: "flex", alignItems: "center", gap: 8 }}>
+              <User style={{ width: 16, height: 16, color: "var(--primary-color)" }} />
+              Dados do Cliente
+            </h4>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12, fontSize: "0.82rem" }}>
+              <div>
+                <span style={{ fontSize: "0.68rem", color: "var(--fg-light)", textTransform: "uppercase", fontWeight: 700, display: "block" }}>Nome</span>
+                <strong style={{ color: "var(--fg-color)" }}>{client?.name || "—"}</strong>
+              </div>
+              <div>
+                <span style={{ fontSize: "0.68rem", color: "var(--fg-light)", textTransform: "uppercase", fontWeight: 700, display: "block" }}>Telefone</span>
+                <span style={{ color: "var(--fg-color)", fontWeight: 600 }}>{client?.phone || "—"}</span>
+              </div>
+              {client?.email && (
+                <div>
+                  <span style={{ fontSize: "0.68rem", color: "var(--fg-light)", textTransform: "uppercase", fontWeight: 700, display: "block" }}>E-mail</span>
+                  <span style={{ color: "var(--fg-color)", fontWeight: 600 }}>{client.email}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Card: Payment Info */}
+          <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+            <h4 style={{ fontSize: "0.9rem", fontWeight: 700, margin: 0, color: "var(--fg-color)", borderBottom: "1px solid var(--panel-border)", paddingBottom: 10, display: "flex", alignItems: "center", gap: 8 }}>
+              <Info style={{ width: 16, height: 16, color: "var(--primary-color)" }} />
+              Detalhes do Pagamento
+            </h4>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12, fontSize: "0.82rem" }}>
+              <div>
+                <span style={{ fontSize: "0.68rem", color: "var(--fg-light)", textTransform: "uppercase", fontWeight: 700, display: "block" }}>Valor Pago</span>
+                <strong style={{ color: "var(--success-color)", fontSize: "1.1rem" }}>{formatCurrency(receipt.amount)}</strong>
+              </div>
+              <div>
+                <span style={{ fontSize: "0.68rem", color: "var(--fg-light)", textTransform: "uppercase", fontWeight: 700, display: "block" }}>Descrição</span>
+                <strong style={{ color: "var(--fg-color)" }}>{receipt.description || "Serviços Prestados"}</strong>
+              </div>
+              <div>
+                <span style={{ fontSize: "0.68rem", color: "var(--fg-light)", textTransform: "uppercase", fontWeight: 700, display: "block" }}>Forma de Pagamento</span>
+                <strong style={{ color: "var(--fg-color)" }}>Pix</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* WhatsApp Message Preview */}
+        <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+          <h4 style={{ fontSize: "0.9rem", fontWeight: 700, margin: 0, color: "var(--fg-color)", borderBottom: "1px solid var(--panel-border)", paddingBottom: 10, display: "flex", alignItems: "center", gap: 8 }}>
+            <FileText style={{ width: 16, height: 16, color: "var(--primary-color)" }} />
+            Mensagem WhatsApp Enviada
+          </h4>
+          <div style={{ borderRadius: "var(--radius-md)", backgroundColor: "rgba(229,221,213,0.35)", padding: 16, maxWidth: 450 }}>
+            <div style={{ backgroundColor: "white", borderRadius: "16px", borderTopLeftRadius: 0, padding: 16, fontSize: "0.82rem", lineHeight: "1.5", color: "var(--fg-color)", boxShadow: "var(--shadow-sm)", whiteSpace: "pre-line" }}>
+              {`Olá, ${client?.name || "Cliente"}! 👋\n\nRecebemos o pagamento da cobrança referente a:\n\n*${receipt.description || "Serviços Prestados"}*\n\nValor:\n*${formatCurrency(receipt.amount)}*\n\nSegue seu recibo:\n[link-do-recibo]\n\nObrigado!`}
+            </div>
+          </div>
+        </div>
+
+        {/* Timeline History */}
+        <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+          <h4 style={{ fontSize: "0.9rem", fontWeight: 700, margin: 0, color: "var(--fg-color)", borderBottom: "1px solid var(--panel-border)", paddingBottom: 10, display: "flex", alignItems: "center", gap: 8 }}>
+            <Clock style={{ width: 16, height: 16, color: "var(--primary-color)" }} />
+            Histórico & Rastreabilidade
+          </h4>
+          
+          <div style={{ display: "flex", flexDirection: "column", gap: 20, position: "relative", paddingLeft: 12 }}>
+            {timeline.map((item: any, idx: number) => (
+              <div key={idx} style={{ display: "flex", gap: 16, position: "relative" }}>
+                {idx !== timeline.length - 1 && (
+                  <div style={{ position: "absolute", left: 15, top: 32, bottom: -20, width: 2, backgroundColor: "var(--panel-border)", zIndex: 1 }} />
+                )}
+                <div style={{ width: 32, height: 32, borderRadius: "50%", backgroundColor: item.type === "success" ? "rgba(16,185,129,0.1)" : "rgba(37,99,235,0.1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, zIndex: 2 }}>
+                  <CheckCircle2 style={{ width: 16, height: 16, color: item.type === "success" ? "var(--success-color)" : "var(--primary-color)" }} />
+                </div>
+                <div style={{ paddingTop: 4 }}>
+                  <strong style={{ fontSize: "0.82rem", color: "var(--fg-color)", display: "block" }}>{item.event}</strong>
+                  <span style={{ fontSize: "0.72rem", color: "var(--fg-light)", display: "block", marginTop: 2 }}>{formatDate(item.date)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </main>
   );
 }

@@ -32,7 +32,7 @@ function ResetPage() {
   };
 
   return (
-    <div className="grid min-h-screen place-items-center bg-secondary/30 p-6">
+    <div className="grid min-h-screen place-items-center bg-background p-6">
       <div className="w-full max-w-sm animate-fade-up">
         <div className="mb-8 flex justify-center"><Logo /></div>
         <h1 className="font-display text-3xl font-bold tracking-tight text-center">Definir nova senha</h1>
@@ -53,7 +53,7 @@ function ResetPage() {
               <Input id="confirm" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={6} className="pl-9" />
             </div>
           </div>
-          <Button type="submit" disabled={loading} className="w-full gradient-primary text-primary-foreground shadow-soft">
+          <Button type="submit" disabled={loading} className="w-full">
             {loading ? "Salvando..." : "Salvar nova senha"}
           </Button>
         </form>
