@@ -237,95 +237,111 @@ function PlanosPage() {
   };
 
   return (
-    <div className="flex min-h-screen w-full bg-secondary/30">
+    <div className="flex min-h-screen w-full" style={{ backgroundColor: "var(--bg-color)", position: "relative" }}>
+      <div className="bg-grid"></div>
       <DashboardSidebar />
-      <main className="flex flex-1 min-w-0 flex-col">
-        <div className="flex-1">
-          <DashboardHeader title="Planos" subtitle="Escolha o plano ideal para seu negócio." />
-          <div className="p-4 sm:p-6 lg:p-8">
-            <div className="grid gap-5 lg:grid-cols-3">
-              {plans.map((p) => {
-                const isCurrent = p.id === current;
-                const isUpgrade = order[p.id] > order[current];
-                return (
-                  <Card
-                    key={p.id}
-                    className={`relative flex flex-col p-7 ${
-                      isCurrent
-                        ? "border-primary shadow-elegant ring-2 ring-primary"
-                        : p.highlight
-                        ? "border-primary/40 shadow-elegant"
-                        : ""
-                    }`}
-                  >
-                    {isCurrent && (
-                      profile?.cancel_at_period_end ? (
-                        <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-500 text-white gap-1 hover:bg-amber-600 border-0">
-                          Cancelamento agendado
-                        </Badge>
-                      ) : (
-                        <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 gradient-primary text-primary-foreground gap-1">
-                          <Sparkles className="h-3 w-3" /> Seu plano atual
-                        </Badge>
-                      )
-                    )}
-                    {!isCurrent && p.highlight && (
-                      <Badge className="absolute -top-3 left-1/2 -translate-x-1/2" variant="secondary">
-                        Mais popular
-                      </Badge>
-                    )}
-                    <h3 className="font-display text-lg font-semibold">{p.name}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">{p.desc}</p>
-                    <div className="mt-5">
-                      <span className="font-display text-4xl font-bold">R$ {p.price}</span>
-                      <span className="text-sm text-muted-foreground">/mês</span>
-                    </div>
-                    <ul className="mt-6 flex-1 space-y-2.5">
-                      {p.features.map((f) => (
-                        <li key={f} className="flex items-start gap-2 text-sm">
-                          <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
-                          <span>{f}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <Button
-                      onClick={() => handleSelect(p.id)}
-                      disabled={isCurrent}
-                      className={`mt-7 ${isUpgrade ? "gradient-primary text-primary-foreground" : ""}`}
-                      variant={isCurrent ? "outline" : isUpgrade ? "default" : "outline"}
-                    >
-                      {isCurrent 
-                        ? (profile?.cancel_at_period_end 
-                            ? `Ativo até ${formattedPeriodEnd}` 
-                            : "Plano atual") 
-                        : isUpgrade 
-                          ? "Fazer upgrade" 
-                          : "Mudar para este plano"}
-                    </Button>
-                    {isCurrent && current !== "starter" && !profile?.cancel_at_period_end && (
-                      <Button
-                        onClick={() => setIsCancelModalOpen(true)}
-                        variant="ghost"
-                        className="mt-2 text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
-                      >
-                        Cancelar Assinatura
-                      </Button>
-                    )}
-                    {isCurrent && current !== "starter" && profile?.cancel_at_period_end && (
-                      <Button
-                        onClick={handleReactivateSubscription}
-                        disabled={isReactivating}
-                        variant="outline"
-                        className="mt-2 border-primary text-primary hover:bg-primary/10 cursor-pointer font-medium"
-                      >
-                        {isReactivating ? "Reativando..." : "Reativar assinatura"}
-                      </Button>
-                    )}
-                  </Card>
-                );
-              })}
-            </div>
+      <main className="rp-main" style={{ flexGrow: 1, zIndex: 1 }}>
+        <div className="page-header">
+          <div>
+            <h2 style={{ fontSize: "1.45rem", fontWeight: 700 }}>Planos e Assinaturas</h2>
+            <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)" }}>Escolha o plano ideal para seu negócio e automatize seus recebimentos Pix.</p>
           </div>
+        </div>
+
+        <div className="plans-grid animate-fade-up">
+          {plans.map((p) => {
+            const isCurrent = p.id === current;
+            const isUpgrade = order[p.id] > order[current];
+            return (
+              <Card
+                key={p.id}
+                className="card"
+                style={{
+                  background: "white",
+                  borderColor: isCurrent ? "var(--primary-color)" : "var(--panel-border)",
+                  borderWidth: isCurrent ? 2 : 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  boxShadow: isCurrent ? "var(--shadow-glow)" : "var(--shadow-sm)",
+                  position: "relative",
+                  padding: 28,
+                  borderRadius: "var(--radius-lg)"
+                }}
+              >
+                {isCurrent && (
+                  profile?.cancel_at_period_end ? (
+                    <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-500 text-white gap-1 hover:bg-amber-600 border-0">
+                      Cancelamento agendado
+                    </Badge>
+                  ) : (
+                    <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 gradient-primary text-primary-foreground gap-1">
+                      <Sparkles className="h-3 w-3" /> Seu plano atual
+                    </Badge>
+                  )
+                )}
+                {!isCurrent && p.highlight && (
+                  <Badge className="absolute -top-3 left-1/2 -translate-x-1/2" variant="secondary">
+                    Mais popular
+                  </Badge>
+                )}
+                <div>
+                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: isCurrent ? "var(--primary-dark)" : "var(--fg-light)", textTransform: "uppercase" }}>{p.name}</span>
+                  <div style={{ margin: "20px 0" }}>
+                    <span style={{ fontSize: "2rem", fontWeight: 800 }}>R$ {p.price}</span>
+                    <span style={{ fontSize: "0.85rem", color: "var(--fg-light)" }}>/ mês</span>
+                  </div>
+                  <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 20 }}>{p.desc}</p>
+                  <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 10, fontSize: "0.8rem", color: "var(--fg-muted)", padding: 0 }}>
+                    {p.features.map((f) => (
+                      <li key={f} style={{ display: "flex", alignItems: "start", gap: 8 }}>
+                        <CheckCircle2 style={{ marginTop: 2, height: 16, width: 16, flexShrink: 0, color: "var(--primary-color)" }} />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 24 }}>
+                  <Button
+                    onClick={() => handleSelect(p.id)}
+                    disabled={isCurrent}
+                    className={`btn ${isUpgrade ? "btn-primary" : "btn-secondary"} btn-sm`}
+                    style={{ width: "100%", fontWeight: 700 }}
+                  >
+                    {isCurrent 
+                      ? (profile?.cancel_at_period_end 
+                          ? `Ativo até ${formattedPeriodEnd}` 
+                          : "Plano atual") 
+                      : isUpgrade 
+                        ? "Fazer upgrade" 
+                        : "Mudar para este plano"}
+                  </Button>
+                  {isCurrent && current !== "starter" && !profile?.cancel_at_period_end && (
+                    <Button
+                      onClick={() => setIsCancelModalOpen(true)}
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                      style={{ fontSize: "0.8rem", width: "100%" }}
+                    >
+                      Cancelar Assinatura
+                    </Button>
+                  )}
+                  {isCurrent && current !== "starter" && profile?.cancel_at_period_end && (
+                    <Button
+                      onClick={handleReactivateSubscription}
+                      disabled={isReactivating}
+                      variant="outline"
+                      className="border-primary text-primary hover:bg-primary/10 cursor-pointer font-medium"
+                      style={{ fontSize: "0.8rem", width: "100%" }}
+                    >
+                      {isReactivating ? "Reativando..." : "Reativar assinatura"}
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
         </div>
 
         <Dialog open={isCancelModalOpen} onOpenChange={setIsCancelModalOpen}>

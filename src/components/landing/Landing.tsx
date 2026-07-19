@@ -1,50 +1,43 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { Navbar } from "@/components/landing/Navbar";
-import { WhatsAppMock } from "@/components/landing/WhatsAppMock";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { trackLead } from "@/lib/pixel";
+import { trackLead, trackCustom } from "@/lib/pixel";
 import { PLANS } from "@/lib/plans";
 import {
-  ArrowRight,
-  Bot,
-  CheckCircle2,
-  Clock,
-  MessageSquare,
-  QrCode,
-  Sparkles,
   Star,
-  Users,
-  Zap,
-  TrendingDown,
-  ShieldCheck,
   ChevronDown,
-  FileCheck,
-  Smartphone,
-  Info,
-  AlertTriangle,
-  FileText,
   Mail,
   Instagram,
   Facebook,
-  MessageCircle
+  MessageCircle,
 } from "lucide-react";
 
 export function Landing() {
   const [activeStep, setActiveStep] = useState(0);
   const [showStickyCta, setShowStickyCta] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [isLargeDesktop, setIsLargeDesktop] = useState(false);
 
+  useEffect(() => {
+    setIsDesktop(window.innerWidth >= 768);
+    setIsLargeDesktop(window.innerWidth >= 1024);
+    const handleResize = () => {
+      setIsDesktop(window.innerWidth >= 768);
+      setIsLargeDesktop(window.innerWidth >= 1024);
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  // Scroll handler for mobile sticky CTA
   useEffect(() => {
     const handleScroll = () => {
       const scrollY = window.scrollY;
-      const pricingEl = document.getElementById("pricing");
+      const pricingEl = document.getElementById("planos");
       
       let isPastPricing = false;
       if (pricingEl) {
         const rect = pricingEl.getBoundingClientRect();
-        // pricingEl enters viewport when its top is <= window.innerHeight
         isPastPricing = rect.top <= window.innerHeight;
       }
       
@@ -57,717 +50,867 @@ export function Landing() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const steps = [
+  // Intersection Observers for entry animations
+  const [mockupVisible, setMockupVisible] = useState(false);
+  const [animatedRevenue, setAnimatedRevenue] = useState(0);
+  const [animatedPercent, setAnimatedPercent] = useState(0);
+
+  const [staggerVisible, setStaggerVisible] = useState(false);
+  const [timelineVisible, setTimelineVisible] = useState(false);
+  const [featuresVisible, setFeaturesVisible] = useState(false);
+  const [plansVisible, setPlansVisible] = useState(false);
+
+  useEffect(() => {
+    const mockupEl = document.getElementById("scroll-mockup");
+    if (mockupEl) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              setMockupVisible(true);
+              
+              // Numerical count-up animation
+              let startTimestamp: number | null = null;
+              const duration = 1200;
+              const step = (timestamp: number) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                const easeProgress = progress * (2 - progress); // easeOutQuad
+                setAnimatedRevenue(easeProgress * 4250);
+                setAnimatedPercent(easeProgress * 12.4);
+                if (progress < 1) {
+                  window.requestAnimationFrame(step);
+                }
+              };
+              window.requestAnimationFrame(step);
+              observer.unobserve(mockupEl);
+            }
+          });
+        },
+        { threshold: 0.15 }
+      );
+      observer.observe(mockupEl);
+    }
+
+    const benefitsEl = document.getElementById("beneficios-stagger");
+    if (benefitsEl) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              setStaggerVisible(true);
+              observer.unobserve(benefitsEl);
+            }
+          });
+        },
+        { threshold: 0.1 }
+      );
+      observer.observe(benefitsEl);
+    }
+
+    const timelineEl = document.getElementById("timeline-box");
+    if (timelineEl) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              setTimelineVisible(true);
+              observer.unobserve(timelineEl);
+            }
+          });
+        },
+        { threshold: 0.2 }
+      );
+      observer.observe(timelineEl);
+    }
+
+    const featuresEl = document.getElementById("recursos-stagger");
+    if (featuresEl) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              setFeaturesVisible(true);
+              observer.unobserve(featuresEl);
+            }
+          });
+        },
+        { threshold: 0.1 }
+      );
+      observer.observe(featuresEl);
+    }
+
+    const plansEl = document.getElementById("landing-plans-grid");
+    if (plansEl) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              setPlansVisible(true);
+              observer.unobserve(plansEl);
+            }
+          });
+        },
+        { threshold: 0.1 }
+      );
+      observer.observe(plansEl);
+    }
+  }, []);
+
+  // Loss Calculator state and fluid animation
+  const [ticketMedio, setTicketMedio] = useState(150);
+  const [atrasados, setAtrasados] = useState(3);
+  const targetLoss = ticketMedio * atrasados * 12;
+  const [animatedLoss, setAnimatedLoss] = useState(targetLoss);
+
+  useEffect(() => {
+    let active = true;
+    let startTimestamp: number | null = null;
+    const startValue = animatedLoss;
+    const change = targetLoss - startValue;
+    const duration = 350; // 350ms interpolation
+
+    const step = (timestamp: number) => {
+      if (!startTimestamp) startTimestamp = timestamp;
+      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+      const ease = progress * (2 - progress); // easeOutQuad
+      if (active) {
+        setAnimatedLoss(startValue + change * ease);
+      }
+      if (progress < 1) {
+        window.requestAnimationFrame(step);
+      }
+    };
+
+    window.requestAnimationFrame(step);
+    return () => {
+      active = false;
+    };
+  }, [targetLoss]);
+
+  const proYearly = 79 * 12;
+  const proYears = (animatedLoss / proYearly).toFixed(1);
+
+  // FAQ Accordion state
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+
+  const faqs = [
     {
-      title: "Passo 1: Conectar o WhatsApp",
-      desc: "Leva menos de 1 minuto. Escaneie o QR Code com o celular, exatamente como faria para usar o WhatsApp Web. Suas cobranças saem direto do seu próprio número.",
-      badge: "Configuração Rápida",
-      visual: (
-        <Card className="w-full max-w-[340px] border border-border bg-card p-6 shadow-elegant animate-fade-up">
-          <div className="flex items-center justify-between border-b pb-4 mb-4">
-            <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-yellow-500 animate-pulse" />
-              <span className="text-xs font-bold text-foreground">Conexão de Canal</span>
-            </div>
-            <span className="text-[10px] bg-primary/10 text-primary px-2.5 py-0.5 rounded-full font-semibold">Passo 1</span>
-          </div>
-          <div className="flex flex-col items-center justify-center py-3">
-            <p className="text-[11px] font-bold text-muted-foreground uppercase mb-3 text-center">Escaneie o QR Code no Painel</p>
-            <div className="p-3 border rounded-xl bg-white dark:bg-zinc-900 relative">
-              <QrCode className="h-32 w-32 text-zinc-800 dark:text-zinc-200 opacity-60" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="bg-primary text-white text-[10px] font-bold px-3 py-1.5 rounded-full shadow-soft">
-                  Escaneie com o Celular
-                </span>
-              </div>
-            </div>
-            <p className="mt-4 text-[10px] text-zinc-500 text-center">Conexão criptografada ponta a ponta segura</p>
-          </div>
-        </Card>
-      )
+      q: "O Recebify Pay funciona para quem não tem CNPJ?",
+      a: "Sim! A ferramenta foi desenvolvida para ajudar profissionais independentes e autônomos. Você pode vincular chaves Pix associadas ao seu CPF ou chaves aleatórias sem problemas."
     },
     {
-      title: "Passo 2: Criar cobrança",
-      desc: "Preencha o valor, a data de vencimento e o nome do seu cliente em um formulário simplificado de 3 campos no celular ou computador. Sem burocracia.",
-      badge: "Formulário Simples",
-      visual: (
-        <Card className="w-full max-w-[340px] border border-border bg-card p-6 shadow-elegant animate-fade-up">
-          <div className="flex items-center justify-between border-b pb-4 mb-4">
-            <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-primary" />
-              <span className="text-xs font-bold text-foreground">Nova Cobrança</span>
-            </div>
-            <span className="text-[10px] bg-primary/10 text-primary px-2.5 py-0.5 rounded-full font-semibold">Passo 2</span>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <label className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block mb-1">Nome do Cliente</label>
-              <input type="text" disabled value="Carlos Eduardo (Cliente)" className="w-full text-xs px-3 py-2 border rounded-lg bg-secondary/50 border-border text-foreground font-medium" />
-            </div>
-            <div>
-              <label className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block mb-1">Valor do Serviço</label>
-              <div className="relative">
-                <span className="absolute left-3 top-2.5 text-xs text-muted-foreground font-semibold">R$</span>
-                <input type="text" disabled value="150,00" className="w-full text-xs pl-8 pr-3 py-2 border rounded-lg bg-secondary/50 border-border text-foreground font-bold" />
-              </div>
-            </div>
-            <div>
-              <label className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider block mb-1">Vencimento da Fatura</label>
-              <input type="text" disabled value="Amanhã" className="w-full text-xs px-3 py-2 border rounded-lg bg-secondary/50 border-border text-foreground font-medium" />
-            </div>
-            <Button disabled className="w-full mt-2 py-2.5 text-xs font-bold rounded-lg gradient-primary text-primary-foreground flex items-center justify-center gap-1.5 shadow-elegant">
-              Gerar Cobrança Pix <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </Card>
-      )
+      q: "O dinheiro passa pelo Recebify Pay antes de cair na conta?",
+      a: "Não! O pagamento do seu cliente via Pix vai direto e integralmente para a conta bancária da sua chave Pix cadastrada. Nós apenas facilitamos e automatizamos a cobrança e o envio dos recibos."
     },
     {
-      title: "Passo 3: Envio automático no WhatsApp",
-      desc: "Seu cliente recebe uma mensagem personalizada e profissional contendo a descrição do serviço, o Pix copia-e-cola e o link do recibo. Tudo sem atrito.",
-      badge: "Cobrança Sem Constrangimento",
-      visual: (
-        <Card className="w-full max-w-[340px] border border-border overflow-hidden shadow-elegant animate-fade-up">
-          <div className="flex items-center gap-2 bg-[#075e54] px-4 py-3 text-white">
-            <div className="h-7 w-7 rounded-full bg-white/20 flex items-center justify-center font-bold text-[10px]">RP</div>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold truncate">Recebify Pay</p>
-              <p className="text-[9px] opacity-80">online agora</p>
-            </div>
-          </div>
-          <div className="p-4 bg-[#e5ddd5] dark:bg-[#0b141a] space-y-3 min-h-[220px] flex flex-col justify-end">
-            <div className="bg-white dark:bg-[#202c33] rounded-2xl rounded-tl-none p-3 text-xs leading-relaxed max-w-[85%] self-start text-foreground shadow-soft">
-              Olá Carlos! 👋 O lembrete do seu serviço de R$ 150,00 vence amanhã.
-              Para facilitar, pague pelo link abaixo ou copie o Pix:
-              <div className="mt-2 p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-[10px] text-primary font-medium truncate">
-                recebify.app/c/cobranca_38a9e
-              </div>
-            </div>
-            <div className="bg-[#dcf8c6] dark:bg-[#005c4b] rounded-2xl rounded-tr-none p-3 text-xs leading-relaxed max-w-[85%] self-end text-foreground shadow-soft">
-              Opa! Acabei de pagar aqui pelo Pix. 👍
-            </div>
-          </div>
-        </Card>
-      )
+      q: "Como funciona o envio do recibo?",
+      a: "Assim que o pagamento do Pix é confirmado, o Recebify Pay gera um documento em PDF padronizado com as informações da transação e envia diretamente no WhatsApp do cliente pelo seu número conectado."
     },
     {
-      title: "Passo 4: Pagamento confirmado e recibo emitido",
-      desc: "Assim que o cliente paga, o sistema reconhece a transação em 30 segundos, envia o recibo em PDF no WhatsApp dele e notifica você. Dinheiro 100% livre na sua conta.",
-      badge: "Pix Direto & Sem Taxa",
-      visual: (
-        <Card className="w-full max-w-[340px] border border-border bg-card p-6 shadow-elegant animate-fade-up">
-          <div className="flex items-center justify-between border-b pb-4 mb-3">
-            <span className="text-xs font-bold text-foreground">Comprovante de Serviço</span>
-            <span className="text-[9px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-bold">Pago via Pix</span>
-          </div>
-          <div className="flex items-center gap-3 p-3.5 border rounded-xl bg-secondary/20 mb-4">
-            <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <FileCheck className="h-6 w-6" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-foreground truncate">Recibo_Carlos_Eduardo.pdf</p>
-              <p className="text-[10px] text-muted-foreground truncate">R$ 150,00 · Confirmado automaticamente</p>
-            </div>
-          </div>
-          <div className="rounded-xl p-3 bg-zinc-50 dark:bg-zinc-900 border border-dashed flex items-center justify-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-primary animate-ping" />
-            <p className="text-[10px] font-bold text-primary">Repassado integralmente para o seu Pix</p>
-          </div>
-        </Card>
-      )
+      q: "O que fazer se o QR Code do WhatsApp não conectar?",
+      a: "Se a leitura do QR Code falhar ou desconectar, basta gerar um novo código no painel em segundos para reconectar o aparelho. Toda a fila de mensagens pendentes será sincronizada."
+    },
+    {
+      q: "Posso cancelar minha assinatura quando quiser?",
+      a: "Sim, você pode cancelar a assinatura diretamente pelo painel administrativo em um clique. Não há fidelidade, multa de cancelamento ou qualquer burocracia."
+    },
+    {
+      q: "Meus dados e os dados dos meus clientes estão seguros (LGPD)?",
+      a: "Com certeza. Nossos sistemas operam de acordo com as diretrizes da LGPD, transmitindo todas as informações de forma criptografada para total segurança jurídica e financeira."
+    },
+    {
+      q: "Qual a diferença entre o Recebify Pay e planilhas de controle manual?",
+      a: "As planilhas exigem que você lembre ativamente de cobrar o cliente, conferir o extrato do banco e emitir o recibo. O Recebify Pay faz todo esse trabalho no piloto automático."
     }
   ];
 
-  const getInitials = (name: string) => {
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .substring(0, 2)
-      .toUpperCase();
-  };
+  // Clean plans mapping
+  const plansList = PLANS.map((p) => ({
+    name: p.name.split(" (")[0], // Clean "Starter" instead of "Starter (Teste Grátis)"
+    slug: p.id as "starter" | "pro" | "business",
+    price: p.price,
+    desc: p.desc,
+    features: p.features,
+    highlight: p.highlight
+  }));
 
   return (
-    <div className="min-h-screen bg-background text-foreground antialiased selection:bg-primary/30">
+    <div className="landing-theme bg-background text-foreground antialiased selection:bg-primary/30 min-h-screen">
+      <div className="bg-grid"></div>
+      <div className="bg-glow-green" style={{ opacity: 0.7 }}></div>
+
       <Navbar />
 
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden pt-12 pb-20 sm:pb-28 lg:pt-20">
-        {/* Background Gradients */}
-        <div className="absolute inset-0 grid-pattern opacity-40 pointer-events-none" />
-        <div className="absolute top-1/4 left-1/2 -z-10 h-[480px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[130px]" />
-        
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-12 lg:grid-cols-12 lg:gap-8 lg:items-center">
-            
-            {/* Left Content */}
-            <div className="lg:col-span-7 flex flex-col text-left animate-fade-up">
-              <Badge variant="secondary" className="self-start mb-6 gap-1.5 rounded-full border bg-card px-3.5 py-1 text-xs font-semibold shadow-soft">
-                <Sparkles className="h-3.5 w-3.5 text-primary" />
-                Acesso Antecipado · Vagas Abertas
-              </Badge>
-              
-              <h1 className="font-display text-4xl font-extrabold leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl text-foreground">
-                Automatize cobranças no WhatsApp <span className="gradient-text font-black">sem constrangimento</span>.
-              </h1>
-              
-              <p className="mt-4 text-lg font-bold text-zinc-700 dark:text-zinc-300 leading-snug">
-                Para eletricistas, diaristas, personal trainers, designers e qualquer autônomo que quer receber em dia — sem constrangimento, sem planilha.
-              </p>
-              
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-zinc-500 dark:text-zinc-400 sm:text-lg">
-                Envie lembretes gentis e profissionais. Facilite o pagamento via Pix e gere recibos automáticos, sem retenção de saldo pela plataforma.
-              </p>
-              
-              {/* CTAs */}
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Button
-                  asChild
-                  size="lg"
-                  className="gradient-primary text-primary-foreground shadow-elegant hover:scale-[1.01] active:scale-[0.99] transition-transform duration-150 px-8 py-6 text-base font-bold"
-                  onClick={() => trackLead({ content_name: "Hero CTA Teste Grátis 14 dias" })}
-                >
-                  <Link to="/cadastro">
-                    Começar grátis agora
-                    <ArrowRight className="ml-2 h-5 w-5" />
-                  </Link>
-                </Button>
-                <Button asChild size="lg" variant="outline" className="px-6 py-6 text-base font-semibold border-zinc-200 dark:border-zinc-800 hover:bg-secondary/40">
-                  <a href="#como-funciona">Ver demonstração</a>
-                </Button>
-              </div>
-              
-              {/* Value Badges */}
-              <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs sm:text-sm font-semibold text-zinc-600 dark:text-zinc-400">
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4.5 w-4.5 text-primary shrink-0" /> 14 dias grátis
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4.5 w-4.5 text-primary shrink-0" /> Sem cartão
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4.5 w-4.5 text-primary shrink-0" /> Cancele quando quiser
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4.5 w-4.5 text-primary shrink-0" /> Sem CNPJ / Qualquer chave Pix
-                </span>
-              </div>
-            </div>
-
-            {/* Right Mockup Preview */}
-            <div className="lg:col-span-5 relative animate-fade-up" style={{ animationDelay: "0.1s" }}>
-              <div className="absolute -inset-4 -z-10 rounded-full bg-primary/5 blur-3xl" />
-              <WhatsAppMock />
-              
-              {/* Floating elements */}
-              <Card className="absolute -left-6 top-16 hidden w-[210px] animate-float p-3 shadow-elegant border border-border bg-card sm:flex items-center gap-3">
-                <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary shrink-0">
-                  <CheckCircle2 className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-foreground truncate">Pagamento Recebido</p>
-                  <p className="text-[10px] text-muted-foreground truncate">O Pix vai direto pro seu banco</p>
-                </div>
-              </Card>
-              
-              <Card className="absolute -right-6 bottom-16 hidden w-[210px] animate-float p-3 shadow-elegant border border-border bg-card sm:flex items-center gap-3" style={{ animationDelay: "1s" }}>
-                <div className="grid h-9 w-9 place-items-center rounded-lg bg-warning/10 text-warning shrink-0">
-                  <Bot className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-foreground truncate">Lembrete Automático</p>
-                  <p className="text-[10px] text-muted-foreground truncate">Sem precisar telefonar</p>
-                </div>
-              </Card>
-            </div>
-
+      <section style={{ padding: "100px 0 60px", textAlign: "center", position: "relative" }}>
+        <div className="container" style={{ maxWidth: "900px", display: "flex", flexDirection: "column", alignItems: "center" }}>
+          {/* Trial Badge */}
+          <div
+            className="badge animate-hero-1"
+            style={{
+              background: "var(--primary-light)",
+              color: "var(--primary-dark)",
+              borderColor: "var(--primary-border)",
+              marginBottom: "24px",
+              padding: "6px 14px"
+            }}
+          >
+            <svg
+              style={{ width: "14px", height: "14px", color: "var(--primary-color)" }}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2.5"
+                d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+              />
+            </svg>
+            Sem cartão de crédito · 14 dias grátis
           </div>
-        </div>
-      </section>
 
-      {/* METRICS & BETA ROADMAP (Social Proof Clean Replacement) */}
-      <section className="border-y border-border bg-secondary/20 relative">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border text-center">
-            
-            <div className="flex flex-col items-center justify-center p-4">
-              <span className="text-xs font-bold text-primary bg-primary/10 rounded-full px-3 py-1 mb-2">Foco no Profissional</span>
-              <p className="font-display text-xl sm:text-2xl font-black text-foreground">Ideal para Autônomos & MEI</p>
-              <p className="mt-1.5 text-xs text-muted-foreground max-w-xs">
-                Acesso exclusivo para profissionais independentes estruturarem suas cobranças.
-              </p>
-            </div>
+          {/* Headline */}
+          <h1 className="animate-hero-2" style={{ fontSize: "3rem", lineHeight: "1.1", marginBottom: "24px", maxWidth: "800px", fontWeight: 800 }}>
+            Crie cobranças e envie lembretes automáticos no WhatsApp <span style={{ background: "linear-gradient(to right, #047857, #10b981)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>sem constrangimento</span>.
+          </h1>
 
-            <div className="flex flex-col items-center justify-center p-4">
-              <span className="text-xs font-bold text-primary bg-primary/10 rounded-full px-3 py-1 mb-2">Sem Retenção</span>
-              <p className="font-display text-xl sm:text-2xl font-black text-foreground">Dinheiro 100% Seu</p>
-              <p className="mt-1.5 text-xs text-muted-foreground max-w-xs">
-                O pagamento vai direto para sua conta via Pix, sem retenção de saldo pela plataforma.
-              </p>
-            </div>
-
-            <div className="flex flex-col items-center justify-center p-4">
-              <span className="text-xs font-bold text-primary bg-primary/10 rounded-full px-3 py-1 mb-2">Sem Perder Tempo</span>
-              <p className="font-display text-xl sm:text-2xl font-black text-foreground">Configuração em 2 Minutos</p>
-              <p className="mt-1.5 text-xs text-muted-foreground max-w-xs">
-                Escaneie o QR code, conecte seu número e deixe o sistema organizar seus pagamentos.
-              </p>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* THE COMPARISON BRIDGE (O Jeito Constrangedor vs O Jeito Profissional) */}
-      <section className="py-20 bg-card border-b border-border">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center mb-14">
-            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Comparação Prática</Badge>
-            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
-              Como você quer lidar com seus recebimentos?
-            </h2>
-            <p className="mt-3 text-muted-foreground text-sm sm:text-base">
-              Cobrar pelo seu trabalho não deve parecer um favor. É o seu sustento.
-            </p>
-          </div>
-          
-          <div className="grid gap-8 md:grid-cols-2 max-w-5xl mx-auto items-stretch">
-            {/* O Jeito Constrangedor */}
-            <Card className="p-8 border border-red-500/20 bg-red-500/5 shadow-soft relative overflow-hidden flex flex-col justify-between">
-              <div>
-                <div className="absolute top-0 right-0 transform translate-x-2 -translate-y-2 opacity-[0.03]">
-                  <TrendingDown className="h-40 w-40 text-red-500" />
-                </div>
-                <h3 className="font-display text-lg font-bold text-red-500 flex items-center gap-2 mb-6">
-                  <span className="inline-block w-2 h-2 rounded-full bg-red-500" />
-                  O jeito constrangedor (Sem o sistema)
-                </h3>
-                <ul className="space-y-4">
-                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-                    <span className="text-red-500 text-lg leading-none font-bold">✕</span>
-                    <div>
-                      <p className="font-bold">Pedir desculpas por cobrar</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Ficar digitando mensagens longas tentando justificar o motivo de pedir seu próprio dinheiro.</p>
-                    </div>
-                  </li>
-                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-                    <span className="text-red-500 text-lg leading-none font-bold">✕</span>
-                    <div>
-                      <p className="font-bold">O calvário do extrato</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Ficar abrindo o aplicativo do banco toda hora para checar se o Pix caiu antes de confirmar o serviço.</p>
-                    </div>
-                  </li>
-                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-                    <span className="text-red-500 text-lg leading-none font-bold">✕</span>
-                    <div>
-                      <p className="font-bold">Perder faturamento por esquecimento</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Esquecer de cobrar no dia da prestação do serviço e deixar o valor pendente cair no esquecimento do cliente.</p>
-                    </div>
-                  </li>
-                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-                    <span className="text-red-500 text-lg leading-none font-bold">✕</span>
-                    <div>
-                      <p className="font-bold">Enviar dados desorganizados</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Digitar chaves Pix soltas no chat, sem profissionalismo, sem datas de vencimento ou emissão de recibos.</p>
-                    </div>
-                  </li>
-                </ul>
-              </div>
-            </Card>
-
-            {/* O Jeito Profissional */}
-            <Card className="p-8 border border-primary/30 bg-primary/5 shadow-elegant relative overflow-hidden ring-1 ring-primary/10 flex flex-col justify-between">
-              <div>
-                <div className="absolute top-0 right-0 transform translate-x-2 -translate-y-2 opacity-[0.03]">
-                  <CheckCircle2 className="h-40 w-40 text-primary" />
-                </div>
-                <h3 className="font-display text-lg font-bold text-primary flex items-center gap-2 mb-6">
-                  <span className="inline-block w-2 h-2 rounded-full bg-primary animate-pulse" />
-                  O jeito profissional (Com Recebify Pay)
-                </h3>
-                <ul className="space-y-4">
-                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-                    <span className="text-primary text-lg leading-none font-bold">✓</span>
-                    <div>
-                      <p className="font-bold text-foreground">Zero constrangimento</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Um robô profissional envia as mensagens de forma impessoal e amigável por você.</p>
-                    </div>
-                  </li>
-                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-                    <span className="text-primary text-lg leading-none font-bold">✓</span>
-                    <div>
-                      <p className="font-bold text-foreground">Conciliação 100% automática</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Seja notificado no WhatsApp na hora exata em que o Pix do cliente for processado, sem consultar o extrato.</p>
-                    </div>
-                  </li>
-                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-                    <span className="text-primary text-lg leading-none font-bold">✓</span>
-                    <div>
-                      <p className="font-bold text-foreground">Cobranças sistemáticas</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Deixe que o sistema lembre seus clientes de forma automatizada no dia correto, mantendo o faturamento em dia.</p>
-                    </div>
-                  </li>
-                  <li className="flex gap-3 items-start text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-                    <span className="text-primary text-lg leading-none font-bold">✓</span>
-                    <div>
-                      <p className="font-bold text-foreground">Imagem de marca premium</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">O cliente recebe um portal limpo para copiar o Pix, e um recibo digital em PDF com status "Confirmado" após pagar.</p>
-                    </div>
-                  </li>
-                </ul>
-              </div>
-            </Card>
-          </div>
-        </div>
-      </section>
-
-      {/* INTERACTIVE LOSS CALCULATOR (Foco em ROI e Perda Real) */}
-      <LostRevenueCalculator />
-
-      {/* INTERACTIVE DEMONSTRATION (4 Passos Fáceis) */}
-      <section id="como-funciona" className="relative py-20 sm:py-28 bg-card border-t border-border scroll-mt-16">
-        <div className="absolute top-1/2 left-1/2 -z-10 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-[120px]" />
-        
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-12 lg:grid-cols-12 lg:gap-8 lg:items-center">
-            
-            {/* Left Steps selectors */}
-            <div className="lg:col-span-6 space-y-6">
-              <Badge variant="secondary" className="rounded-full bg-primary/10 text-primary border-primary/20 px-3 py-1 text-xs font-semibold">
-                Demonstração Prática
-              </Badge>
-              <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
-                Receba em dia com um processo em 4 passos.
-              </h2>
-              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                Toda a jornada foi otimizada para ser extremamente direta, garantindo que você gaste tempo com o seu serviço, e não com burocracias.
-              </p>
-
-              {/* Steps Controls */}
-              <div className="space-y-3 mt-8">
-                {steps.map((s, idx) => {
-                  const isSelected = activeStep === idx;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setActiveStep(idx)}
-                      className={`w-full text-left p-4 rounded-xl border transition-all duration-200 flex gap-4 ${
-                        isSelected
-                          ? "bg-secondary/40 border-primary/50 shadow-elegant"
-                          : "bg-transparent border-transparent hover:bg-secondary/20"
-                      }`}
-                    >
-                      <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 transition-colors ${
-                        isSelected
-                          ? "gradient-primary text-primary-foreground"
-                          : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
-                      }`}>
-                        {idx + 1}
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className={`font-display text-sm font-bold truncate ${isSelected ? "text-foreground" : "text-zinc-600 dark:text-zinc-400"}`}>
-                          {s.title}
-                        </h3>
-                        {isSelected && (
-                          <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed animate-fade-up">
-                            {s.desc}
-                          </p>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Right Interactive Preview */}
-            <div className="lg:col-span-6 flex items-center justify-center relative min-h-[380px]">
-              <div className="absolute -inset-10 -z-10 rounded-full bg-primary/5 blur-3xl opacity-70" />
-              {steps[activeStep].visual}
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* CORE BENEFITS (Focado em Resultados do Profissional) */}
-      <section id="features" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28 border-t border-border scroll-mt-16">
-        <div className="mx-auto max-w-3xl text-center">
-          <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Benefícios Práticos</Badge>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
-            O fim da inadimplência e das faturas esquecidas
-          </h2>
-          <p className="mt-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
-            Eliminamos os processos manuais para que você possa focar no que faz melhor.
+          {/* Support Text */}
+          <p className="animate-hero-3" style={{ fontSize: "1.15rem", maxWidth: "680px", lineHeight: "1.6", color: "var(--fg-muted)", marginBottom: "36px" }}>
+            Esqueça a cobrança manual. O Recebify Pay dispara lembretes amigáveis via WhatsApp e gera recibos em PDF assim que o Pix cai direto na sua conta bancária.
           </p>
-        </div>
 
-        <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {[
-            {
-              icon: TrendingDown,
-              title: "Diga adeus à vergonha de cobrar",
-              desc: "Evite mensagens desconfortáveis no WhatsApp. O robô faz os lembretes sistemáticos e gentis por você, mantendo sua relação comercial amigável."
-            },
-            {
-              icon: FileCheck,
-              title: "Faturas e recibos em PDF profissional",
-              desc: "Aumente seu profissionalismo enviando faturas com design premium. O cliente tem acesso a um link de pagamento e recebe um recibo digital após quitar."
-            },
-            {
-              icon: ShieldCheck,
-              title: "Monitore faturas pendentes em um clique",
-              desc: "Pare de caçar transações no extrato bancário. Tenha um painel visual limpo no seu celular mostrando quem está em dia e quem está pendente."
-            },
-            {
-              icon: Clock,
-              title: "Organização financeira simples",
-              desc: "Esqueça anotações espalhadas ou papéis rasgados. Veja suas previsões de faturamento mensais e controle sua agenda com precisão."
-            },
-            {
-              icon: Zap,
-              title: "Envio automatizado de lembretes",
-              desc: "Configure lembretes antes do vencimento e receba na hora. A inteligência de cobrança cuida de notificar o cliente na data acordada."
-            },
-            {
-              icon: Users,
-              title: "Ficha de histórico de clientes",
-              desc: "Consulte o histórico de pagamentos e atendimentos de cada cliente sempre que precisar renegociar ou fechar novos pacotes de serviços."
-            }
-          ].map((benefit, i) => (
-            <Card key={i} className="group relative overflow-hidden p-6 border border-border bg-card transition-all duration-300 hover:shadow-elegant hover:-translate-y-1">
-              <div className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                <benefit.icon className="h-5 w-5" />
-              </div>
-              <h3 className="font-display text-base font-bold text-foreground">{benefit.title}</h3>
-              <p className="mt-2 text-xs sm:text-sm leading-relaxed text-muted-foreground">{benefit.desc}</p>
-            </Card>
-          ))}
+          {/* Center CTAs */}
+          <div className="animate-hero-3" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px", marginBottom: "40px", width: "100%" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", justifyContent: "center", width: "100%" }}>
+              <Link
+                to="/cadastro"
+                onClick={() => trackLead({ content_name: "Hero CTA Teste Grátis 14 dias" })}
+                className="btn btn-primary btn-lg btn-shine"
+                style={{ boxShadow: "0 4px 20px rgba(16, 185, 129, 0.25)" }}
+              >
+                Iniciar teste grátis
+                <svg style={{ width: "18px", height: "18px" }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                </svg>
+              </Link>
+              <a href="#como-funciona" className="btn btn-secondary btn-lg">
+                Como funciona
+              </a>
+            </div>
+            <span style={{ fontSize: "0.8rem", color: "var(--fg-light)" }}>Sem cartão de crédito • 14 dias grátis</span>
+          </div>
+
+          {/* Trust Indicators */}
+          <div
+            className="animate-fade-up delay-3"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "24px",
+              justifyContent: "center",
+              paddingTop: "16px",
+              borderTop: "1px solid var(--panel-border)",
+              width: "100%",
+              maxWidth: "600px"
+            }}
+          >
+            <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--fg-light)", display: "flex", alignItems: "center", gap: "6px" }}>
+              <svg style={{ width: "16px", height: "16px", color: "var(--primary-color)" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              Dados Protegidos
+            </span>
+            <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--fg-light)", display: "flex", alignItems: "center", gap: "6px" }}>
+              <svg style={{ width: "16px", height: "16px", color: "var(--primary-color)" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              Sem intermediadores
+            </span>
+            <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--fg-light)", display: "flex", alignItems: "center", gap: "6px" }}>
+              <svg style={{ width: "16px", height: "16px", color: "var(--primary-color)" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+              Pix direto na sua conta
+            </span>
+          </div>
         </div>
       </section>
 
-      {/* SOCIAL PROOF (Profissionais Reais / Early Adopters) */}
-      <section className="border-t border-border bg-secondary/10">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
-          <div className="mx-auto max-w-2xl text-center mb-16">
-            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Acesso Antecipado</Badge>
-            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
-              Profissionais que já automatizaram cobranças
-            </h2>
-            <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
-              Veja a opinião de prestadores de serviço e MEIs que estão participando do nosso acesso antecipado.
-            </p>
+      {/* DASHBOARD MOCKUP SECTION */}
+      <section style={{ padding: "0 0 100px", textAlign: "center", overflow: "hidden" }}>
+        <div className="container" style={{ maxWidth: "980px" }}>
+          <div className={`scroll-mockup ${mockupVisible ? "visible" : ""}`} id="scroll-mockup">
+            <div className="card mockup-inner" style={{ padding: 0, backgroundColor: "white", borderColor: "rgba(16,185,129,0.18)", overflow: "hidden", boxShadow: "var(--shadow-lg)" }}>
+              {/* Browser Header Chrome */}
+              <div style={{ backgroundColor: "#f8fafc", borderBottom: "1px solid var(--panel-border)", padding: "12px 20px", display: "flex", alignItems: "center", gap: "8px" }}>
+                <div style={{ width: "10px", height: "10px", borderRadius: "50%", backgroundColor: "#ef4444" }}></div>
+                <div style={{ width: "10px", height: "10px", borderRadius: "50%", backgroundColor: "#f59e0b" }}></div>
+                <div style={{ width: "10px", height: "10px", borderRadius: "50%", backgroundColor: "#10b981" }}></div>
+                <div style={{ backgroundColor: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "4px", fontSize: "0.68rem", color: "var(--fg-light)", padding: "2px 30px", margin: "0 auto", textAlign: "center", width: "280px", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
+                  recebify.pay/dashboard
+                </div>
+              </div>
+              {/* Simulated Light Mode Dashboard Content */}
+              <div style={{ padding: "24px", textAlign: "left", backgroundColor: "#fafbfa" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px", borderBottom: "1px solid var(--panel-border)", paddingBottom: "16px" }}>
+                  <div>
+                    <span style={{ fontSize: "0.7rem", color: "var(--fg-light)", fontWeight: 700, textTransform: "uppercase" }}>Resumo do Faturamento</span>
+                    <h3 style={{ fontSize: "1.85rem", fontWeight: 800, color: "var(--fg-color)", marginTop: "4px" }}>
+                      R$ {animatedRevenue.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </h3>
+                  </div>
+                  <span className="badge badge-success" style={{ padding: "6px 12px" }}>
+                    <span className="badge-dot"></span>
+                    +{animatedPercent.toFixed(1).replace(".", ",")}% este mês
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: mockupVisible && isDesktop ? "1.2fr 0.8fr" : "1fr",
+                    gap: "20px"
+                  }}
+                >
+                  {/* Recent Bills List */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                    <span style={{ fontSize: "0.7rem", color: "var(--fg-light)", fontWeight: 700, textTransform: "uppercase" }}>Cobranças Recentes</span>
+                    
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", backgroundColor: "white", border: "1px solid var(--panel-border)", padding: "12px", borderRadius: "var(--radius-md)" }}>
+                      <div style={{ fontWeight: 600, color: "var(--fg-color)", fontSize: "0.85rem" }}>
+                        João da Silva <span style={{ fontSize: "0.7rem", color: "var(--fg-light)", fontWeight: 400, marginLeft: "8px" }}>(Consultoria)</span>
+                      </div>
+                      <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                        <strong style={{ color: "var(--fg-color)", fontSize: "0.85rem" }}>R$ 350,00</strong>
+                        <span className="badge badge-success" style={{ fontSize: "0.65rem" }}>Pago</span>
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", backgroundColor: "white", border: "1px solid var(--panel-border)", padding: "12px", borderRadius: "var(--radius-md)" }}>
+                      <div style={{ fontWeight: 600, color: "var(--fg-color)", fontSize: "0.85rem" }}>
+                        Maria Oliveira <span style={{ fontSize: "0.7rem", color: "var(--fg-light)", fontWeight: 400, marginLeft: "8px" }}>(Mensalidade Pilates)</span>
+                      </div>
+                      <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                        <strong style={{ color: "var(--fg-color)", fontSize: "0.85rem" }}>R$ 180,00</strong>
+                        <span className="badge badge-warning" style={{ fontSize: "0.65rem" }}>Pendente</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Weekly Growth Chart */}
+                  <div style={{ backgroundColor: "white", border: "1px solid var(--panel-border)", borderRadius: "var(--radius-md)", padding: "16px", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                    <span style={{ fontSize: "0.7rem", color: "var(--fg-light)", fontWeight: 700, textTransform: "uppercase", display: "block", marginBottom: "12px" }}>Desempenho Semanal</span>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", height: "70px", padding: "0 10px" }}>
+                      <div className="chart-bar" style={{ width: "28px", height: "35%", backgroundColor: "#a7f3d0", borderRadius: "4px 4px 0 0", transform: mockupVisible ? "scaleY(1)" : "scaleY(0)" }}></div>
+                      <div className="chart-bar" style={{ width: "28px", height: "60%", backgroundColor: "#6ee7b7", borderRadius: "4px 4px 0 0", transform: mockupVisible ? "scaleY(1)" : "scaleY(0)" }}></div>
+                      <div className="chart-bar" style={{ width: "28px", height: "25%", backgroundColor: "#a7f3d0", borderRadius: "4px 4px 0 0", transform: mockupVisible ? "scaleY(1)" : "scaleY(0)" }}></div>
+                      <div className="chart-bar" style={{ width: "28px", height: "90%", backgroundColor: "var(--primary-color)", borderRadius: "4px 4px 0 0", transform: mockupVisible ? "scaleY(1)" : "scaleY(0)" }}></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* BENEFÍCIOS PRINCIPAIS */}
+      <section id="beneficios" className="landing-section" style={{ backgroundColor: "#ffffff" }}>
+        <div className="container">
+          <div className="text-center-box">
+            <h2>Quais são os ganhos reais para você?</h2>
+            <p>A automação atua diretamente na saúde financeira do seu negócio autônomo.</p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <div
+            id="beneficios-stagger"
+            className="animate-stagger"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+              gap: "32px"
+            }}
+          >
             {[
               {
-                name: "Ana Carolina",
-                role: "Personal Trainer",
-                city: "São Paulo, SP",
-                quote: "Antes eu perdia tempo conferindo Pix no extrato e tinha vergonha de lembrar meus alunos do vencimento. A Recebify resolveu isso. Eles pagam sem reclamações."
+                icon: (
+                  <svg style={{ width: "20px", height: "20px", color: "var(--primary-color)" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                ),
+                title: "Economize horas por semana",
+                desc: "Elimine a digitação de mensagens manuais, envio de chaves copia-e-cola e envio de recibos individuais."
               },
               {
-                name: "Rafael Souza",
-                role: "Designer Freelancer",
-                city: "Belo Horizonte, MG",
-                quote: "Para mim o principal é a imagem profissional. Os clientes elogiam as faturas em PDF e o fluxo Pix. Sem precisar ter conta jurídica para cobrar sério."
+                icon: (
+                  <svg style={{ width: "20px", height: "20px", color: "var(--primary-color)" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline><polyline points="17 18 23 18 23 12"></polyline></svg>
+                ),
+                title: "Reduza a inadimplência",
+                desc: "Lembretes automáticos e amigáveis enviados no WhatsApp do cliente antes e após o vencimento."
               },
               {
-                name: "Juliana Mendes",
-                role: "Fisioterapeuta",
-                city: "Curitiba, PR",
-                quote: "Muitos pacientes simplesmente esqueciam. Com os lembretes automáticos agendados no WhatsApp, recebo quase tudo em dia e não preciso ficar telefonando."
-              },
-              {
-                name: "Marcos Oliveira",
-                role: "Eletricista Autônomo",
-                city: "Campinas, SP",
-                quote: "Recuperei valores de serviços antigos que eu já considerava perdidos. Os lembretes são gentis e o cliente paga na mesma hora direto pro meu Pix."
+                icon: (
+                  <svg style={{ width: "20px", height: "20px", color: "var(--primary-color)" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                ),
+                title: "Passe mais profissionalismo",
+                desc: "Seu cliente recebe mensagens bem diagramadas com o Pix gerado e o recibo de pagamento em PDF automático."
               }
-            ].map((t, idx) => (
-              <Card key={idx} className="flex flex-col p-6 border border-border bg-card shadow-soft hover:shadow-elegant transition-shadow duration-200">
-                <div className="flex gap-0.5 text-amber-500 mb-4" aria-label="5 estrelas">
-                  {Array.from({ length: 5 }).map((_, i) => <Star key={i} className="h-4 w-4 fill-current" />)}
+            ].map((b, i) => (
+              <div
+                key={i}
+                className={`card stagger-card ${staggerVisible ? "visible" : ""}`}
+                style={{
+                  display: "flex",
+                  gap: "16px",
+                  backgroundColor: "#fafbfa",
+                  transitionDelay: staggerVisible ? `${i * 90}ms` : "0ms"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "36px", width: "36px", flexShrink: 0, backgroundColor: "var(--primary-light)", borderRadius: "var(--radius-md)" }}>
+                  {b.icon}
                 </div>
-                <p className="flex-1 text-xs sm:text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">"{t.quote}"</p>
-                <div className="mt-6 flex items-center gap-3 border-t border-border pt-4">
-                  <div className="h-9 w-9 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center font-bold text-xs shrink-0 select-none">
-                    {getInitials(t.name)}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-foreground">{t.name}</p>
-                    <p className="truncate text-[10px] text-muted-foreground">{t.role} · {t.city}</p>
-                  </div>
+                <div>
+                  <h4 style={{ fontSize: "1.1rem", marginBottom: "6px" }}>{b.title}</h4>
+                  <p style={{ fontSize: "0.85rem" }}>{b.desc}</p>
                 </div>
-              </Card>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* PRICING (Reenquadramento de Preço e ROI) */}
-      <section id="pricing" className="border-t border-border bg-secondary/20 scroll-mt-16">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
-          
-          <div className="mx-auto max-w-2xl text-center">
-            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Investimento</Badge>
-            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
-              Um plano que se paga na primeira fatura
-            </h2>
-            <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
-              O plano Pro custa menos de **R$ 2,70 por dia**. Se o sistema recuperar apenas uma cobrança atrasada por mês, você já está no lucro.
-            </p>
+      {/* COMO FUNCIONA (Timeline premium) */}
+      <section id="como-funciona" className="landing-section" style={{ backgroundColor: "#fafbfa" }}>
+        <div className="container" style={{ maxWidth: "680px" }}>
+          <div className="text-center-box">
+            <h2>Como funciona a automação</h2>
+            <p>A configuração do Recebify Pay é direta e rápida de implementar.</p>
           </div>
 
-          <div className="mt-14 grid gap-6 lg:grid-cols-3 max-w-5xl mx-auto items-stretch">
-            {plans.map((p) => {
+          <div className="timeline" id="timeline-box">
+            <div
+              className="timeline-progress"
+              style={{
+                transform: timelineVisible ? "scaleY(1)" : "scaleY(0)",
+                transformOrigin: "top",
+                transition: "transform 1.5s cubic-bezier(0.16, 1, 0.3, 1)"
+              }}
+            ></div>
+            {[
+              {
+                title: "Etapa 1: Conectar o WhatsApp",
+                desc: "Leva menos de 1 minuto. Basta escanear o QR Code gerado no painel da plataforma utilizando o seu aplicativo do WhatsApp."
+              },
+              {
+                title: "Etapa 2: Cadastro Simples",
+                desc: "Cadastre seu cliente e o valor da fatura. O link de faturamento Pix copia-e-cola é gerado imediatamente."
+              },
+              {
+                title: "Etapa 3: Lembretes automáticos",
+                desc: "O sistema envia notificações amigáveis e configuradas no dia do vencimento direto pelo seu próprio número."
+              },
+              {
+                title: "Etapa 4: Recibo Instantâneo",
+                desc: "Assim que você confirmar o Pix no painel, o sistema gera o comprovante em PDF e envia no WhatsApp do cliente."
+              }
+            ].map((step, i) => (
+              <div
+                key={i}
+                className={`timeline-item ${timelineVisible ? "visible" : ""}`}
+                style={{
+                  transitionDelay: timelineVisible ? `${i * 250}ms` : "0ms"
+                }}
+              >
+                <div
+                  className={`timeline-marker ${timelineVisible ? "active" : ""}`}
+                  style={{
+                    transitionDelay: timelineVisible ? `${i * 250}ms` : "0ms"
+                  }}
+                ></div>
+                <h4 style={{ color: "var(--primary-dark)" }}>{step.title}</h4>
+                <p style={{ fontSize: "0.85rem" }}>{step.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* RECURSOS */}
+      <section id="recursos" className="landing-section" style={{ backgroundColor: "#ffffff" }}>
+        <div className="container">
+          <div className="text-center-box">
+            <h2>Recursos e Diferenciais</h2>
+            <p>Tudo o que você precisa para gerenciar sua carteira de clientes de forma profissional.</p>
+          </div>
+
+          <div id="recursos-stagger" className="features-grid animate-stagger">
+            {[
+              {
+                title: "WhatsApp nativo",
+                desc: "O cliente lê a notificação direto no celular, com taxas de visualização próximas a 100%."
+              },
+              {
+                title: "Pix direto na sua conta",
+                desc: "Não retemos seu dinheiro. O repasse cai 100% livre direto na sua conta bancária usual."
+              },
+              {
+                title: "Sem intermediação",
+                desc: "Livre de tarifas por transação. Sem taxas adicionais sobre boletos ou repasses."
+              },
+              {
+                title: "Recibos em PDF",
+                desc: "Comprovantes profissionais gerados automaticamente em formato PDF."
+              },
+              {
+                title: "Lembretes recorrentes",
+                desc: "Notificações automáticas amigáveis configuradas antes, no dia e após o vencimento."
+              },
+              {
+                title: "Configuração simples",
+                desc: "Livre de setups complexos. Ative e comece a enviar em poucos cliques."
+              }
+            ].map((feat, i) => (
+              <div
+                key={i}
+                className={`card stagger-card ${featuresVisible ? "visible" : ""}`}
+                style={{
+                  padding: "20px",
+                  backgroundColor: "#fafbfa",
+                  transitionDelay: featuresVisible ? `${i * 90}ms` : "0ms"
+                }}
+              >
+                <h4 style={{ fontSize: "1.05rem", marginBottom: "8px", color: "var(--primary-dark)", display: "flex", alignItems: "center", gap: "6px" }}>
+                  <svg style={{ width: "14px", height: "14px", color: "var(--primary-color)", flexShrink: 0 }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  {feat.title}
+                </h4>
+                <p style={{ fontSize: "0.8rem", lineHeight: 1.5 }}>{feat.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CALCULADORA DE PERDAS */}
+      <section id="calculadora" className="landing-section" style={{ backgroundColor: "#ecfdf5" }}>
+        <div className="container" style={{ maxWidth: "800px" }}>
+          <div className="card" style={{ padding: "32px", borderColor: "rgba(16, 185, 129, 0.25)", backgroundColor: "white" }}>
+            <div style={{ textAlign: "center", maxWidth: "500px", margin: "0 auto 32px" }}>
+              <span className="badge badge-success">Simulador de Inadimplência</span>
+              <h3 style={{ fontSize: "1.6rem", fontWeight: 700, marginTop: "12px", marginBottom: "8px" }}>Calcule o custo dos atrasos por ano</h3>
+              <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)" }}>A falta de cobranças sistemáticas reduz o seu faturamento real de forma silenciosa.</p>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: isDesktop ? "1.1fr 0.9fr" : "1fr",
+                gap: "32px",
+                alignItems: "center"
+              }}
+            >
+              {/* Controls */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                <div className="form-group">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>Valor Médio da Fatura</span>
+                    <strong style={{ color: "var(--primary-dark)", fontSize: "1rem" }}>R$ {ticketMedio}</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min="50"
+                    max="1000"
+                    step="50"
+                    value={ticketMedio}
+                    onChange={(e) => setTicketMedio(Number(e.target.value))}
+                    style={{ width: "100%", accentColor: "var(--primary-color)", cursor: "pointer" }}
+                  />
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "var(--fg-light)", marginTop: "4px" }}>
+                    <span>R$ 50</span>
+                    <span>R$ 1.000</span>
+                  </div>
+                </div>
+                
+                <div className="form-group">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>Faturas Atrasadas/Mês</span>
+                    <strong style={{ color: "var(--primary-dark)", fontSize: "1rem" }}>
+                      {atrasados} {atrasados === 1 ? "cliente" : "clientes"}
+                    </strong>
+                  </div>
+                  <input
+                    type="range"
+                    min="1"
+                    max="20"
+                    step="1"
+                    value={atrasados}
+                    onChange={(e) => setAtrasados(Number(e.target.value))}
+                    style={{ width: "100%", accentColor: "var(--primary-color)", cursor: "pointer" }}
+                  />
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "var(--fg-light)", marginTop: "4px" }}>
+                    <span>1 cliente</span>
+                    <span>20 clientes</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Results */}
+              <div style={{ backgroundColor: "var(--danger-bg)", border: "1px solid rgba(239,68,68,0.15)", borderRadius: "var(--radius-md)", padding: "24px", textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "space-between", minHeight: "200px" }}>
+                <div>
+                  <span style={{ fontSize: "0.75rem", color: "var(--danger-color)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>Perda Anual Estimada</span>
+                  <h2 style={{ fontSize: "2.25rem", fontWeight: 800, color: "#b91c1c", marginTop: "8px" }}>
+                    R$ {animatedLoss.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </h2>
+                  <p style={{ fontSize: "0.8rem", color: "#7f1d1d", marginTop: "6px", lineHeight: "1.5" }}>
+                    Esse é o dinheiro trabalhado que deixa de entrar na sua conta por esquecimento ou falta de cobrança.
+                  </p>
+                </div>
+                <div style={{ borderTop: "1px solid rgba(239, 68, 68, 0.15)", paddingTop: "12px", marginTop: "12px", fontSize: "0.8rem", color: "var(--fg-color)" }}>
+                  Equivale a <strong style={{ color: "var(--primary-dark)" }}>{proYears} anos</strong> do plano Pro da Recebify Pay.
+                </div>
+              </div>
+            </div>
+
+            <div style={{ marginTop: "24px", display: "flex", justifyContent: "center" }}>
+              <Link
+                to="/cadastro"
+                onClick={() => trackLead({ content_name: "Calculator CTA Parar de Perder Dinheiro" })}
+                className="btn btn-primary btn-lg"
+                style={{ width: "100%", maxWidth: "340px", fontWeight: 700 }}
+              >
+                Parar de Perder Dinheiro
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* INTEGRAÇÕES & SEGURANÇA */}
+      <section className="landing-section" style={{ backgroundColor: "#ffffff" }}>
+        <div className="container" style={{ display: "grid", gridTemplateColumns: isLargeDesktop ? "1.1fr 0.9fr" : "1fr", gap: "48px" }}>
+          <div>
+            <h2 style={{ marginBottom: "16px" }}>Integrações e Canais Estáveis</h2>
+            <p style={{ marginBottom: "24px", color: "var(--fg-muted)" }}>Conecte as ferramentas que você já utiliza na sua operação de forma simples.</p>
+            <div style={{ display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" }}>
+              <div style={{ padding: "12px 20px", backgroundColor: "#fafbfa", border: "1px solid var(--panel-border)", borderRadius: "var(--radius-md)", fontWeight: 700, fontSize: "0.95rem", color: "#25d366", display: "flex", alignItems: "center", gap: "8px" }}>
+                <svg style={{ width: "16px", height: "16px", color: "#25d366" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                WhatsApp
+              </div>
+              <div style={{ padding: "12px 20px", backgroundColor: "#fafbfa", border: "1px solid var(--panel-border)", borderRadius: "var(--radius-md)", fontWeight: 700, fontSize: "0.95rem", color: "#32bcad", display: "flex", alignItems: "center", gap: "8px" }}>
+                <svg style={{ width: "16px", height: "16px", color: "#32bcad" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="9" x2="15" y2="15"></line><line x1="15" y1="9" x2="9" y2="15"></line></svg>
+                Pix Banco Central
+              </div>
+              <div style={{ padding: "12px 20px", backgroundColor: "#fafbfa", border: "1px solid var(--panel-border)", borderRadius: "var(--radius-md)", fontWeight: 700, fontSize: "0.95rem", color: "#4285f4", display: "flex", alignItems: "center", gap: "8px" }}>
+                <svg style={{ width: "16px", height: "16px", color: "#4285f4" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+                Google Login
+              </div>
+            </div>
+          </div>
+          
+          {/* Security Block */}
+          <div className="card" style={{ backgroundColor: "#fafbfa", borderColor: "var(--primary-border)", display: "flex", flexDirection: "column", gap: "16px" }}>
+            <h3 style={{ fontSize: "1.2rem", color: "var(--primary-dark)", display: "flex", alignItems: "center", gap: "8px" }}>
+              <svg style={{ width: "20px", height: "20px", color: "var(--primary-color)", flexShrink: 0 }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              Repasse Financeiro Direto e Criptografia
+            </h3>
+            <p style={{ fontSize: "0.85rem", lineHeight: 1.5, color: "var(--fg-muted)" }}>
+              Operamos com protocolos rígidos de segurança. Os pagamentos Pix de seus clientes caem 100% livres diretamente na sua chave bancária, sem retenção de saldos pela Recebify Pay.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* PLANOS E COMPARATIVO */}
+      <section id="planos" className="landing-section" style={{ backgroundColor: "#fafbfa" }}>
+        <div className="container">
+          <div className="text-center-box">
+            <h2>Planos e Assinaturas</h2>
+            <p>Escolha o plano ideal para a escala de clientes do seu negócio.</p>
+          </div>
+
+          <div
+            id="landing-plans-grid"
+            className="animate-stagger"
+            style={{
+              display: "grid",
+              gridTemplateColumns: plansVisible && isDesktop ? "repeat(3, 1fr)" : "1fr",
+              gap: "24px"
+            }}
+          >
+            {plansList.map((p, i) => {
               const isPro = p.slug === "pro";
               return (
-                <Card
-                  key={p.name}
-                  className={`relative flex flex-col p-8 transition-all duration-300 border ${
-                    isPro
-                      ? "bg-zinc-950 text-white dark:bg-zinc-950 border-primary ring-2 ring-primary/20 shadow-glow scale-105 z-10"
-                      : "bg-card text-foreground border-border shadow-soft hover:shadow-elegant"
-                  }`}
+                <div
+                  key={p.slug}
+                  className={`card stagger-card ${plansVisible ? "visible" : ""} ${isPro ? "btn-shine" : ""}`}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "20px",
+                    backgroundColor: "white",
+                    borderColor: isPro ? "var(--primary-color)" : "var(--panel-border)",
+                    boxShadow: isPro ? "var(--shadow-lg)" : "var(--shadow-md)",
+                    position: "relative",
+                    transitionDelay: plansVisible ? `${i * 90}ms` : "0ms"
+                  }}
                 >
                   {isPro && (
-                    <Badge className="absolute -top-3.5 left-1/2 -translate-x-1/2 gradient-primary text-primary-foreground font-bold px-3 py-1 border-0 shadow-soft">
-                      Melhor Custo-Benefício
-                    </Badge>
+                    <div style={{ position: "absolute", top: "-14px", right: "24px", backgroundColor: "var(--primary-color)", color: "white", padding: "4px 12px", borderRadius: "var(--radius-pill)", fontSize: "0.65rem", fontWeight: 700, textTransform: "uppercase" }}>
+                      Mais popular
+                    </div>
                   )}
-                  
-                  <div className="mb-5">
-                    <h3 className={`font-display text-lg font-bold ${isPro ? "text-white" : "text-foreground"}`}>
-                      {p.name}
-                    </h3>
-                    <p className={`mt-1.5 text-xs ${isPro ? "text-zinc-400" : "text-muted-foreground"}`}>
-                      {p.desc}
-                    </p>
+                  <div>
+                    <h3 style={{ fontSize: "1.25rem", color: "var(--fg-color)" }}>{p.name}</h3>
+                    <p style={{ fontSize: "0.8rem", marginTop: "4px", color: "var(--fg-muted)" }}>{p.desc}</p>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "baseline", gap: "4px" }}>
+                    <span style={{ fontSize: "2.1rem", fontWeight: 800, color: "var(--fg-color)" }}>R$ {p.price}</span>
+                    <span style={{ color: "var(--fg-muted)", fontSize: "0.8rem" }}>/ {p.slug === "starter" ? "grátis por 14 dias" : "mês"}</span>
                   </div>
                   
-                  <div className="my-2 flex items-baseline gap-1">
-                    <span className="font-display text-4xl font-extrabold tracking-tight">R$ {p.price}</span>
-                    <span className={`text-xs font-medium ${isPro ? "text-zinc-400" : "text-muted-foreground"}`}>/mês</span>
-                  </div>
+                  <Link
+                    to="/cadastro"
+                    search={{ plano: p.slug }}
+                    onClick={() => trackLead({ content_name: `Pricing Plan Selection - ${p.name}` })}
+                    className={`btn ${isPro ? "btn-primary" : "btn-secondary"}`}
+                    style={{ width: "100%", fontWeight: 700 }}
+                  >
+                    {p.slug === "starter" ? "Iniciar Teste Grátis" : `Começar com ${p.name}`}
+                  </Link>
 
-                  {isPro && (
-                    <>
-                      <p className="text-[10px] text-primary font-bold mt-1">Custa menos de R$ 2,70 por dia</p>
-                      <p className="text-[10px] sm:text-xs text-primary mt-1">🔒 Vagas beta abertas · Preço travado para early adopters</p>
-                    </>
-                  )}
-
-                  <hr className={`my-6 border-t ${isPro ? "border-zinc-800" : "border-border"}`} />
-                  
-                  <ul className="space-y-3 flex-1 mb-8">
-                    {p.features.map((f, i) => (
-                      <li key={i} className="flex items-start gap-2.5 text-xs sm:text-sm">
-                        <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 flex-shrink-0 text-primary" />
-                        <span className={isPro ? "text-zinc-200" : "text-zinc-700 dark:text-zinc-300"}>{f}</span>
+                  <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: "10px", fontSize: "0.8rem", paddingTop: "12px", borderTop: "1px solid var(--panel-border)" }}>
+                    {p.features.map((feat, idx) => (
+                      <li key={idx} style={{ display: "flex", gap: "8px", color: "var(--fg-muted)" }}>
+                        <svg style={{ width: "14px", height: "14px", color: "var(--primary-color)", flexShrink: 0 }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+                        </svg>
+                        {feat}
                       </li>
                     ))}
                   </ul>
-
-                  <Button
-                    asChild
-                    className={`w-full py-6 font-bold shadow-soft transition-all duration-150 ${
-                      isPro
-                        ? "gradient-primary text-primary-foreground hover:scale-[1.01]"
-                        : "bg-transparent border border-border text-foreground hover:bg-secondary/40"
-                    }`}
-                    variant={isPro ? "default" : "outline"}
-                    onClick={() => trackLead({ content_name: `Pricing Plan Selection - ${p.name}` })}
-                  >
-                    <Link to="/cadastro" search={{ plano: p.slug }}>
-                      Começar com {p.name}
-                    </Link>
-                  </Button>
-                </Card>
+                </div>
               );
             })}
           </div>
-
         </div>
       </section>
 
-      {/* FAQ (Modern Accordion com tratamento de objeções reais) */}
-      <section id="faq" className="mx-auto max-w-3xl px-4 py-20 sm:px-6 lg:py-28 scroll-mt-16">
-        <div className="text-center mb-12">
-          <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">Dúvidas Frequentes</Badge>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl text-foreground">
-            Perguntas Frequentes
-          </h2>
-          <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            Respondemos suas dúvidas mais importantes de forma honesta e transparente.
-          </p>
-        </div>
-        
-        <FaqList />
-      </section>
-
-      {/* FINAL CTA SECTION */}
-      <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl gradient-primary p-10 text-center shadow-elegant sm:p-16">
-          <div className="absolute inset-0 grid-pattern opacity-10 pointer-events-none" />
-          <div className="relative z-10 max-w-2xl mx-auto">
-            <h2 className="font-display text-3xl font-extrabold tracking-tight text-primary-foreground sm:text-4xl">
-              Pronto para parar de cobrar manualmente?
-            </h2>
-            <p className="mt-4 text-sm sm:text-base text-primary-foreground/90 leading-relaxed">
-              Configure em 2 minutos. Comece o teste gratuito de 14 dias sem cartão e veja como o profissionalismo aumenta seus pagamentos em dia.
-            </p>
-            <Button
-              asChild
-              size="lg"
-              variant="secondary"
-              className="mt-8 font-bold shadow-elegant hover:scale-[1.01] transition-transform duration-150 px-8 py-6 text-base"
-              onClick={() => trackLead({ content_name: "Footer CTA Criar Conta Grátis" })}
-            >
-              <Link to="/cadastro">
-                Quero parar de perder dinheiro — Começar grátis
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Link>
-            </Button>
+      {/* FAQ SECTION */}
+      <section id="faq" className="landing-section" style={{ backgroundColor: "#ffffff" }}>
+        <div className="container" style={{ maxWidth: "720px" }}>
+          <div className="text-center-box">
+            <h2>Perguntas Frequentes</h2>
+            <p>Respostas rápidas para as principais dúvidas sobre nossa plataforma.</p>
           </div>
+
+          <div className="accordion">
+            {faqs.map((faq, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={idx} className="accordion-item">
+                  <button
+                    className="accordion-trigger"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                  >
+                    {faq.q}
+                    <ChevronDown
+                      style={{
+                        width: "14px",
+                        height: "14px",
+                        transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
+                        color: "var(--fg-light)"
+                      }}
+                    />
+                  </button>
+                  <div
+                    className="accordion-content"
+                    style={{
+                      maxHeight: isOpen ? "300px" : "0px",
+                      paddingTop: isOpen ? "8px" : "0px",
+                      paddingBottom: isOpen ? "16px" : "0px",
+                      transition: "max-height 0.4s cubic-bezier(0.16, 1, 0.3, 1), padding 0.4s ease"
+                    }}
+                  >
+                    <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)", padding: "0 20px" }}>
+                      {faq.a}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA FINAL */}
+      <section className="landing-section" style={{ backgroundColor: "#ecfdf5", textAlign: "center", padding: "120px 0" }}>
+        <div className="container" style={{ maxWidth: "800px", display: "flex", flexDirection: "column", alignItems: "center" }}>
+          <h2 style={{ fontSize: "2.5rem", lineHeight: "1.15", marginBottom: "16px", fontWeight: 800 }}>
+            Pronto para economizar tempo e reduzir a inadimplência?
+          </h2>
+          <p style={{ fontSize: "1.1rem", color: "var(--fg-muted)", marginBottom: "32px", maxWidth: "580px" }}>
+            Comece seu teste gratuito de 14 dias hoje mesmo. Leva menos de 2 minutos para configurar.
+          </p>
+          <Link
+            to="/cadastro"
+            onClick={() => trackLead({ content_name: "Footer CTA Criar Conta Grátis" })}
+            className="btn btn-primary btn-lg btn-shine"
+            style={{ boxShadow: "0 4px 18px rgba(16, 185, 129, 0.25)" }}
+          >
+            Iniciar teste grátis
+            <svg style={{ width: "18px", height: "18px" }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+            </svg>
+          </Link>
         </div>
       </section>
 
       {/* FOOTER */}
-      <footer className="border-t border-border bg-card">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 py-8 md:flex-row sm:px-6 lg:px-8">
-          <div className="flex flex-col items-center md:items-start gap-2">
-            <div className="flex items-center gap-2">
-              <div className="h-6 w-6 rounded-lg gradient-primary flex items-center justify-center font-bold text-xs text-white">RP</div>
-              <span className="font-display font-bold text-sm tracking-tight">Recebify<span className="text-primary">Pay</span></span>
+      <footer style={{ borderTop: "1px solid var(--panel-border)", padding: "48px 0", backgroundColor: "#ffffff", fontSize: "0.85rem", color: "var(--fg-muted)" }}>
+        <div className="container" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "40px" }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
+              <div style={{ width: "28px", height: "28px", borderRadius: "var(--radius-md)", background: "linear-gradient(135deg, var(--primary-color), var(--primary-hover))", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "white", fontSize: "0.95rem" }}>R</div>
+              <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "1.1rem", color: "var(--fg-color)" }}>Recebify Pay</span>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1">© 2026 Recebify Pay · Todos os direitos reservados</p>
+            <p style={{ maxWidth: "320px", lineHeight: "1.6", marginBottom: "20px" }}>Automatize cobranças Pix pelo WhatsApp de forma ética, segura e profissional.</p>
           </div>
-          
-          <div className="flex flex-wrap justify-center items-center gap-6 text-xs text-muted-foreground font-medium">
-            <Link to="/privacidade" className="hover:text-foreground transition-colors">Privacidade</Link>
-            <Link to="/termos" className="hover:text-foreground transition-colors">Termos</Link>
+          <div>
+            <h4 style={{ fontSize: "0.9rem", marginBottom: "16px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--fg-color)" }}>Produto</h4>
+            <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: "10px" }}>
+              <li><a href="#como-funciona" style={{ color: "var(--fg-muted)" }}>Como Funciona</a></li>
+              <li><a href="#calculadora" style={{ color: "var(--fg-muted)" }}>Simulador de Perdas</a></li>
+              <li><a href="#planos" style={{ color: "var(--fg-muted)" }}>Planos</a></li>
+            </ul>
+          </div>
+          <div>
+            <h4 style={{ fontSize: "0.9rem", marginBottom: "16px", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--fg-color)" }}>Legal</h4>
+            <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: "10px" }}>
+              <li><Link to="/termos" style={{ color: "var(--fg-muted)" }}>Termos de Uso</Link></li>
+              <li><Link to="/privacidade" style={{ color: "var(--fg-muted)" }}>Privacidade</Link></li>
+              <li>
+                <button
+                  onClick={() => {
+                    window.location.href = "mailto:" + ["contato", "recebifypay.site"].join("@");
+                  }}
+                  style={{ color: "var(--fg-muted)", background: "transparent", border: 0, padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}
+                >
+                  <Mail style={{ width: "14px", height: "14px" }} />
+                  Suporte Técnico
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+        
+        <div className="container" style={{ marginTop: "32px", borderTop: "1px solid var(--panel-border)", paddingTop: "24px", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "16px", fontSize: "0.8rem", color: "var(--fg-light)" }}>
+          <span>&copy; 2026 Recebify Pay. Todos os direitos reservados.</span>
+          <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", alignItems: "center" }}>
+            <Link to="/termos" style={{ color: "var(--fg-light)" }}>Termos de Uso</Link>
+            <Link to="/privacidade" style={{ color: "var(--fg-light)" }}>Política de Privacidade</Link>
             
-            <span className="text-border hidden md:inline">|</span>
-            
-            <button
-              onClick={() => {
-                window.location.href = "mailto:" + ["contato", "recebifypay.site"].join("@");
-              }}
-              className="hover:text-foreground transition-colors flex items-center gap-1.5 text-xs text-muted-foreground font-medium bg-transparent border-0 p-0 outline-none cursor-pointer"
-              title="Fale Conosco"
-            >
-              <Mail className="h-4 w-4 text-primary" />
-              <span>Fale Conosco</span>
-            </button>
-            
+            <span style={{ color: "var(--panel-border)" }}>|</span>
+
             <a
               href="https://wa.me/5575988499476"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-foreground transition-colors flex items-center gap-1.5 text-emerald-600 dark:text-emerald-500 font-semibold"
+              className="flex items-center gap-1.5 text-emerald-600 font-semibold"
               title="WhatsApp Oficial"
             >
               <MessageCircle className="h-4 w-4" />
@@ -779,7 +922,7 @@ export function Landing() {
                 href="https://www.instagram.com/recebifypay/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors p-1 hover:bg-secondary rounded"
+                style={{ color: "var(--fg-light)" }}
                 title="Instagram Oficial"
               >
                 <Instagram className="h-4 w-4" />
@@ -788,7 +931,7 @@ export function Landing() {
                 href="https://www.facebook.com/profile.php?id=61590954541615"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors p-1 hover:bg-secondary rounded"
+                style={{ color: "var(--fg-light)" }}
                 title="Facebook Oficial"
               >
                 <Facebook className="h-4 w-4" />
@@ -796,7 +939,7 @@ export function Landing() {
             </div>
           </div>
         </div>
-        
+
         {/* JSON-LD Structured Data for SEO */}
         <script
           type="application/ld+json"
@@ -826,204 +969,19 @@ export function Landing() {
       </footer>
 
       {showStickyCta && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 p-4 bg-background/80 backdrop-blur-md border-t border-border sm:hidden animate-fade-up">
-          <Button
-            asChild
-            className="w-full py-6 font-bold shadow-elegant gradient-primary text-primary-foreground text-sm"
+        <div
+          className="fixed bottom-0 left-0 right-0 z-50 p-4 bg-background/80 backdrop-blur-md border-t border-border sm:hidden"
+          style={{ animation: "fade-up-landing 0.6s ease-out backwards" }}
+        >
+          <Link
+            to="/cadastro"
+            className="btn btn-primary"
+            style={{ width: "100%", padding: "14px 28px", fontWeight: "bold", fontSize: "0.85rem", display: "flex", justifyContent: "center" }}
           >
-            <Link to="/cadastro">
-              Criar conta grátis · 14 dias sem cartão
-            </Link>
-          </Button>
+            Criar conta grátis · 14 dias sem cartão
+          </Link>
         </div>
       )}
     </div>
   );
 }
-
-function LostRevenueCalculator() {
-  const [ticketMedio, setTicketMedio] = useState(150);
-  const [atrasados, setAtrasados] = useState(3);
-
-  const perdaMensal = ticketMedio * atrasados;
-  const perdaAnual = perdaMensal * 12;
-  const planoProAnual = 79 * 12;
-  const roiAnosPro = (perdaAnual / planoProAnual).toFixed(1);
-
-  return (
-    <section className="py-20 bg-secondary/10 border-y border-border">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6">
-        <Card className="p-8 border border-border shadow-elegant bg-gradient-to-b from-card to-secondary/20 relative overflow-hidden">
-          <div className="absolute top-1/2 left-1/2 -z-10 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-[80px]" />
-          
-          <div className="text-center max-w-2xl mx-auto mb-10">
-            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold bg-red-500/10 text-red-500 border-red-500/20">
-              Simulador Financeiro
-            </Badge>
-            <h2 className="mt-4 font-display text-2xl sm:text-3xl font-extrabold text-foreground">
-              Calcule quanto custa a inadimplência no seu negócio
-            </h2>
-            <p className="mt-2 text-xs sm:text-sm text-muted-foreground">
-              A falta de cobrança sistemática e os esquecimentos drenam o faturamento de quem trabalha por conta própria.
-            </p>
-          </div>
-
-          <div className="grid gap-8 md:grid-cols-2 items-center">
-            {/* Controles */}
-            <div className="space-y-6">
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs sm:text-sm font-bold text-foreground">Valor médio do seu serviço</label>
-                  <span className="text-sm font-extrabold text-primary">R$ {ticketMedio}</span>
-                </div>
-                <input
-                  type="range"
-                  min="50"
-                  max="1000"
-                  step="50"
-                  value={ticketMedio}
-                  onChange={(e) => setTicketMedio(Number(e.target.value))}
-                  className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
-                />
-                <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-                  <span>R$ 50</span>
-                  <span>R$ 1.000</span>
-                </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs sm:text-sm font-bold text-foreground font-semibold">Clientes que atrasam ou esquecem por mês</label>
-                  <span className="text-sm font-extrabold text-primary">{atrasados} {atrasados === 1 ? "cliente" : "clientes"}</span>
-                </div>
-                <input
-                  type="range"
-                  min="1"
-                  max="20"
-                  step="1"
-                  value={atrasados}
-                  onChange={(e) => setAtrasados(Number(e.target.value))}
-                  className="w-full h-2 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
-                />
-                <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-                  <span>1 cliente</span>
-                  <span>20 clientes</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Resultado & ROI */}
-            <div className="p-6 rounded-2xl border border-red-500/10 bg-red-500/5 text-center flex flex-col justify-between h-full min-h-[220px]">
-              <div>
-                <p className="text-xs font-bold text-red-500 uppercase tracking-wider">Perda anual estimada</p>
-                <p className="text-3xl sm:text-4xl font-black text-red-600 dark:text-red-500 mt-2">
-                  R$ {perdaAnual.toLocaleString("pt-BR")}
-                </p>
-                <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-                  Esse é o dinheiro que você trabalhou para conquistar, mas que fica pendente ou perdido por atrasos.
-                </p>
-              </div>
-
-              <div className="mt-4 pt-4 border-t border-red-500/10">
-                <p className="text-xs font-medium text-foreground">
-                  Essa perda equivale a <span className="font-extrabold text-primary">{roiAnosPro} anos</span> do plano Pro da Recebify Pay.
-                </p>
-                <Button
-                  asChild
-                  className="w-full mt-4 gradient-primary text-white font-bold py-5 shadow-elegant"
-                  onClick={() => trackLead({ content_name: "Calculator CTA Parar de Perder Dinheiro" })}
-                >
-                  <Link to="/cadastro">
-                    Parar de Perder Dinheiro
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </div>
-        </Card>
-      </div>
-    </section>
-  );
-}
-
-const faqs = [
-  {
-    icon: Info,
-    q: "O Recebify Pay funciona para MEI e profissionais sem CNPJ?",
-    a: "Sim! A plataforma foi pensada para simplificar a vida do prestador de serviço independente. Funciona perfeitamente com chaves Pix de pessoa física (CPF, E-mail ou Telefone). Não exige CNPJ nem conta PJ empresarial para ser utilizado."
-  },
-  {
-    icon: ShieldCheck,
-    q: "O pagamento passa pela conta da Recebify Pay?",
-    a: "Não! O pagamento vai direto para sua conta via Pix, sem retenção de saldo pela plataforma. Cadastre a sua chave Pix atual no nosso painel. O cliente paga o Pix copia-e-cola e o valor é creditado imediatamente no seu banco sem qualquer intermediação."
-  },
-  {
-    icon: Smartphone,
-    q: "E se meu cliente não pagar mesmo com o lembrete?",
-    a: "O Recebify Pay ajuda a prevenir atrasos enviando lembretes automáticos e gentis antes e no vencimento da fatura. Caso o cliente ainda não pague, você tem controle total para prorrogar o prazo, enviar uma notificação manual ou pausar os lembretes. Além disso, respeitamos limites estritos de envio para manter a comunicação profissional e amigável com seu cliente."
-  },
-  {
-    icon: Clock,
-    q: "Como conecto meu número de WhatsApp?",
-    a: "É simples e leva menos de 1 minuto. Você entra no painel, escaneia o QR Code gerado com a câmera do seu celular (do mesmo jeito que conecta o WhatsApp Web) e o robô está ativo para enviar as mensagens de cobrança."
-  },
-  {
-    icon: FileText,
-    q: "Preciso cadastrar cartão de crédito para fazer o teste?",
-    a: "Não. O teste de 14 dias é totalmente gratuito e livre. Você cria sua conta preenchendo apenas nome e e-mail. Caso deseje continuar após os 14 dias, escolhe um plano. Se não quiser, não cobramos nada."
-  },
-  {
-    icon: CheckCircle2,
-    q: "Posso cancelar minha conta a qualquer momento?",
-    a: "Sim. O cancelamento pode ser feito a qualquer momento diretamente pelo painel de controle, em um clique, sem multas, períodos de fidelidade contratual ou qualquer burocracia."
-  }
-];
-
-function FaqList() {
-  const [open, setOpen] = useState<number | null>(0);
-  return (
-    <div className="mt-8 divide-y divide-border border-y border-border">
-      {faqs.map((f, i) => {
-        const isOpen = open === i;
-        const FaqIcon = f.icon;
-        return (
-          <div key={i} className="py-2.5">
-            <button
-              type="button"
-              onClick={() => setOpen(isOpen ? null : i)}
-              aria-expanded={isOpen}
-              className="flex w-full items-center justify-between gap-4 py-4 text-left font-bold text-sm sm:text-base text-foreground transition-colors hover:text-primary group"
-            >
-              <div className="flex items-center gap-3">
-                <div className={`p-1.5 rounded-lg shrink-0 ${isOpen ? "bg-primary/10 text-primary" : "bg-secondary/40 text-muted-foreground group-hover:text-primary transition-colors"}`}>
-                  <FaqIcon className="h-4.5 w-4.5" />
-                </div>
-                <span>{f.q}</span>
-              </div>
-              <ChevronDown
-                className={`h-4.5 w-4.5 flex-shrink-0 text-muted-foreground transition-transform duration-300 ${isOpen ? "rotate-180 text-primary" : ""}`}
-              />
-            </button>
-            <div
-              className={`grid overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
-            >
-              <div className="min-h-0">
-                <p className="pl-11 pb-4 text-xs sm:text-sm leading-relaxed text-muted-foreground">{f.a}</p>
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-const plans = PLANS.map(p => ({
-  name: p.name.split(" (")[0], // Clean name "Starter" instead of "Starter (Teste Grátis)"
-  slug: p.id as "starter" | "pro" | "business",
-  price: p.price,
-  desc: p.desc,
-  features: p.features,
-  highlight: p.highlight
-}));

@@ -97,150 +97,123 @@ function DashboardRecibosList() {
   };
 
   return (
-    <>
-      <DashboardHeader
-        title="Recibos"
-        subtitle={loading ? "Carregando comprovantes…" : `${filteredList.length} ${filteredList.length === 1 ? "recibo emitido" : "recibos emitidos"}`}
-      />
-
-      <div className="space-y-5 p-4 sm:p-6 lg:p-8">
-        {/* Search and Filter Panel */}
-        <Card className="p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por cliente ou número de recibo..."
-                className="pl-9"
-              />
-            </div>
-            <div className="flex gap-2 flex-wrap">
-              {([
-                ["all", "Todos"],
-                ["sent", "Enviados"],
-                ["pending", "Pendentes"],
-                ["failed", "Falhas"],
-              ] as const).map(([k, l]) => (
-                <Badge
-                  key={k}
-                  variant={filter === k ? "default" : "outline"}
-                  className={`cursor-pointer ${filter === k ? "gradient-primary text-primary-foreground border-0" : ""}`}
-                  onClick={() => setFilter(k)}
-                >
-                  {l}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        </Card>
-
-        {/* List Card */}
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Número</TableHead>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead>Valor</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Data de Emissão</TableHead>
-                  <TableHead className="w-[200px] text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredList.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
-                      {loading ? "Carregando comprovantes…" : "Nenhum recibo emitido encontrado."}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredList.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell className="font-semibold text-xs tracking-wider uppercase">
-                        {r.receipt_number}
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{r.users_clients?.name ?? "—"}</div>
-                        <div className="text-[10px] text-muted-foreground">{r.users_clients?.phone ?? ""}</div>
-                      </TableCell>
-                      <TableCell className="font-semibold text-sm">
-                        {formatCurrency(r.amount)}
-                      </TableCell>
-                      <TableCell>
-                        {r.status === "sent" && (
-                          <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15 border-0 font-medium inline-flex items-center gap-1">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Enviado
-                          </Badge>
-                        )}
-                        {r.status === "pending" && (
-                          <Badge className="bg-amber-500/15 text-amber-700 hover:bg-amber-500/15 border-0 font-medium inline-flex items-center gap-1">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            Pendente
-                          </Badge>
-                        )}
-                        {r.status === "failed" && (
-                          <Badge className="bg-destructive/15 text-destructive hover:bg-destructive/15 border-0 font-medium inline-flex items-center gap-1">
-                            <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
-                            Falha no Envio
-                          </Badge>
-                        )}
-                        {r.status === "draft" && (
-                          <Badge className="bg-slate-500/15 text-slate-700 hover:bg-slate-500/15 border-0 font-medium inline-flex items-center gap-1">
-                            <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
-                            Rascunho
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">
-                        {formatDate(r.issued_at)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1.5">
-                          <Button
-                            asChild
-                            size="icon"
-                            variant="ghost"
-                            title="Visualizar Detalhes"
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          >
-                            <Link to="/dashboard/recibos/$receiptId" params={{ receiptId: r.id }}>
-                              <Eye className="h-4.5 w-4.5" />
-                            </Link>
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            title="Reenviar pelo WhatsApp"
-                            onClick={() => handleResend(r.id)}
-                            disabled={resendingId === r.id}
-                            className="h-8 w-8 text-primary hover:bg-primary/10"
-                          >
-                            <Send className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            title="Baixar Comprovante"
-                            onClick={handleDownloadPlaceholder}
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          >
-                            <Download className="h-4.5 w-4.5" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
+    <main className="rp-main">
+      {/* Page header */}
+      <div className="page-header">
+        <div>
+          <h2 style={{ fontSize: "1.45rem", fontWeight: 700 }}>Recibos Emitidos</h2>
+          <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)" }}>
+            {loading ? "Carregando comprovantes…" : `${filteredList.length} ${filteredList.length === 1 ? "recibo emitido" : "recibos emitidos"}`}
+          </p>
+        </div>
       </div>
-    </>
+
+      {/* Search and Filters */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="input-container">
+          <svg className="input-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" style={{ width: 16, height: 16 }}>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por cliente ou número de recibo..."
+            className="form-input has-icon"
+          />
+        </div>
+        <div className="filter-tabs">
+          {([
+            ["all", "Todos"],
+            ["sent", "Enviados"],
+            ["pending", "Pendentes"],
+            ["failed", "Falhas"],
+          ] as const).map(([k, l]) => (
+            <button
+              key={k}
+              className={`filter-tab${filter === k ? " active" : ""}`}
+              onClick={() => setFilter(k)}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="table-wrapper animate-fade-up">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Número</th>
+              <th>Cliente</th>
+              <th>Valor</th>
+              <th>Status</th>
+              <th>Data de Emissão</th>
+              <th style={{ textAlign: "right" }}>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredList.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ textAlign: "center", color: "var(--fg-muted)", padding: "32px 16px" }}>
+                  {loading ? "Carregando comprovantes…" : "Nenhum recibo emitido encontrado."}
+                </td>
+              </tr>
+            ) : (
+              filteredList.map((r) => (
+                <tr key={r.id}>
+                  <td style={{ fontSize: "0.72rem", fontWeight: 700, fontFamily: "monospace", letterSpacing: "0.05em", color: "var(--fg-color)" }}>
+                    {r.receipt_number}
+                  </td>
+                  <td>
+                    <strong style={{ color: "var(--fg-color)" }}>{r.users_clients?.name ?? "—"}</strong>
+                    {r.users_clients?.phone && (
+                      <span style={{ fontSize: "0.72rem", color: "var(--fg-muted)", display: "block", marginTop: 2 }}>
+                        {r.users_clients.phone}
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    <strong>{formatCurrency(r.amount)}</strong>
+                  </td>
+                  <td>
+                    {r.status === "sent" && <span className="badge badge-success"><span className="badge-dot" />Enviado</span>}
+                    {r.status === "pending" && <span className="badge badge-warning"><span className="badge-dot" />Pendente</span>}
+                    {r.status === "failed" && <span className="badge badge-danger"><span className="badge-dot" />Falhou</span>}
+                    {r.status === "draft" && <span className="badge badge-muted"><span className="badge-dot" />Rascunho</span>}
+                  </td>
+                  <td style={{ color: "var(--fg-muted)" }}>
+                    {formatDate(r.issued_at)}
+                  </td>
+                  <td style={{ textAlign: "right" }}>
+                    <div style={{ display: "inline-flex", gap: 6, justifyContent: "flex-end", alignItems: "center" }}>
+                      <Link to="/dashboard/recibos/$receiptId" params={{ receiptId: r.id }} className="btn btn-secondary btn-xs" style={{ padding: "6px 8px" }}>
+                        Visualizar
+                      </Link>
+                      <button
+                        onClick={() => handleResend(r.id)}
+                        disabled={resendingId === r.id}
+                        className="btn btn-primary btn-xs"
+                        style={{ padding: "6px 8px" }}
+                      >
+                        Reenviar
+                      </button>
+                      <button
+                        onClick={handleDownloadPlaceholder}
+                        className="btn btn-secondary btn-xs"
+                        style={{ padding: "6px 8px" }}
+                      >
+                        Baixar
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </main>
   );
 }
+

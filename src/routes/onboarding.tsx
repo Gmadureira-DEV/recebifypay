@@ -1,14 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Logo } from "@/components/Logo";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, MessageCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -36,7 +28,7 @@ function OnboardingPage() {
   // WhatsApp connection status (managed by WhatsAppConnectionPanel)
   const [isConnected, setIsConnected] = useState(false);
 
-  // Auth gate + skip if already onboarded (using centralized auth context)
+  // Auth gate + skip if already onboarded
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
@@ -54,7 +46,6 @@ function OnboardingPage() {
       setPixType(profile.pix_key_type ?? "");
       setPixValue(profile.pix_key_value ?? "");
     } else {
-      // Fetch fallback: refresh if profile is null (e.g. trigger lag)
       const t = setTimeout(() => {
         refreshProfile();
       }, 500);
@@ -68,19 +59,21 @@ function OnboardingPage() {
     let active = true;
     let timerId: any;
 
-    import("canvas-confetti").then((module) => {
-      const confettiFn = module.default;
-      if (!active) return;
+    import("canvas-confetti")
+      .then((module) => {
+        const confettiFn = module.default;
+        if (!active) return;
 
-      const fire = () => {
-        confettiFn({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
-        confettiFn({ particleCount: 40, angle: 60, spread: 55, origin: { x: 0 } });
-        confettiFn({ particleCount: 40, angle: 120, spread: 55, origin: { x: 1 } });
-      };
+        const fire = () => {
+          confettiFn({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+          confettiFn({ particleCount: 40, angle: 60, spread: 55, origin: { x: 0 } });
+          confettiFn({ particleCount: 40, angle: 120, spread: 55, origin: { x: 1 } });
+        };
 
-      fire();
-      timerId = setTimeout(fire, 600);
-    }).catch((err) => console.error("Failed to load confetti:", err));
+        fire();
+        timerId = setTimeout(fire, 600);
+      })
+      .catch((err) => console.error("Failed to load confetti:", err));
 
     return () => {
       active = false;
@@ -88,16 +81,17 @@ function OnboardingPage() {
     };
   }, [step]);
 
-
-  // Elegant loading screen while authentication/profile is resolving
-  // Placed after all hook declarations to satisfy the React Rules of Hooks
+  // Elegant loading screen
   if (authLoading || (user && !profile)) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-secondary/30">
+      <div style={{ minHeight: "100vh", backgroundColor: "var(--bg-color)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
         <div className="flex flex-col items-center gap-3">
-          <Logo />
-          <div className="mt-6 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          <p className="text-sm text-muted-foreground animate-pulse">Carregando seu perfil...</p>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ width: "32px", height: "32px", borderRadius: "var(--radius-md)", background: "linear-gradient(135deg, var(--primary-color), var(--primary-hover))", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "white", fontSize: "1.15rem" }}>R</div>
+            <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "1.25rem", letterSpacing: "-0.03em", color: "var(--fg-color)" }}>Recebify <span style={{ color: "var(--primary-hover)" }}>Pay</span></span>
+          </div>
+          <div style={{ marginTop: "24px", height: "32px", width: "32px", borderRadius: "50%", border: "4px solid var(--primary-color)", borderTopColor: "transparent", animation: "spin 1s linear infinite" }} />
+          <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)", marginTop: "12px" }}>Carregando seu perfil...</p>
         </div>
       </div>
     );
@@ -166,120 +160,158 @@ function OnboardingPage() {
     navigate({ to: "/dashboard" });
   };
 
-  const progress = ((step + 1) / STEPS.length) * 100;
-
   return (
-    <div className="min-h-screen bg-secondary/30">
-      {/* Top bar with progress */}
-      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4 sm:px-6">
-          <Logo />
-          <p className="text-xs text-muted-foreground">Etapa {step + 1} de {STEPS.length}</p>
-        </div>
-        <div className="h-1 w-full bg-muted">
-          <div
-            className="h-full gradient-primary transition-all duration-500 ease-out"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </header>
+    <div style={{ minHeight: "100vh", backgroundColor: "var(--bg-color)", position: "relative", paddingBottom: "80px" }}>
+      <div className="bg-grid"></div>
 
-      <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
-        <div className="mb-7 flex items-center gap-2 text-xs">
-          {STEPS.map((label, i) => (
-            <div key={label} className={`flex items-center gap-2 ${i === step ? "text-foreground font-semibold" : i < step ? "text-primary" : "text-muted-foreground"}`}>
-              <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold ${
-                i < step ? "bg-primary text-primary-foreground" :
-                i === step ? "border-2 border-primary text-primary" :
-                "border border-border text-muted-foreground"
-              }`}>
-                {i < step ? "✓" : i + 1}
-              </span>
-              <span className="hidden sm:inline">{label}</span>
-              {i < STEPS.length - 1 && <span className="mx-1 hidden h-px w-6 bg-border sm:block" />}
-            </div>
-          ))}
+      <div className="onboarding-container animate-fade-in">
+        {/* Header Logo */}
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: "48px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ width: "28px", height: "28px", borderRadius: "var(--radius-md)", background: "linear-gradient(135deg, var(--primary-color), var(--primary-hover))", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "white", fontSize: "0.9rem" }}>R</div>
+            <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "1.1rem", letterSpacing: "-0.03em", color: "var(--fg-color)" }}>
+              Recebify <span style={{ color: "var(--primary-color)" }}>Pay</span>
+            </span>
+          </div>
         </div>
 
-        <Card className="p-6 sm:p-9 shadow-elegant animate-fade-up">
+        {/* Step Progress Indicators */}
+        <div className="step-indicator">
+          {STEPS.map((label, idx) => {
+            const isCompleted = idx < step;
+            const isActive = idx === step;
+            return (
+              <div
+                key={label}
+                className={`step-bubble ${isCompleted ? "completed" : ""} ${isActive ? "active" : ""}`}
+                title={label}
+              >
+                {isCompleted ? "✓" : idx + 1}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="onboarding-card">
+          {/* Step 1: About your business */}
           {step === 0 && (
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight">Sobre seu negócio</h1>
-              <p className="mt-1.5 text-sm text-muted-foreground">Conta pra gente o básico para personalizar sua experiência.</p>
-              <div className="mt-7 space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="biz">Nome do negócio</Label>
-                  <Input id="biz" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Ex: Estúdio Ana Fitness" maxLength={120} />
+            <div className="onboarding-pane active">
+              <h3 style={{ fontSize: "1.35rem", marginBottom: "8px" }}>Sobre seu negócio</h3>
+              <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)", marginBottom: "24px" }}>
+                Conte para nós o básico para personalizar sua experiência.
+              </p>
+              
+              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="biz">Nome do negócio</label>
+                  <input
+                    type="text"
+                    id="biz"
+                    className="form-input"
+                    value={businessName}
+                    onChange={(e) => setBusinessName(e.target.value)}
+                    placeholder="Ex: Estúdio Ana Fitness"
+                    maxLength={120}
+                    required
+                  />
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Tipo de negócio</Label>
-                  <Select value={businessType} onValueChange={setBusinessType}>
-                    <SelectTrigger><SelectValue placeholder="Selecione um tipo" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="personal_trainer">Personal Trainer</SelectItem>
-                      <SelectItem value="clinica">Clínica</SelectItem>
-                      <SelectItem value="agencia">Agência</SelectItem>
-                      <SelectItem value="autonomo">Autônomo</SelectItem>
-                      <SelectItem value="outro">Outro</SelectItem>
-                    </SelectContent>
-                  </Select>
+                
+                <div className="form-group">
+                  <label className="form-label" htmlFor="biz-type">Tipo de negócio</label>
+                  <select
+                    id="biz-type"
+                    className="form-input"
+                    value={businessType}
+                    onChange={(e) => setBusinessType(e.target.value)}
+                    style={{ backgroundColor: "white" }}
+                    required
+                  >
+                    <option value="">Selecione um tipo</option>
+                    <option value="personal_trainer">Personal Trainer</option>
+                    <option value="clinica">Clínica</option>
+                    <option value="agencia">Agência</option>
+                    <option value="autonomo">Autônomo</option>
+                    <option value="outro">Outro</option>
+                  </select>
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Quantos clientes você tem?</Label>
-                  <Select value={clientsRange} onValueChange={setClientsRange}>
-                    <SelectTrigger><SelectValue placeholder="Selecione uma faixa" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1-10">1 a 10</SelectItem>
-                      <SelectItem value="11-50">11 a 50</SelectItem>
-                      <SelectItem value="51-200">51 a 200</SelectItem>
-                      <SelectItem value="200+">Mais de 200</SelectItem>
-                    </SelectContent>
-                  </Select>
+                
+                <div className="form-group">
+                  <label className="form-label" htmlFor="client-qty">Quantos clientes você tem?</label>
+                  <select
+                    id="client-qty"
+                    className="form-input"
+                    value={clientsRange}
+                    onChange={(e) => setClientsRange(e.target.value)}
+                    style={{ backgroundColor: "white" }}
+                    required
+                  >
+                    <option value="">Selecione uma faixa</option>
+                    <option value="1-10">1 a 10</option>
+                    <option value="11-50">11 a 50</option>
+                    <option value="51-200">51 a 200</option>
+                    <option value="200+">Mais de 200</option>
+                  </select>
                 </div>
               </div>
             </div>
           )}
 
+          {/* Step 2: Pix Chave */}
           {step === 1 && (
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight">Sua chave Pix</h1>
-              <p className="mt-1.5 text-sm text-muted-foreground">
+            <div className="onboarding-pane active">
+              <h3 style={{ fontSize: "1.35rem", marginBottom: "8px" }}>Sua chave Pix</h3>
+              <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)", marginBottom: "24px" }}>
                 Usamos sua chave para gerar os Pix automáticos para seus clientes.
               </p>
-              <div className="mt-7 space-y-4">
-                <div className="space-y-1.5">
-                  <Label>Tipo de chave</Label>
-                  <Select value={pixType} onValueChange={setPixType}>
-                    <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="cpf">CPF</SelectItem>
-                      <SelectItem value="cnpj">CNPJ</SelectItem>
-                      <SelectItem value="email">E-mail</SelectItem>
-                      <SelectItem value="telefone">Telefone</SelectItem>
-                      <SelectItem value="aleatoria">Chave aleatória</SelectItem>
-                    </SelectContent>
-                  </Select>
+              
+              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="pix-type">Tipo de chave</label>
+                  <select
+                    id="pix-type"
+                    className="form-input"
+                    value={pixType}
+                    onChange={(e) => setPixType(e.target.value)}
+                    style={{ backgroundColor: "white" }}
+                    required
+                  >
+                    <option value="">Selecione</option>
+                    <option value="cpf">CPF</option>
+                    <option value="cnpj">CNPJ</option>
+                    <option value="email">E-mail</option>
+                    <option value="telefone">Telefone</option>
+                    <option value="aleatoria">Chave aleatória</option>
+                  </select>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="pix">Valor da chave</Label>
-                  <Input id="pix" value={pixValue} onChange={(e) => setPixValue(e.target.value)} placeholder="Sua chave Pix" maxLength={140} />
+                
+                <div className="form-group">
+                  <label className="form-label" htmlFor="pix-val">Chave Pix</label>
+                  <input
+                    type="text"
+                    id="pix-val"
+                    className="form-input"
+                    value={pixValue}
+                    onChange={(e) => setPixValue(e.target.value)}
+                    placeholder="Sua chave Pix"
+                    maxLength={140}
+                    required
+                  />
                 </div>
               </div>
             </div>
           )}
 
+          {/* Step 3: Connect WhatsApp */}
           {step === 2 && (
-            <div>
-              <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-[#25D366]/10 text-[#25D366]">
-                <MessageCircle className="h-9 w-9" strokeWidth={2.2} />
-              </div>
-              <h1 className="mt-5 text-center font-display text-2xl font-bold tracking-tight">Conectar WhatsApp</h1>
-              <p className="mt-1.5 text-center text-sm text-muted-foreground">
+            <div className="onboarding-pane active">
+              <h3 style={{ fontSize: "1.35rem", marginBottom: "8px" }}>Conecte seu WhatsApp</h3>
+              <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)", marginBottom: "24px" }}>
                 {isConnected
                   ? "Seu WhatsApp foi pareado com sucesso!"
-                  : "Conecte seu WhatsApp para enviar cobranças automáticas aos clientes."}
+                  : "Conecte seu WhatsApp comercial para enviar cobranças automáticas aos clientes."}
               </p>
-              <div className="mt-7">
+              
+              <div style={{ margin: "24px 0" }}>
                 <WhatsAppConnectionPanel
                   profile={profile}
                   onStatusChange={setIsConnected}
@@ -288,70 +320,109 @@ function OnboardingPage() {
             </div>
           )}
 
+          {/* Step 4: Summary / Finish */}
           {step === 3 && (
-            <div className="text-center">
-              <div className="mx-auto grid h-20 w-20 animate-scale-in place-items-center rounded-full bg-emerald-500 text-white shadow-elegant">
-                <Check className="h-11 w-11" strokeWidth={3} />
+            <div className="onboarding-pane active" style={{ textAlign: "center" }}>
+              <div
+                style={{
+                  margin: "0 auto 24px",
+                  display: "grid",
+                  height: "80px",
+                  width: "80px",
+                  placeItems: "center",
+                  borderRadius: "50%",
+                  backgroundColor: "var(--primary-color)",
+                  color: "white",
+                  boxShadow: "var(--shadow-lg)"
+                }}
+              >
+                <Check style={{ height: "44px", width: "44px" }} strokeWidth={3} />
               </div>
-              <h1 className="mt-5 font-display text-3xl font-bold tracking-tight">Tudo pronto!</h1>
-              <p className="mt-2 text-sm text-muted-foreground">
+              <h3 style={{ fontSize: "1.65rem", marginBottom: "8px" }}>Tudo pronto!</h3>
+              <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)", marginBottom: "24px" }}>
                 Sua conta está configurada. Agora é só começar a cobrar no piloto automático.
               </p>
-              <div className="mt-7 space-y-2 rounded-xl border bg-secondary/40 p-4 text-left text-sm">
-                <Summary label="Negócio" value={businessName || "—"} />
-                <Summary label="Tipo" value={prettyBusiness(businessType)} />
-                <Summary label="Base de clientes" value={clientsRange || "—"} />
-                <Summary label="Chave Pix" value={pixValue ? `${prettyPix(pixType)} · ${pixValue}` : "—"} />
-                <Summary label="WhatsApp" value="Conectado" success />
+              
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px", borderRadius: "var(--radius-md)", border: "1px solid var(--panel-border)", backgroundColor: "var(--bg-color)", padding: "16px", textAlign: "left", fontSize: "0.82rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "var(--fg-muted)" }}>Negócio:</span>
+                  <strong style={{ color: "var(--fg-color)" }}>{businessName || "—"}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "var(--fg-muted)" }}>Tipo:</span>
+                  <strong style={{ color: "var(--fg-color)" }}>{prettyBusiness(businessType)}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "var(--fg-muted)" }}>Clientes:</span>
+                  <strong style={{ color: "var(--fg-color)" }}>{clientsRange || "—"}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "var(--fg-muted)" }}>Chave Pix:</span>
+                  <strong style={{ color: "var(--fg-color)" }}>{pixValue ? `${prettyPix(pixType)} · ${pixValue}` : "—"}</strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ color: "var(--fg-muted)" }}>WhatsApp:</span>
+                  <strong style={{ color: "var(--primary-dark)", display: "flex", alignItems: "center", gap: "4px" }}>
+                    ✓ Conectado
+                  </strong>
+                </div>
               </div>
             </div>
           )}
 
-          {/* Nav */}
-          <div className="mt-8 flex items-center justify-between gap-3">
+          {/* Navigation Controls */}
+          <div style={{ marginTop: "32px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
             {step > 0 && step < 3 && (
-              <Button variant="ghost" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={saving}>
-                <ArrowLeft className="mr-1 h-4 w-4" /> Voltar
-              </Button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setStep((s) => Math.max(0, s - 1))}
+                disabled={saving}
+              >
+                <ArrowLeft style={{ width: "16px", height: "16px" }} /> Voltar
+              </button>
             )}
             
             {step === 0 && <span />}
 
             {step < 2 && (
-              <Button onClick={next} disabled={saving} className="ml-auto gradient-primary text-primary-foreground shadow-soft">
-                {saving ? "Salvando..." : <>Continuar <ArrowRight className="ml-1 h-4 w-4" /></>}
-              </Button>
+              <button
+                type="button"
+                onClick={next}
+                disabled={saving}
+                className="btn btn-primary"
+                style={{ marginLeft: "auto" }}
+              >
+                {saving ? "Salvando..." : <>Continuar <ArrowRight style={{ width: "16px", height: "16px" }} /></>}
+              </button>
             )}
 
             {step === 2 && (
-              <Button 
-                onClick={next} 
-                disabled={saving || !isConnected} 
-                className="ml-auto gradient-primary text-primary-foreground shadow-soft"
+              <button
+                type="button"
+                onClick={next}
+                disabled={saving || !isConnected}
+                className="btn btn-primary"
+                style={{ marginLeft: "auto" }}
               >
-                {saving ? "Salvando..." : <>Continuar <ArrowRight className="ml-1 h-4 w-4" /></>}
-              </Button>
+                {saving ? "Salvando..." : <>Continuar <ArrowRight style={{ width: "16px", height: "16px" }} /></>}
+              </button>
             )}
 
             {step === 3 && (
-              <Button onClick={finish} disabled={saving} className="ml-auto gradient-primary text-primary-foreground shadow-elegant">
-                {saving ? "Finalizando..." : <>Acessar meu dashboard <ArrowRight className="ml-1 h-4 w-4" /></>}
-              </Button>
+              <button
+                type="button"
+                onClick={finish}
+                disabled={saving}
+                className="btn btn-primary"
+                style={{ marginLeft: "auto", width: "100%" }}
+              >
+                {saving ? "Finalizando..." : <>Acessar meu dashboard <ArrowRight style={{ width: "16px", height: "16px" }} /></>}
+              </button>
             )}
           </div>
-        </Card>
-      </main>
-    </div>
-  );
-}
-
-function Summary({ label, value, success }: { label: string; value: string; success?: boolean }) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className={`text-sm font-medium ${success ? "inline-flex items-center gap-1 text-primary" : ""}`}>
-        {success && <CheckCircle2 className="h-3.5 w-3.5" />} {value}
-      </span>
+        </div>
+      </div>
     </div>
   );
 }
