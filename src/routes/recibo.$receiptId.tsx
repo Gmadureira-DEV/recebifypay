@@ -11,6 +11,7 @@ import {
   Building, Calendar, CreditCard, Phone, User, FileText
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { formatDate, formatDateTime, formatCurrency } from "@/lib/utils";
 
 export const Route = createFileRoute("/recibo/$receiptId")({
   component: PublicReceiptPage,
@@ -81,21 +82,35 @@ function PublicReceiptPage() {
     );
   }
 
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
-  };
+  if (loading) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-zinc-50 dark:bg-zinc-950 p-4">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="h-8 w-8 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+          <p className="text-sm text-muted-foreground font-medium animate-pulse">Carregando comprovante de pagamento...</p>
+        </div>
+      </div>
+    );
+  }
 
-  const formatDate = (val: string) => {
-    if (!val) return "—";
-    const date = new Date(val);
-    return date.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-  };
-
-  const formatTime = (val: string) => {
-    if (!val) return "—";
-    const date = new Date(val);
-    return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-  };
+  if (error || !receiptData) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-zinc-50 dark:bg-zinc-950 p-4">
+        <Card className="w-full max-w-md p-6 text-center border-destructive/20 shadow-elegant">
+          <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-destructive/10 text-destructive">
+            <AlertTriangle className="h-6 w-6" />
+          </div>
+          <h2 className="font-display text-lg font-bold text-foreground">Comprovante indisponível</h2>
+          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+            {error || "Este link de recibo é inválido ou foi removido pelo emissor."}
+          </p>
+          <Button asChild className="mt-6 gradient-primary text-white font-bold w-full">
+            <Link to={user ? "/dashboard/recibos" : "/"}>Voltar ao início</Link>
+          </Button>
+        </Card>
+      </div>
+    );
+  }
 
   // Color variables fallback
   const primaryColor = customSettings?.primary_color || "#10b981";
@@ -193,7 +208,7 @@ function PublicReceiptPage() {
               <div className="min-w-0">
                 <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Data de Emissão</p>
                 <p className="text-sm font-semibold">
-                  {formatDate(receiptData.issued_at)} às {formatTime(receiptData.issued_at)}
+                  {formatDateTime(receiptData.issued_at)}
                 </p>
               </div>
             </div>
@@ -279,8 +294,8 @@ function PublicReceiptPage() {
               Este recibo foi gerado automaticamente pelo <strong className="font-semibold">Recebify Pay</strong>.
             </p>
           )}
-          <p className="text-[9px] text-muted-foreground/60">
-            Chave Autenticidade: {receiptData.id}
+          <p className="text-[9px] text-muted-foreground/40 font-mono pt-2">
+            Autenticação Digital: {receiptData.id ? String(receiptData.id).slice(0, 18) : "—"}...
           </p>
         </div>
 

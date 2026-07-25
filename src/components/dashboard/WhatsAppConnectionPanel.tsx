@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -176,7 +176,7 @@ export function WhatsAppConnectionPanel({
       if (res.error) {
         if (res.fallbackToQr) {
           toast.warning(
-            "Codigo de Pareamento nao suportado pelo servidor. Usando QR Code."
+            "Código de Pareamento não suportado pelo servidor. Usando QR Code."
           );
           setShowQrFirst(true);
           setIsPairingMode(false);
@@ -186,11 +186,11 @@ export function WhatsAppConnectionPanel({
         }
       } else if (res.pairingCode) {
         setPairingCode(res.pairingCode);
-        toast.success("Codigo de Pareamento gerado com sucesso!");
+        toast.success("Código de Pareamento gerado com sucesso!");
       }
     } catch (err: any) {
       setWhatsappError(
-        err.message || "Erro de rede ao solicitar codigo de pareamento."
+        err.message || "Erro de rede ao solicitar código de pareamento."
       );
     } finally {
       setRequestingPairing(false);
@@ -201,9 +201,9 @@ export function WhatsAppConnectionPanel({
     return (
       <div className="space-y-3 py-4 text-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
-        <p className="text-sm font-medium">Desconectando numero atual...</p>
+        <p className="text-sm font-medium">Desconectando número atual...</p>
         <p className="text-xs text-muted-foreground">
-          Limpando a sessao na API...
+          Limpando a sessão na API...
         </p>
       </div>
     );
@@ -220,8 +220,8 @@ export function WhatsAppConnectionPanel({
             WhatsApp Conectado!
           </h3>
           <p className="text-xs text-muted-foreground mt-1 px-4">
-            Sua conta de WhatsApp esta ativa e pronta para enviar cobrancas
-            automaticas para seus clientes.
+            Sua conta de WhatsApp está ativa e pronta para enviar cobranças
+            automáticas para seus clientes.
           </p>
         </div>
         <div className="pt-4 border-t w-full">
@@ -232,7 +232,7 @@ export function WhatsAppConnectionPanel({
             disabled={whatsappLoading}
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            Desconectar WhatsApp (Trocar Numero)
+            Desconectar WhatsApp (Trocar Número)
           </Button>
         </div>
       </div>
@@ -243,7 +243,7 @@ export function WhatsAppConnectionPanel({
     return (
       <div className="space-y-3 py-4 text-center">
         <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto" />
-        <p className="text-sm font-medium">Estabelecendo conexao...</p>
+        <p className="text-sm font-medium">Estabelecendo conexão...</p>
         <p className="text-xs text-muted-foreground">
           Aguarde enquanto autenticamos o aparelho.
         </p>
@@ -274,8 +274,8 @@ export function WhatsAppConnectionPanel({
       {!isPairingMode && !showQrFirst ? (
         <div className="space-y-4 text-center">
           <p className="text-xs text-muted-foreground">
-            Escolha o metodo de conexao para o seu WhatsApp. O codigo de
-            pareamento e recomendado caso voce esteja usando apenas o seu
+            Escolha o método de conexão para o seu WhatsApp. O código de
+            pareamento é recomendado caso você esteja usando apenas o seu
             celular.
           </p>
           <div className="grid grid-cols-1 gap-3 pt-2">
@@ -287,7 +287,7 @@ export function WhatsAppConnectionPanel({
               className="gradient-primary text-white font-bold h-11 flex items-center justify-center gap-2 cursor-pointer shadow-soft text-xs"
             >
               <MessageCircle className="h-4 w-4" />
-              Conectar com Numero (Pairing Code)
+              Conectar com Número (Pairing Code)
             </Button>
             <Button
               variant="outline"
@@ -308,7 +308,7 @@ export function WhatsAppConnectionPanel({
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="wp-pairing-phone">
-                  Numero do WhatsApp (com DDD)
+                  Número do WhatsApp (com DDD)
                 </Label>
                 <Input
                   id="wp-pairing-phone"
@@ -318,7 +318,7 @@ export function WhatsAppConnectionPanel({
                   disabled={requestingPairing}
                 />
                 <p className="text-[10px] text-muted-foreground">
-                  Digite o numero com DDD. Apenas numeros brasileiros sao
+                  Digite o número com DDD. Apenas números brasileiros são
                   suportados.
                 </p>
               </div>
@@ -345,7 +345,7 @@ export function WhatsAppConnectionPanel({
                       Gerando...
                     </div>
                   ) : (
-                    "Gerar Codigo"
+                    "Gerar Código"
                   )}
                 </Button>
               </div>
@@ -353,7 +353,7 @@ export function WhatsAppConnectionPanel({
           ) : (
             <div className="space-y-5 text-center">
               <p className="text-xs text-muted-foreground">
-                Digite o codigo abaixo no WhatsApp do seu celular:
+                Digite o código abaixo no WhatsApp do seu celular:
               </p>
               <div className="py-4 px-6 bg-zinc-100 dark:bg-zinc-900 border rounded-2xl max-w-xs mx-auto">
                 <span className="font-mono text-3xl font-black tracking-[0.2em] text-primary select-all">
@@ -380,10 +380,10 @@ export function WhatsAppConnectionPanel({
                   </div>
                   <div>
                     <h4 className="text-xs font-bold text-foreground font-display">
-                      Nao sabe conectar usando Codigo?
+                      Não sabe conectar usando Código?
                     </h4>
                     <p className="text-[10px] text-muted-foreground mt-0.5 font-medium">
-                      Clique aqui para ver como conectar utilizando o codigo de
+                      Clique aqui para ver como conectar utilizando o código de
                       pareamento.
                     </p>
                   </div>
@@ -416,7 +416,7 @@ export function WhatsAppConnectionPanel({
                     <li>
                       Toque em{" "}
                       <span className="text-foreground">
-                        Configuracoes - Aparelhos conectados
+                        Configurações - Aparelhos conectados
                       </span>{" "}
                       (Android e iPhone).
                     </li>
@@ -430,17 +430,17 @@ export function WhatsAppConnectionPanel({
                     <li>
                       Escolha{" "}
                       <span className="text-foreground">
-                        Conectar com numero de telefone
+                        Conectar com número de telefone
                       </span>{" "}
                       (em vez de QR Code).
                     </li>
                     <li>
-                      Digite o codigo gerado pelo{" "}
+                      Digite o código gerado pelo{" "}
                       <span className="text-foreground">Recebify Pay</span>.
                     </li>
                   </ol>
                   <div className="p-3 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 rounded-lg border border-emerald-500/20 text-[11px] font-semibold">
-                    Apos confirmar o codigo no WhatsApp, a conexao sera
+                    Após confirmar o código no WhatsApp, a conexão será
                     realizada automaticamente.
                   </div>
                 </div>
@@ -469,9 +469,9 @@ export function WhatsAppConnectionPanel({
       ) : (
         <div className="space-y-4 w-full text-center">
           <div className="text-xs text-muted-foreground px-2">
-            Abra o WhatsApp no seu celular, va em{" "}
+            Abra o WhatsApp no seu celular, vá em{" "}
             <strong>Aparelhos conectados</strong> &gt;{" "}
-            <strong>Conectar um aparelho</strong> e aponte a camera para o QR
+            <strong>Conectar um aparelho</strong> e aponte a câmera para o QR
             Code abaixo.
           </div>
           <div className="relative mx-auto border rounded-xl p-3 bg-white shadow-soft flex items-center justify-center min-h-[200px] min-w-[200px]">
@@ -492,7 +492,7 @@ export function WhatsAppConnectionPanel({
           </div>
           <p className="text-[10px] text-muted-foreground italic">
             O QR code expira e se renova automaticamente a cada 40 segundos
-            para sua seguranca.
+            para sua segurança.
           </p>
           <Button
             variant="ghost"
@@ -503,7 +503,7 @@ export function WhatsAppConnectionPanel({
             }}
             className="text-xs text-muted-foreground hover:text-foreground w-full"
           >
-            Voltar para opcoes
+            Voltar para opções
           </Button>
         </div>
       )}

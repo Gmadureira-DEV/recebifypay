@@ -286,14 +286,24 @@ async function executeWhatsAppSend(receiptId: string, userId: string, charge: an
     if (isBusiness && customSettings?.custom_message) {
       // Custom template compiled with placeholders
       let customTemplate = customSettings.custom_message;
-      customTemplate = customTemplate.replace(/\{\{cliente_nome\}\}/g, clientName);
-      customTemplate = customTemplate.replace(/\{\{valor\}\}/g, `R$ ${valorStr}`);
-      customTemplate = customTemplate.replace(/\{\{descricao\}\}/g, descriptionText);
-      customTemplate = customTemplate.replace(/\{\{data\}\}/g, dataStr);
-      customTemplate = customTemplate.replace(/\{\{hora\}\}/g, horaStr);
-      customTemplate = customTemplate.replace(/\{\{empresa\}\}/g, emitterName);
+      customTemplate = customTemplate.replace(/\{\{cliente_nome\}\}/gi, clientName);
+      customTemplate = customTemplate.replace(/\{\{valor\}\}/gi, `R$ ${valorStr}`);
+      customTemplate = customTemplate.replace(/\{\{descricao\}\}/gi, descriptionText);
+      customTemplate = customTemplate.replace(/\{\{data\}\}/gi, dataStr);
+      customTemplate = customTemplate.replace(/\{\{hora\}\}/gi, horaStr);
+      customTemplate = customTemplate.replace(/\{\{empresa\}\}/gi, emitterName);
 
-      messageText = `${customTemplate}\n\n━━━━━━━━━━━━━━━━━━\n\n🧾 *DETALHES DO RECIBO*\n\nRecibo: *${receipt.receipt_number}*\nCliente: *${clientName}*\nDescrição: *${descriptionText}*\nValor: *R$ ${valorStr}*\nData/Hora: *${dataStr} às ${horaStr}*\n\nVisualizar completo:\n${publicLink}\n\n━━━━━━━━━━━━━━━━━━\n\n${customFooter}\n\nEste recibo foi gerado automaticamente pelo Recebify Pay.`;
+      // Substituição dos placeholders de link
+      customTemplate = customTemplate.replace(/\[link-do-recibo\]/gi, publicLink);
+      customTemplate = customTemplate.replace(/\[link_recibo\]/gi, publicLink);
+      customTemplate = customTemplate.replace(/\{\{link_recibo\}\}/gi, publicLink);
+      customTemplate = customTemplate.replace(/\{\{link\}\}/gi, publicLink);
+
+      if (customTemplate.includes(publicLink)) {
+        messageText = customTemplate;
+      } else {
+        messageText = `${customTemplate}\n\n━━━━━━━━━━━━━━━━━━\n\n🧾 *DETALHES DO RECIBO*\n\nRecibo: *${receipt.receipt_number}*\nCliente: *${clientName}*\nDescrição: *${descriptionText}*\nValor: *R$ ${valorStr}*\nData/Hora: *${dataStr} às ${horaStr}*\n\nVisualizar completo:\n${publicLink}\n\n━━━━━━━━━━━━━━━━━━\n\n${customFooter}\n\nEste recibo foi gerado automaticamente pelo Recebify Pay.`;
+      }
     } else {
       // Default layout
       messageText = `🧾 *RECIBO DE PAGAMENTO*\n\nRecibo: *${receipt.receipt_number}*\n\nOlá, ${clientName}!\n\nConfirmamos o recebimento do seu pagamento.\n\n━━━━━━━━━━━━━━━━━━\n\n*Cliente:*\n${clientName}\n\n*Descrição:*\n${descriptionText}\n\n*Valor:*\nR$ ${valorStr}\n\n*Forma de pagamento:*\nPix\n\n*Data:*\n${dataStr}\n\n*Hora:*\n${horaStr}\n\n*Status:*\n✅ Pagamento Confirmado\n\n━━━━━━━━━━━━━━━━━━\n\n${customFooter}\n\nEste recibo foi gerado automaticamente pelo Recebify Pay.\n\nVisualizar completo:\n${publicLink}`;
