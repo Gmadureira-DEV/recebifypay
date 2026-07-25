@@ -148,9 +148,9 @@ function DashboardReceiptDetails() {
           <a href={`/recibo/${receipt.id}`} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm" style={{ fontWeight: 700 }}>
             Visualizar Página Pública
           </a>
-          <button onClick={handleDownloadReceipt} className="btn btn-secondary btn-sm" style={{ fontWeight: 700 }}>
+          <a href={`/recibo/${receipt.id}?print=true`} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm" style={{ fontWeight: 700 }}>
             Baixar / Imprimir
-          </button>
+          </a>
           <button onClick={handleResend} disabled={resending} className="btn btn-primary btn-sm" style={{ fontWeight: 700 }}>
             {resending ? "Reenviando..." : "Reenviar WhatsApp"}
           </button>

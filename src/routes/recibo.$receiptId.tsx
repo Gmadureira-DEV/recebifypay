@@ -43,13 +43,17 @@ function PublicReceiptPage() {
         setLoading(false);
       }
     };
+    loadData();
   }, [receiptId]);
 
   useEffect(() => {
     if (!loading && receiptData && typeof window !== "undefined") {
       const searchParams = new URLSearchParams(window.location.search);
       if (searchParams.get("print") === "true") {
-        window.print();
+        const timer = setTimeout(() => {
+          window.print();
+        }, 400);
+        return () => clearTimeout(timer);
       }
     }
   }, [loading, receiptData]);

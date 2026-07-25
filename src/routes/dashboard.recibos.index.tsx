@@ -206,13 +206,15 @@ function DashboardRecibosList() {
                       >
                         Reenviar
                       </button>
-                      <button
-                        onClick={() => handleDownloadReceipt(r.id)}
+                      <a
+                        href={`/recibo/${r.id}?print=true`}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="btn btn-secondary btn-xs"
                         style={{ padding: "6px 8px" }}
                       >
                         Baixar
-                      </button>
+                      </a>
                     </div>
                   </td>
                 </tr>

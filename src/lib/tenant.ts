@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { useEffect, useState } from "react";
+
 
 let cachedUserId: string | null = null;
 let cachedIsAdmin: boolean | null = null;
@@ -62,19 +62,5 @@ export async function resolveEffectiveUserId(authUserId: string | undefined): Pr
 }
 
 export function useEffectiveUserId(authUserId: string | undefined): string | undefined {
-  const [userId, setUserId] = useState<string | undefined>(() => getEffectiveUserId(authUserId));
-
-  useEffect(() => {
-    if (authUserId) {
-      const syncUid = getEffectiveUserId(authUserId);
-      setUserId(syncUid);
-      resolveEffectiveUserId(authUserId).then((uid) => {
-        setUserId(uid);
-      });
-    } else {
-      setUserId(undefined);
-    }
-  }, [authUserId]);
-
-  return userId;
+  return getEffectiveUserId(authUserId);
 }
