@@ -94,7 +94,8 @@ export async function sendWhatsAppMessage(
   rawPhone: string,
   message: string,
   clientId?: string,
-  chargeId?: string
+  chargeId?: string,
+  instanceId?: string
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
   let validatedPhone: string;
   try {
@@ -126,7 +127,7 @@ export async function sendWhatsAppMessage(
       // Fetch charge and client details
       const { data: charge, error: chargeErr } = await supabaseAdmin
         .from("charges")
-        .select("amount, due_date, pix_copy_paste, client_id, users_clients:client_id(name)")
+        .select("amount, due_date, pix_copy_paste, client_id, whatsapp_instance_id, users_clients:client_id(name)")
         .eq("id", chargeId)
         .eq("user_id", userId)
         .maybeSingle();
@@ -898,3 +899,392 @@ export async function requestWhatsAppPairingCode(
     return { success: false, error: "Não foi possível gerar o código de conexão agora. Verifique sua conexão e tente novamente em alguns segundos." };
   }
 }
+
+// =============================================================================
+// MULTI-INSTANCE MANAGEMENT FUNCTIONS (Business Tier)
+// =============================================================================
+
+export interface WhatsAppInstanceItem {
+  id: string;
+  name: string;
+  instanceName: string;
+  phoneNumber: string | null;
+  status: "connected" | "disconnected" | "connecting";
+  isDefault: boolean;
+  connectedAt: string | null;
+  createdAt: string;
+  qrcode?: string;
+}
+
+/**
+ * Lists all WhatsApp instances for a user.
+ * Auto-creates default instance if none exists.
+ */
+export async function listWhatsAppInstances(userId: string): Promise<WhatsAppInstanceItem[]> {
+  const hasFeature = await canAccessFeatureServer(userId, "connect_whatsapp");
+  if (!hasFeature) return [];
+
+  const { data: instances = [] } = await supabaseAdmin
+    .from("whatsapp_instances")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: true });
+
+  const instanceList = instances || [];
+
+  // If no instances exist yet, initialize default legacy instance row
+  if (instanceList.length === 0) {
+    const legacyName = `recebify_${userId.replace(/-/g, "_")}`;
+    const { data: created } = await supabaseAdmin
+      .from("whatsapp_instances")
+      .insert({
+        user_id: userId,
+        instance_name: legacyName,
+        name: "WhatsApp Principal",
+        is_default: true,
+        status: "disconnected",
+      })
+      .select("*")
+      .single();
+
+    if (created) {
+      return [{
+        id: created.id,
+        name: created.name,
+        instanceName: created.instance_name,
+        phoneNumber: created.phone_number,
+        status: created.status as any,
+        isDefault: created.is_default,
+        connectedAt: created.connected_at,
+        createdAt: created.created_at,
+      }];
+    }
+  }
+
+  return instanceList.map((inst: any) => ({
+    id: inst.id,
+    name: inst.name,
+    instanceName: inst.instance_name,
+    phoneNumber: inst.phone_number,
+    status: inst.status as any,
+    isDefault: inst.is_default,
+    connectedAt: inst.connected_at,
+    createdAt: inst.created_at,
+  }));
+}
+
+/**
+ * Creates a new WhatsApp instance.
+ * Validated by DB Trigger & Server Function: Starter/Pro = max 1, Business = multiple.
+ */
+export async function createWhatsAppInstance(
+  userId: string,
+  name: string
+): Promise<{ success: boolean; instanceId?: string; error?: string }> {
+  const apiUrl = process.env.EVOLUTION_API_URL;
+  const apiKey = process.env.EVOLUTION_API_KEY;
+
+  if (!apiUrl || !apiKey) {
+    return { success: false, error: "Serviço WhatsApp não configurado no servidor." };
+  }
+
+  // 1. Check feature access
+  const hasFeature = await canAccessFeatureServer(userId, "connect_whatsapp");
+  if (!hasFeature) {
+    return { success: false, error: "Seu plano não permite conectar WhatsApp." };
+  }
+
+  const isBusiness = await canAccessFeatureServer(userId, "multiple_whatsapps");
+
+  // 2. Check current instance count
+  const { data: existing = [] } = await supabaseAdmin
+    .from("whatsapp_instances")
+    .select("id")
+    .eq("user_id", userId);
+
+  const existingList = existing || [];
+
+  if (!isBusiness && existingList.length >= 1) {
+    return { success: false, error: "Múltiplas conexões são exclusivas do plano Business. Faça o upgrade para adicionar mais instâncias." };
+  }
+
+  const cleanName = (name || "").trim() || "Nova Conexão";
+  const uniqueSuffix = Math.random().toString(36).slice(2, 7);
+  const instanceName = `recebify_${userId.replace(/-/g, "_")}_${uniqueSuffix}`;
+  const isDefault = existingList.length === 0;
+
+  // 3. Create Evolution API instance
+  try {
+    const createRes = await fetch(`${apiUrl}/instance/create`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": apiKey,
+      },
+      body: JSON.stringify({
+        instanceName,
+        integration: "WHATSAPP-BAILEYS",
+        qrcode: false,
+      }),
+    });
+
+    if (!createRes.ok) {
+      const txt = await createRes.text();
+      console.error("[WhatsApp Multi] Evolution create failed:", txt);
+    }
+  } catch (err) {
+    console.error("[WhatsApp Multi] Evolution API error:", err);
+  }
+
+  // 4. Insert row in DB (DB trigger trg_enforce_whatsapp_instances_plan protects here too)
+  const { data: newRow, error: dbErr } = await supabaseAdmin
+    .from("whatsapp_instances")
+    .insert({
+      user_id: userId,
+      instance_name: instanceName,
+      name: cleanName,
+      is_default: isDefault,
+      status: "disconnected",
+    })
+    .select("id")
+    .single();
+
+  if (dbErr) {
+    if (dbErr.message.includes("plan_gate")) {
+      return { success: false, error: "Múltiplas conexões de WhatsApp são exclusivas do plano Business." };
+    }
+    return { success: false, error: "Erro ao salvar nova instância: " + dbErr.message };
+  }
+
+  return { success: true, instanceId: newRow.id };
+}
+
+/**
+ * Renames a WhatsApp instance name.
+ */
+export async function renameWhatsAppInstance(
+  userId: string,
+  instanceId: string,
+  name: string
+): Promise<{ success: boolean; error?: string }> {
+  const cleanName = name.trim();
+  if (!cleanName) return { success: false, error: "Nome é obrigatório." };
+
+  const { error } = await supabaseAdmin
+    .from("whatsapp_instances")
+    .update({ name: cleanName, updated_at: new Date().toISOString() })
+    .eq("id", instanceId)
+    .eq("user_id", userId);
+
+  if (error) return { success: false, error: error.message };
+  return { success: true };
+}
+
+/**
+ * Sets a specific instance as the default connection.
+ */
+export async function setDefaultWhatsAppInstance(
+  userId: string,
+  instanceId: string
+): Promise<{ success: boolean; error?: string }> {
+  // Reset all to false
+  await supabaseAdmin
+    .from("whatsapp_instances")
+    .update({ is_default: false })
+    .eq("user_id", userId);
+
+  // Set chosen to true
+  const { error } = await supabaseAdmin
+    .from("whatsapp_instances")
+    .update({ is_default: true, updated_at: new Date().toISOString() })
+    .eq("id", instanceId)
+    .eq("user_id", userId);
+
+  if (error) return { success: false, error: error.message };
+  return { success: true };
+}
+
+/**
+ * Disconnects and deletes a specific instance.
+ */
+export async function deleteWhatsAppInstance(
+  userId: string,
+  instanceId: string
+): Promise<{ success: boolean; error?: string }> {
+  const apiUrl = process.env.EVOLUTION_API_URL;
+  const apiKey = process.env.EVOLUTION_API_KEY;
+
+  const { data: instance } = await supabaseAdmin
+    .from("whatsapp_instances")
+    .select("instance_name, is_default")
+    .eq("id", instanceId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (!instance) {
+    return { success: false, error: "Instância não encontrada." };
+  }
+
+  // Delete from Evolution API
+  if (apiUrl && apiKey) {
+    try {
+      await fetch(`${apiUrl}/instance/logout/${instance.instance_name}`, {
+        method: "DELETE",
+        headers: { "apikey": apiKey },
+      });
+      await fetch(`${apiUrl}/instance/delete/${instance.instance_name}`, {
+        method: "DELETE",
+        headers: { "apikey": apiKey },
+      });
+    } catch (e) {
+      // Ignore Evolution network error on delete
+    }
+  }
+
+  // Delete DB row
+  const { error } = await supabaseAdmin
+    .from("whatsapp_instances")
+    .delete()
+    .eq("id", instanceId)
+    .eq("user_id", userId);
+
+  if (error) return { success: false, error: error.message };
+
+  // If deleted instance was default, set another instance as default
+  if (instance.is_default) {
+    const { data: remaining } = await supabaseAdmin
+      .from("whatsapp_instances")
+      .select("id")
+      .eq("user_id", userId)
+      .limit(1);
+
+    if (remaining && remaining.length > 0) {
+      await supabaseAdmin
+        .from("whatsapp_instances")
+        .update({ is_default: true })
+        .eq("id", remaining[0].id);
+    }
+  }
+
+  return { success: true };
+}
+
+/**
+ * Fetches status / QR Code for a specific instance by instanceId.
+ */
+export async function getWhatsAppInstanceStatusForInstance(
+  userId: string,
+  instanceId?: string,
+  preventQr: boolean = false
+): Promise<{ status: "connected" | "disconnected" | "connecting"; qrcode?: string; instanceId?: string; error?: string }> {
+  const apiUrl = process.env.EVOLUTION_API_URL;
+  const apiKey = process.env.EVOLUTION_API_KEY;
+
+  if (!apiUrl || !apiKey) {
+    return { status: "disconnected", error: "WhatsApp API não configurada no servidor." };
+  }
+
+  // Verify feature access
+  const hasFeature = await canAccessFeatureServer(userId, "connect_whatsapp");
+  if (!hasFeature) {
+    return { status: "disconnected", error: "Seu plano não permite conectar WhatsApp." };
+  }
+
+  // Find target instance
+  let targetInstance: any = null;
+  if (instanceId) {
+    const { data } = await supabaseAdmin
+      .from("whatsapp_instances")
+      .select("*")
+      .eq("id", instanceId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    targetInstance = data;
+  }
+
+  if (!targetInstance) {
+    // Lookup default or legacy instance
+    const { data: defaultInst } = await supabaseAdmin
+      .from("whatsapp_instances")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("is_default", true)
+      .maybeSingle();
+
+    if (defaultInst) {
+      targetInstance = defaultInst;
+    } else {
+      // Fallback: list first or create legacy default
+      const list = await listWhatsAppInstances(userId);
+      if (list.length > 0) {
+        targetInstance = {
+          id: list[0].id,
+          instance_name: list[0].instanceName,
+          status: list[0].status,
+        };
+      }
+    }
+  }
+
+  if (!targetInstance) {
+    return { status: "disconnected", error: "Nenhuma instância encontrada." };
+  }
+
+  const instanceName = targetInstance.instance_name;
+
+  try {
+    const stateRes = await fetch(`${apiUrl}/instance/connectionState/${instanceName}`, {
+      method: "GET",
+      headers: { "apikey": apiKey },
+    });
+
+    if (stateRes.status === 404) {
+      // Create on Evolution API
+      await fetch(`${apiUrl}/instance/create`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "apikey": apiKey },
+        body: JSON.stringify({ instanceName, integration: "WHATSAPP-BAILEYS", qrcode: false }),
+      });
+    } else if (stateRes.ok) {
+      const stateData = await stateRes.json().catch(() => null);
+      const state = stateData?.instance?.state || stateData?.state;
+
+      if (state === "open" || state === "CONNECTED") {
+        await supabaseAdmin
+          .from("whatsapp_instances")
+          .update({ status: "connected", connected_at: new Date().toISOString() })
+          .eq("id", targetInstance.id);
+        return { status: "connected", instanceId: targetInstance.id };
+      }
+    }
+
+    if (preventQr) {
+      return { status: targetInstance.status || "disconnected", instanceId: targetInstance.id };
+    }
+
+    // Connect & get fresh QR
+    const connectRes = await fetch(`${apiUrl}/instance/connect/${instanceName}`, {
+      method: "GET",
+      headers: { "apikey": apiKey },
+    });
+
+    if (!connectRes.ok) {
+      return { status: "disconnected", instanceId: targetInstance.id };
+    }
+
+    const connectData = await connectRes.json();
+    let qrCodeBase64 = "";
+    if (typeof connectData === "string" && connectData.startsWith("data:image")) {
+      qrCodeBase64 = connectData;
+    } else if (connectData?.base64) {
+      qrCodeBase64 = connectData.base64;
+    } else if (connectData?.code) {
+      qrCodeBase64 = connectData.code;
+    }
+
+    return { status: "disconnected", qrcode: qrCodeBase64, instanceId: targetInstance.id };
+  } catch (err: any) {
+    return { status: "disconnected", error: err.message, instanceId: targetInstance.id };
+  }
+}
+

@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CheckCircle2, MessageCircle, CreditCard, QrCode, Users, Lock, Trash2, Palette, Loader2, Receipt } from "lucide-react";
 import { WhatsAppConnectionPanel } from "@/components/dashboard/WhatsAppConnectionPanel";
+import { MultiWhatsAppManager } from "@/components/dashboard/MultiWhatsAppManager";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -557,35 +558,14 @@ function ConfigPage() {
 
         {/* Tab 3: WhatsApp API */}
         <div className={`tab-pane ${activeTab === "whatsapp" ? "active" : ""}`} style={{ flexGrow: 1, paddingLeft: 24, display: activeTab === "whatsapp" ? "block" : "none" }}>
-          <div style={{ maxWidth: 650, width: "100%" }}>
-            <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>WhatsApp API</h3>
-            <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 24 }}>Conecte e gerencie a conexão do seu WhatsApp comercial para o disparo de mensagens.</p>
+          <div style={{ maxWidth: 750, width: "100%" }}>
+            <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>WhatsApp API & Conexões</h3>
+            <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 24 }}>Conecte e gerencie as contas de WhatsApp da sua empresa para o disparo automático de cobranças.</p>
 
-            <div style={{ background: "var(--bg-color)", border: "1px solid var(--panel-border)", borderRadius: "var(--radius-md)", padding: 20, marginBottom: 24 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <strong style={{ fontSize: "0.85rem", color: "var(--fg-color)" }}>Status da Conexão</strong>
-                {profile?.whatsapp_connected ? (
-                  <span className="badge badge-success"><span className="badge-dot" />Conectado</span>
-                ) : (
-                  <span className="badge badge-danger"><span className="badge-dot" />Desconectado</span>
-                )}
-              </div>
-              <p style={{ fontSize: "0.8rem", color: "var(--fg-muted)", margin: 0 }}>
-                {profile?.whatsapp_connected 
-                  ? "Seu número está pareado e pronto para enviar mensagens de cobrança Pix automáticas." 
-                  : "A API do WhatsApp está desconectada. Você precisa parear seu celular para iniciar disparos automáticos."}
-              </p>
-              
-              <div style={{ marginTop: 16 }}>
-                <WhatsAppConnectionPanel
-                  profile={profile}
-                  onRefreshProfile={refreshProfile}
-                  onStatusChange={(connected) => {
-                    if (connected) refreshProfile();
-                  }}
-                />
-              </div>
-            </div>
+            <MultiWhatsAppManager
+              profile={profile}
+              onRefreshProfile={refreshProfile}
+            />
 
             <hr style={{ border: "none", borderTop: "1px solid var(--panel-border)", margin: "24px 0" }} />
 
