@@ -117,7 +117,7 @@ function ClientesPage() {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return (data as any) ?? [];
+      return (data as unknown as ChargeWithClient[]) || [];
     },
     enabled: !!userId,
     staleTime: 1000 * 60 * 5,
