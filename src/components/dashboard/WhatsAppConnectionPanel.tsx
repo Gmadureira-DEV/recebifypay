@@ -284,10 +284,10 @@ export function WhatsAppConnectionPanel({
                 setIsPairingMode(true);
                 setPairingPhone(profile?.phone || "");
               }}
-              className="gradient-primary text-white font-bold h-11 flex items-center justify-center gap-2 cursor-pointer shadow-soft text-xs"
+              className="w-full h-11 px-4 bg-primary hover:bg-primary-hover text-white font-semibold flex items-center justify-center gap-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 text-sm cursor-pointer"
             >
-              <MessageCircle className="h-4 w-4" />
-              Conectar com Número (Pairing Code)
+              <MessageCircle className="h-4 w-4 shrink-0" />
+              <span>Conectar com Número (Pairing Code)</span>
             </Button>
             <Button
               variant="outline"
@@ -295,10 +295,10 @@ export function WhatsAppConnectionPanel({
                 setShowQrFirst(true);
                 setWhatsappError(null);
               }}
-              className="border-border hover:bg-secondary/40 font-medium h-11 flex items-center justify-center gap-2 cursor-pointer text-xs"
+              className="w-full h-11 px-4 border border-border bg-white hover:bg-slate-50 text-slate-800 font-semibold flex items-center justify-center gap-2 rounded-lg transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 text-sm cursor-pointer"
             >
-              <QrCode className="h-4 w-4" />
-              Conectar com QR Code
+              <QrCode className="h-4 w-4 shrink-0" />
+              <span>Conectar com QR Code</span>
             </Button>
           </div>
         </div>
@@ -307,7 +307,7 @@ export function WhatsAppConnectionPanel({
           {!pairingCode ? (
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="wp-pairing-phone">
+                <Label htmlFor="wp-pairing-phone" className="text-xs font-semibold text-foreground">
                   Número do WhatsApp (com DDD)
                 </Label>
                 <Input
@@ -316,20 +316,21 @@ export function WhatsAppConnectionPanel({
                   value={pairingPhone}
                   onChange={(e) => setPairingPhone(e.target.value)}
                   disabled={requestingPairing}
+                  className="h-10 text-sm focus-visible:ring-2 focus-visible:ring-primary"
                 />
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground font-medium">
                   Digite o número com DDD. Apenas números brasileiros são
                   suportados.
                 </p>
               </div>
               <div className="flex gap-2 pt-2">
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => {
                     setIsPairingMode(false);
                     setWhatsappError(null);
                   }}
-                  className="flex-1 text-xs border border-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  className="flex-1 h-10 text-xs font-semibold border-border hover:bg-slate-100"
                   disabled={requestingPairing}
                 >
                   Voltar
@@ -337,12 +338,12 @@ export function WhatsAppConnectionPanel({
                 <Button
                   onClick={handleGeneratePairingCode}
                   disabled={requestingPairing || !pairingPhone.trim()}
-                  className="gradient-primary text-white font-bold flex-1 shadow-soft text-xs"
+                  className="flex-1 h-10 bg-primary hover:bg-primary-hover text-white font-semibold text-xs shadow-sm hover:shadow-glow focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   {requestingPairing ? (
                     <div className="flex items-center gap-1.5 justify-center">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Gerando...
+                      <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                      <span>Gerando...</span>
                     </div>
                   ) : (
                     "Gerar Código"
