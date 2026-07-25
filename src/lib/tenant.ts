@@ -62,10 +62,12 @@ export async function resolveEffectiveUserId(authUserId: string | undefined): Pr
 }
 
 export function useEffectiveUserId(authUserId: string | undefined): string | undefined {
-  const [userId, setUserId] = useState<string | undefined>(authUserId);
+  const [userId, setUserId] = useState<string | undefined>(() => getEffectiveUserId(authUserId));
 
   useEffect(() => {
     if (authUserId) {
+      const syncUid = getEffectiveUserId(authUserId);
+      setUserId(syncUid);
       resolveEffectiveUserId(authUserId).then((uid) => {
         setUserId(uid);
       });

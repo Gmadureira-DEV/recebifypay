@@ -721,18 +721,21 @@ function ClientesPage() {
       ];
     });
 
-    const csvContent = [headers, ...rows]
-      .map((row: any[]) => row.map((val: any) => `"${String(val).replace(/"/g, '""')}"`).join(","))
+    const csvContent = "sep=;\n" + [headers, ...rows]
+      .map((row: any[]) => row.map((val: any) => `"${String(val ?? "").replace(/"/g, '""')}"`).join(";"))
       .join("\n");
 
-    const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `recebifypay_cobrancas_${new Date().toISOString().split("T")[0]}.csv`);
+    link.href = url;
+    link.setAttribute("download", `recebifypay_clientes_cobrancas_${new Date().toISOString().split("T")[0]}.csv`);
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    setTimeout(() => {
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }, 100);
     toast.success("Cobranças exportadas com sucesso!");
   };
 

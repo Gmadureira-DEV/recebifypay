@@ -43,44 +43,22 @@ function PublicReceiptPage() {
         setLoading(false);
       }
     };
-    loadData();
   }, [receiptId]);
+
+  useEffect(() => {
+    if (!loading && receiptData && typeof window !== "undefined") {
+      const searchParams = new URLSearchParams(window.location.search);
+      if (searchParams.get("print") === "true") {
+        window.print();
+      }
+    }
+  }, [loading, receiptData]);
 
   const handlePrint = () => {
     if (typeof window !== "undefined") {
       window.print();
     }
   };
-
-  if (loading) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-zinc-50 dark:bg-zinc-950 p-4">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <span className="h-8 w-8 rounded-full border-4 border-primary border-t-transparent animate-spin" />
-          <p className="text-sm text-muted-foreground font-medium animate-pulse">Carregando comprovante de pagamento...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !receiptData) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-zinc-50 dark:bg-zinc-950 p-4">
-        <Card className="w-full max-w-md p-6 text-center border-destructive/20 shadow-elegant">
-          <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-destructive/10 text-destructive">
-            <AlertTriangle className="h-6 w-6" />
-          </div>
-          <h2 className="font-display text-lg font-bold text-foreground">Comprovante indisponível</h2>
-          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            {error || "Este link de recibo é inválido ou foi removido pelo emissor."}
-          </p>
-          <Button asChild className="mt-6 gradient-primary text-white font-bold w-full">
-            <Link to={user ? "/dashboard/recibos" : "/"}>Voltar ao início</Link>
-          </Button>
-        </Card>
-      </div>
-    );
-  }
 
   if (loading) {
     return (

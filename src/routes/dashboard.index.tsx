@@ -201,18 +201,32 @@ function DashboardHome() {
               )}
             </div>
 
-            {/* WhatsApp warning */}
-            <div style={{ background: "#fef2f2", border: "1px solid #fee2e2", borderRadius: "var(--radius-sm)", padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ position: "relative", display: "flex", height: 8, width: 8 }}>
-                  <span style={{ position: "relative", display: "inline-flex", borderRadius: 9999, height: 8, width: 8, backgroundColor: "#ef4444" }} />
-                </span>
-                <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#b91c1c" }}>Disparador WhatsApp Desconectado</span>
+            {/* WhatsApp status notice */}
+            {profile?.whatsapp_connected ? (
+              <div style={{ background: "#f0fdf4", border: "1px solid #dcfce7", borderRadius: "var(--radius-sm)", padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ position: "relative", display: "flex", height: 8, width: 8 }}>
+                    <span style={{ position: "relative", display: "inline-flex", borderRadius: 9999, height: 8, width: 8, backgroundColor: "#10b981" }} />
+                  </span>
+                  <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#15803d" }}>Disparador WhatsApp Conectado</span>
+                </div>
+                <Link to="/dashboard/configuracoes" style={{ fontSize: "0.75rem", color: "#15803d", fontWeight: 700, textDecoration: "underline" }}>
+                  Gerenciar conexão →
+                </Link>
               </div>
-              <Link to="/dashboard/configuracoes" style={{ fontSize: "0.75rem", color: "#b91c1c", fontWeight: 700, textDecoration: "underline" }}>
-                Reconectar dispositivo →
-              </Link>
-            </div>
+            ) : (
+              <div style={{ background: "#fef2f2", border: "1px solid #fee2e2", borderRadius: "var(--radius-sm)", padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ position: "relative", display: "flex", height: 8, width: 8 }}>
+                    <span style={{ position: "relative", display: "inline-flex", borderRadius: 9999, height: 8, width: 8, backgroundColor: "#ef4444" }} />
+                  </span>
+                  <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#b91c1c" }}>Disparador WhatsApp Desconectado</span>
+                </div>
+                <Link to="/dashboard/configuracoes" style={{ fontSize: "0.75rem", color: "#b91c1c", fontWeight: 700, textDecoration: "underline" }}>
+                  Reconectar dispositivo →
+                </Link>
+              </div>
+            )}
 
             {/* Activity list */}
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
