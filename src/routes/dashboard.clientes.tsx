@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffectiveUserId } from "@/lib/tenant";
@@ -8,7 +8,17 @@ import { useServerFn } from "@tanstack/react-start";
 import { sendWhatsAppServerFn } from "@/lib/whatsapp";
 import { canAccessFeatureClient } from "@/lib/gating";
 import { confirmPaymentServerFn, generateAndSendReceiptServerFn } from "@/lib/receipts";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  saveClientTagsServerFn,
+  listClientTagsServerFn,
+} from "@/lib/tags";
+import {
+  listRecurringServerFn,
+  upsertRecurringByClientServerFn,
+  deleteRecurringByClientServerFn,
+} from "@/lib/recurring";
+import { exportChargesServerFn } from "@/lib/company";
 
 
 export const Route = createFileRoute("/dashboard/clientes")({
@@ -43,6 +53,7 @@ type ChargeWithClient = {
 function ClientesPage() {
   const { user, profile } = useAuth();
   const userId = useEffectiveUserId(user?.id);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "pending" | "sent" | "paid" | "overdue" | "cancelled">("all");
   const [open, setOpen] = useState(false);
@@ -51,6 +62,12 @@ function ClientesPage() {
   const sendWhatsApp = useServerFn(sendWhatsAppServerFn);
   const confirmPayment = useServerFn(confirmPaymentServerFn);
   const generateAndSendReceipt = useServerFn(generateAndSendReceiptServerFn);
+  const saveClientTagsSrv = useServerFn(saveClientTagsServerFn);
+  const listClientTagsSrv = useServerFn(listClientTagsServerFn);
+  const listRecurringSrv = useServerFn(listRecurringServerFn);
+  const upsertRecurringSrv = useServerFn(upsertRecurringByClientServerFn);
+  const deleteRecurringSrv = useServerFn(deleteRecurringByClientServerFn);
+  const exportChargesSrv = useServerFn(exportChargesServerFn);
   const [billingClientId, setBillingClientId] = useState<string | null>(null);
   const [sendingReceiptId, setSendingReceiptId] = useState<string | null>(null);
   
@@ -123,64 +140,31 @@ function ClientesPage() {
     staleTime: 1000 * 60 * 5,
   });
 
-  const { data: clientTags = {}, isLoading: isLoadingTags, refetch: refetchTags } = useQuery({
+  // SECURITY: Fetch tags via server function — validates plan before returning data
+  const { data: clientTags = {}, refetch: refetchTags } = useQuery({
     queryKey: ["client-tags", userId],
     queryFn: async () => {
       if (!userId) return {};
-      const { data, error } = await supabase
-        .from("client_tags")
-        .select(`
-          client_id,
-          tags!inner (
-            name,
-            user_id
-          )
-        `)
-        .eq("tags.user_id", userId);
-
-      if (error) throw error;
-      
-      const tagMap: Record<string, string[]> = {};
-      if (data) {
-        data.forEach((item: any) => {
-          const cid = item.client_id;
-          const tagName = (item.tags as any)?.name;
-          if (cid && tagName) {
-            if (!tagMap[cid]) tagMap[cid] = [];
-            tagMap[cid].push(tagName);
-          }
-        });
+      try {
+        return await listClientTagsSrv({});
+      } catch {
+        return {};
       }
-      return tagMap;
     },
     enabled: !!userId,
     staleTime: 1000 * 60 * 5,
   });
 
-  const { data: recurringTemplates = {}, isLoading: isLoadingTemplates, refetch: refetchTemplates } = useQuery({
+  // SECURITY: Fetch recurring templates via server function — validates plan before returning data
+  const { data: recurringTemplates = {}, refetch: refetchTemplates } = useQuery({
     queryKey: ["recurring-templates", userId],
     queryFn: async () => {
       if (!userId) return {};
-      const { data, error } = await supabase
-        .from("recurring_templates")
-        .select("client_id, amount, due_day, status")
-        .eq("user_id", userId);
-
-      if (error) throw error;
-
-      const recurMap: Record<string, { amount: number; due_day: number; status: string }> = {};
-      if (data) {
-        data.forEach((item: any) => {
-          if (item.client_id) {
-            recurMap[item.client_id] = {
-              amount: item.amount,
-              due_day: item.due_day,
-              status: item.status
-            };
-          }
-        });
+      try {
+        return await listRecurringSrv({});
+      } catch {
+        return {};
       }
-      return recurMap;
     },
     enabled: !!userId,
     staleTime: 1000 * 60 * 5,
@@ -198,7 +182,7 @@ function ClientesPage() {
     });
   }, [rawCharges]);
 
-  const loading = isLoadingCharges || isLoadingTags || isLoadingTemplates;
+  const loading = isLoadingCharges;
 
   const load = async () => {
     await Promise.all([
@@ -217,51 +201,10 @@ function ClientesPage() {
     });
   }, [charges, search, filter]);
 
+  // SECURITY: saveClientTags now routes through a server function that validates plan
   const saveClientTags = async (clientId: string, tagsString: string) => {
     if (!userId) return;
-    // Delete existing client tags link
-    await supabase
-      .from("client_tags")
-      .delete()
-      .eq("client_id", clientId);
-
-    const tagNames = tagsString
-      .split(",")
-      .map((t) => t.trim())
-      .filter((t) => t.length > 0);
-
-    if (tagNames.length === 0) return;
-
-    for (const name of tagNames) {
-      // Find or insert tag
-      const { data: existingTag } = await supabase
-        .from("tags")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("name", name)
-        .maybeSingle();
-
-      let tagId;
-      if (existingTag) {
-        tagId = existingTag.id;
-      } else {
-        const { data: newTag, error: insertErr } = await supabase
-          .from("tags")
-          .insert({ user_id: userId, name })
-          .select("id")
-          .single();
-        if (!insertErr && newTag) {
-          tagId = newTag.id;
-        }
-      }
-
-      // Link client to tag
-      if (tagId) {
-        await supabase
-          .from("client_tags")
-          .insert({ client_id: clientId, tag_id: tagId });
-      }
-    }
+    await saveClientTagsSrv({ data: { clientId, tagsString } });
   };
 
   const addClient = async () => {
@@ -345,22 +288,20 @@ function ClientesPage() {
         );
       }
 
-      // 3. Save tags (Pro)
+      // 3. Save tags (Pro) — via server function with plan validation
       if (hasTagsAccess && form.tags.trim()) {
         await saveClientTags(clientId, form.tags);
       }
 
-      // 4. Save recurring template (Business)
+      // 4. Save recurring template (Business) — via server function with plan validation
       if (hasRecurringAccess && form.isRecurring) {
-        await supabase
-          .from("recurring_templates")
-          .insert({
-            user_id: userId,
-            client_id: clientId,
+        await upsertRecurringSrv({
+          data: {
+            clientId,
             amount: Number(form.amount),
-            due_day: Number(form.due_day_recurring || 10),
-            status: "active"
-          });
+            dueDay: Number(form.due_day_recurring || 10),
+          },
+        });
       }
 
       // 5. Track client added and invoice created
@@ -468,45 +409,23 @@ function ClientesPage() {
 
         if (clientErr) throw clientErr;
 
-        // Save tags (Pro)
+        // Save tags (Pro) — via server function with plan validation
         if (hasTagsAccess) {
           await saveClientTags(clientId, editForm.tags);
         }
 
-        // Save recurring templates (Business)
+        // Save recurring templates (Business) — via server functions with plan validation
         if (hasRecurringAccess) {
           if (editForm.isRecurring) {
-            const { data: existingRecur } = await supabase
-              .from("recurring_templates")
-              .select("id")
-              .eq("client_id", clientId)
-              .maybeSingle();
-
-            if (existingRecur) {
-              await supabase
-                .from("recurring_templates")
-                .update({
-                  amount: Number(editForm.amount),
-                  due_day: Number(editForm.due_day_recurring || 10),
-                  status: "active"
-                })
-                .eq("id", existingRecur.id);
-            } else {
-              await supabase
-                .from("recurring_templates")
-                .insert({
-                  user_id: userId,
-                  client_id: clientId,
-                  amount: Number(editForm.amount),
-                  due_day: Number(editForm.due_day_recurring || 10),
-                  status: "active"
-                });
-            }
+            await upsertRecurringSrv({
+              data: {
+                clientId,
+                amount: Number(editForm.amount),
+                dueDay: Number(editForm.due_day_recurring || 10),
+              },
+            });
           } else {
-            await supabase
-              .from("recurring_templates")
-              .delete()
-              .eq("client_id", clientId);
+            await deleteRecurringSrv({ data: { clientId } });
           }
         }
       }
@@ -694,49 +613,45 @@ function ClientesPage() {
     }
   };
 
-  const handleExportCSV = () => {
-    if (!hasExportAccess) {
-      toast.error("A exportação de dados (Excel/CSV) é exclusiva para os planos PRO e Business.");
-      return;
-    }
-
-    if (charges.length === 0) {
-      toast.error("Nenhuma cobrança para exportar.");
-      return;
-    }
-
-    const headers = ["Cliente", "Telefone", "E-mail", "Valor", "Status", "Vencimento", "Recorrente", "Tags"];
-    const rows = charges.map((c: any) => {
-      const isRecur = recurringTemplates[c.client_id || ""] ? "Sim" : "Não";
-      const tags = clientTags[c.client_id || ""]?.join("; ") || "";
-      return [
+  // SECURITY FIX: Export now routes through server function that validates plan before returning data
+  // This eliminates the Critical #1 vulnerability where data in React state could be exported
+  // by a Starter user via DevTools console.
+  const handleExportCSV = async () => {
+    toast.loading("Exportando dados...", { id: "export-csv" });
+    try {
+      const data = await exportChargesSrv({});
+      if (!data || data.length === 0) {
+        toast.error("Nenhuma cobrança para exportar.", { id: "export-csv" });
+        return;
+      }
+      const headers = ["Cliente", "Telefone", "E-mail", "Valor", "Status", "Vencimento", "Pago em"];
+      const rows = data.map((c: any) => [
         c.users_clients?.name ?? "",
         c.users_clients?.phone ?? "",
         c.users_clients?.email ?? "",
         c.amount,
         c.status,
         c.due_date ?? "",
-        isRecur,
-        tags
-      ];
-    });
-
-    const csvContent = "sep=;\n" + [headers, ...rows]
-      .map((row: any[]) => row.map((val: any) => `"${String(val ?? "").replace(/"/g, '""')}"`).join(";"))
-      .join("\n");
-
-    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", `recebifypay_clientes_cobrancas_${new Date().toISOString().split("T")[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => {
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    }, 100);
-    toast.success("Cobranças exportadas com sucesso!");
+        c.paid_at ?? "",
+      ]);
+      const csvContent = "sep=;\n" + [headers, ...rows]
+        .map((row: any[]) => row.map((val: any) => `"${String(val ?? "").replace(/"/g, '""')}"`).join(";"))
+        .join("\n");
+      const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `recebifypay_clientes_cobrancas_${new Date().toISOString().split("T")[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => {
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }, 100);
+      toast.success("Cobranças exportadas com sucesso!", { id: "export-csv" });
+    } catch (err: any) {
+      toast.error(err.message || "Acesso negado: Exportação disponível para planos Pro e Business.", { id: "export-csv" });
+    }
   };
 
   const paidCount = charges.filter((c: any) => c.status === "paid").length;

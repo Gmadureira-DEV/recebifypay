@@ -410,11 +410,27 @@ export const getPublicReceiptServerFn = createServerFn({ method: "GET" })
 
 /**
  * Loads custom receipt settings for the authenticated user.
+ * SECURITY: Gated to Business plan — same check as SAVE.
  */
 export const getReceiptSettingsServerFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const userId = context.userId;
+
+    // Validate Business plan access (mirrors the SAVE validation)
+    const { canAccessFeatureServer } = await import("./gating.server");
+    const hasAccess = await canAccessFeatureServer(userId, "team_system"); // team_system = business plan
+
+    // Double-check profile plan directly
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("plan")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (!hasAccess && profile?.plan !== "business") {
+      throw new Error("Acesso negado: Personalização de recibos é exclusiva do plano Business.");
+    }
 
     const { data, error } = await supabaseAdmin
       .from("receipt_settings")

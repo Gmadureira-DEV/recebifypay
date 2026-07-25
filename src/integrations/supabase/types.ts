@@ -151,6 +151,7 @@ export interface Database {
           mercadopago_payment_id: string | null
           pix_copy_paste: string | null
           pix_qr_code: string | null
+          whatsapp_instance_id: string | null
           created_at: string
         }
         Insert: {
@@ -164,6 +165,7 @@ export interface Database {
           mercadopago_payment_id?: string | null
           pix_copy_paste?: string | null
           pix_qr_code?: string | null
+          whatsapp_instance_id?: string | null
           created_at?: string
         }
         Update: {
@@ -177,6 +179,7 @@ export interface Database {
           mercadopago_payment_id?: string | null
           pix_copy_paste?: string | null
           pix_qr_code?: string | null
+          whatsapp_instance_id?: string | null
           created_at?: string
         }
         Relationships: [
@@ -185,8 +188,56 @@ export interface Database {
             columns: ["client_id"]
             referencedRelation: "users_clients"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "charges_whatsapp_instance_id_fkey"
+            columns: ["whatsapp_instance_id"]
+            referencedRelation: "whatsapp_instances"
+            referencedColumns: ["id"]
           }
         ]
+      }
+      whatsapp_instances: {
+        Row: {
+          id: string
+          user_id: string
+          instance_name: string
+          name: string
+          phone_number: string | null
+          status: string
+          is_default: boolean
+          token: string | null
+          connected_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          instance_name: string
+          name?: string
+          phone_number?: string | null
+          status?: string
+          is_default?: boolean
+          token?: string | null
+          connected_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          instance_name?: string
+          name?: string
+          phone_number?: string | null
+          status?: string
+          is_default?: boolean
+          token?: string | null
+          connected_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       receipts: {
         Row: {
