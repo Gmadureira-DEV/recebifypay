@@ -23,7 +23,8 @@ import {
   addTeamMemberServerFn,
   removeTeamMemberServerFn,
   getCustomPaymentPageServerFn,
-  saveCustomPaymentPageServerFn
+  saveCustomPaymentPageServerFn,
+  saveMessageTemplateServerFn,
 } from "@/lib/company";
 import { getReceiptSettingsServerFn, saveReceiptSettingsServerFn } from "@/lib/receipts";
 import { canAccessFeatureClient } from "@/lib/gating";
@@ -69,6 +70,15 @@ function ConfigPage() {
   // Company settings states
   const getCompanySettings = useServerFn(getCompanySettingsServerFn);
   const saveCompanySettings = useServerFn(saveCompanySettingsServerFn);
+  const getTeamMembers = useServerFn(getTeamMembersServerFn);
+  const addTeamMember = useServerFn(addTeamMemberServerFn);
+  const removeTeamMember = useServerFn(removeTeamMemberServerFn);
+  const getCustomPaymentPage = useServerFn(getCustomPaymentPageServerFn);
+  const saveCustomPaymentPage = useServerFn(saveCustomPaymentPageServerFn);
+  const getReceiptSettings = useServerFn(getReceiptSettingsServerFn);
+  const saveReceiptSettings = useServerFn(saveReceiptSettingsServerFn);
+  const saveMessageTemplate = useServerFn(saveMessageTemplateServerFn);
+
   const [companyName, setCompanyName] = useState("");
   const [pixReceiverName, setPixReceiverName] = useState("");
   const [pixKeyType, setPixKeyType] = useState("cpf");
@@ -76,12 +86,10 @@ function ConfigPage() {
   const [savingCompany, setSavingCompany] = useState(false);
 
   // Gating & Business features check
+  const isPro = canAccessFeatureClient(profile, "custom_templates");
   const isBusiness = canAccessFeatureClient(profile, "team_system");
 
   // Team management states
-  const getTeamMembers = useServerFn(getTeamMembersServerFn);
-  const addTeamMember = useServerFn(addTeamMemberServerFn);
-  const removeTeamMember = useServerFn(removeTeamMemberServerFn);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"admin" | "staff">("staff");
@@ -89,9 +97,6 @@ function ConfigPage() {
   const [inviting, setInviting] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
 
-  // Custom Payment Page settings states
-  const getCustomPaymentPage = useServerFn(getCustomPaymentPageServerFn);
-  const saveCustomPaymentPage = useServerFn(saveCustomPaymentPageServerFn);
   const [customCompanyName, setCustomCompanyName] = useState("");
   const [customLogoUrl, setCustomLogoUrl] = useState("");
   const [customThemeColor, setCustomThemeColor] = useState("#000000");
@@ -99,8 +104,6 @@ function ConfigPage() {
   const [savingCustomPaymentPage, setSavingCustomPaymentPage] = useState(false);
 
   // Custom Receipt settings states
-  const getReceiptSettings = useServerFn(getReceiptSettingsServerFn);
-  const saveReceiptSettings = useServerFn(saveReceiptSettingsServerFn);
   const [receiptCompanyName, setReceiptCompanyName] = useState("");
   const [receiptTradeName, setReceiptTradeName] = useState("");
   const [receiptLogoUrl, setReceiptLogoUrl] = useState("");
@@ -230,6 +233,8 @@ function ConfigPage() {
   const save = async () => {
     if (!userId) return;
     setSaving(true);
+    // Save basic profile fields (display_name, email, business_name, phone, pix_key)
+    // These are not plan-gated — all users can update their own profile fields
     const { error } = await supabase
       .from("profiles")
       .update({
@@ -240,7 +245,8 @@ function ConfigPage() {
         phone: phone.trim() || null,
         pix_key_value: pixKey.trim() || null,
         pix_key: pixKey.trim() || null,
-        default_message_template: defaultMessageTemplate.trim() || null,
+        // NOTE: default_message_template is intentionally NOT saved here.
+        // It is saved separately via saveMessageTemplateServerFn which validates the plan.
       })
       .eq("user_id", userId);
     setSaving(false);
@@ -250,6 +256,21 @@ function ConfigPage() {
     }
     await refreshProfile();
     toast.success("Perfil atualizado.");
+  };
+
+  const saveTemplate = async () => {
+    if (!userId) return;
+    setSaving(true);
+    try {
+      // SECURITY: Template saved via server function that validates custom_templates plan
+      await saveMessageTemplate({ data: { template: defaultMessageTemplate } });
+      await refreshProfile();
+      toast.success("Template de mensagem salvo com sucesso!");
+    } catch (err: any) {
+      toast.error(err.message || "Erro ao salvar template. Verifique seu plano.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSaveCompanySettings = async () => {
@@ -568,27 +589,46 @@ function ConfigPage() {
 
             <hr style={{ border: "none", borderTop: "1px solid var(--panel-border)", margin: "24px 0" }} />
 
-            <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>Mensagem de Cobrança (WhatsApp)</h3>
-            <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 20 }}>
-              Defina o modelo de texto enviado no WhatsApp. Use variáveis como {"{{nome_cliente}}"}, {"{{company_name}}"}, {"{{valor}}"}, {"{{vencimento}}"}, {"{{pix_key}}"} e {"{{pix_receiver_name}}"}.
-            </p>
-            
-            <div className="form-group" style={{ marginBottom: 16 }}>
-              <label className="form-label" htmlFor="msg-template">Template da Mensagem</label>
-              <textarea
-                id="msg-template"
-                rows={5}
-                className="form-input"
-                style={{ fontFamily: "inherit", resize: "vertical" }}
-                value={defaultMessageTemplate}
-                onChange={(e) => setDefaultMessageTemplate(e.target.value)}
-                placeholder={`Olá {{nome_cliente}}.\n\nAqui é {{company_name}}.\n\nIdentificamos uma cobrança pendente no valor de R$ {{valor}} com vencimento em {{vencimento}}.\n\nChave Pix: {{pix_key}}\nFavorecido: {{pix_receiver_name}}\n\nCaso já tenha efetuado o pagamento, desconsidere esta mensagem.\n\nAtenciosamente,\n{{company_name}}`}
-              />
+            <div style={{ position: "relative" }}>
+              {!isPro && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/60 backdrop-blur-xs p-6 text-center" style={{ zIndex: 20 }}>
+                  <div className="rounded-full bg-primary/10 p-3 text-primary mb-3">
+                    <Lock className="h-6 w-6" />
+                  </div>
+                  <h3 className="font-display text-base font-semibold">Template Personalizado Bloqueado</h3>
+                  <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
+                    Templates de mensagem customizados são exclusivos dos planos Pro e Business.
+                  </p>
+                  <button onClick={() => navigate({ to: "/planos" })} className="btn btn-primary font-semibold shadow-soft">
+                    Fazer Upgrade para Pro
+                  </button>
+                </div>
+              )}
+
+              <h3 style={{ fontSize: "1.15rem", fontWeight: 700, marginBottom: 8 }}>Mensagem de Cobrança (WhatsApp)</h3>
+              <p style={{ fontSize: "0.82rem", color: "var(--fg-muted)", marginBottom: 20 }}>
+                Defina o modelo de texto enviado no WhatsApp. Use variáveis como {"{{nome_cliente}}"}, {"{{company_name}}"}, {"{{valor}}"}, {"{{vencimento}}"}, {"{{pix_key}}"} e {"{{pix_receiver_name}}"}.
+              </p>
+              
+              <div style={{ opacity: isPro ? 1 : 0.25, pointerEvents: isPro ? "auto" : "none" }}>
+                <div className="form-group" style={{ marginBottom: 16 }}>
+                  <label className="form-label" htmlFor="msg-template">Template da Mensagem</label>
+                  <textarea
+                    id="msg-template"
+                    rows={5}
+                    className="form-input"
+                    style={{ fontFamily: "inherit", resize: "vertical" }}
+                    value={defaultMessageTemplate}
+                    onChange={(e) => setDefaultMessageTemplate(e.target.value)}
+                    placeholder={`Olá {{nome_cliente}}.\n\nAqui é {{company_name}}.\n\nIdentificamos uma cobrança pendente no valor de R$ {{valor}} com vencimento em {{vencimento}}.\n\nChave Pix: {{pix_key}}\nFavorecido: {{pix_receiver_name}}\n\nCaso já tenha efetuado o pagamento, desconsidere esta mensagem.\n\nAtenciosamente,\n{{company_name}}`}
+                  />
+                </div>
+                
+                <button onClick={saveTemplate} disabled={saving} className="btn btn-primary btn-sm" style={{ fontWeight: 700 }}>
+                  {saving ? "Salvando..." : "Salvar Template de Mensagem"}
+                </button>
+              </div>
             </div>
-            
-            <button onClick={save} disabled={saving} className="btn btn-primary btn-sm" style={{ fontWeight: 700 }}>
-              {saving ? "Salvando..." : "Salvar Template de Mensagem"}
-            </button>
           </div>
         </div>
 

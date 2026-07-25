@@ -277,3 +277,102 @@ export const saveCustomPaymentPageServerFn = createServerFn({ method: "POST" })
 
     return { success: true };
   });
+
+// --- MESSAGE TEMPLATE (Pro+) ---
+
+/**
+ * Saves the WhatsApp default message template.
+ * Gated behind the custom_templates feature (Pro and Business plans).
+ * Replaces the direct Supabase client update in dashboard.configuracoes.tsx.
+ */
+export const saveMessageTemplateServerFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({
+      template: z.string().max(2000, "Template muito longo (máx. 2000 caracteres)"),
+    }).parse(data)
+  )
+  .handler(async ({ context, data }) => {
+    const userId = context.userId;
+
+    // Validate plan: custom_templates is a Pro feature
+    const hasAccess = await canAccessFeatureServer(userId, "custom_templates");
+    if (!hasAccess) {
+      throw new Error("Templates de mensagem personalizados são exclusivos dos planos Pro e Business.");
+    }
+
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ default_message_template: data.template.trim() || null })
+      .eq("user_id", userId);
+
+    if (error) {
+      console.error("[Save Message Template] DB Error:", error);
+      throw new Error("Erro ao salvar template de mensagem.");
+    }
+
+    return { success: true };
+  });
+
+/**
+ * Clears the WhatsApp default message template (resets to default).
+ * Also gated behind custom_templates.
+ */
+export const clearMessageTemplateServerFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const userId = context.userId;
+
+    const hasAccess = await canAccessFeatureServer(userId, "custom_templates");
+    if (!hasAccess) {
+      throw new Error("Templates de mensagem personalizados são exclusivos dos planos Pro e Business.");
+    }
+
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ default_message_template: null })
+      .eq("user_id", userId);
+
+    if (error) throw new Error("Erro ao limpar template de mensagem.");
+    return { success: true };
+  });
+
+// --- EXPORT (Pro+) ---
+
+/**
+ * Server-side data export for charges — validates plan before returning data.
+ * Fixes Critical #1: CSV export was entirely client-side with no server validation.
+ */
+export const exportChargesServerFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const userId = context.userId;
+
+    // Validate plan: export_excel is a Pro feature
+    const hasAccess = await canAccessFeatureServer(userId, "export_excel");
+    if (!hasAccess) {
+      throw new Error("Exportação de dados é exclusiva dos planos Pro e Business.");
+    }
+
+    // Fetch charges with client data (server-side, using admin client)
+    const { data, error } = await supabaseAdmin
+      .from("charges")
+      .select(`
+        id,
+        amount,
+        status,
+        due_date,
+        paid_at,
+        created_at,
+        users_clients (
+          name,
+          phone,
+          email
+        )
+      `)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+
+    if (error) throw new Error("Erro ao buscar dados para exportação: " + error.message);
+    return data || [];
+  });

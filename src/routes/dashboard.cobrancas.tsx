@@ -9,6 +9,8 @@ import { sendWhatsAppServerFn } from "@/lib/whatsapp";
 import { canAccessFeatureClient } from "@/lib/gating";
 import { confirmPaymentServerFn } from "@/lib/receipts";
 import { useQuery } from "@tanstack/react-query";
+import { exportChargesServerFn } from "@/lib/company";
+import { upsertRecurringByClientServerFn } from "@/lib/recurring";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { 
   CheckCircle2, AlertTriangle, Search, Trash2, Edit, Copy, Send, Eye, RefreshCw, X, ArrowLeft 
@@ -62,6 +64,8 @@ function CobrancasPage() {
 
   const sendWhatsApp = useServerFn(sendWhatsAppServerFn);
   const confirmPayment = useServerFn(confirmPaymentServerFn);
+  const exportChargesSrv = useServerFn(exportChargesServerFn);
+  const upsertRecurringSrv = useServerFn(upsertRecurringByClientServerFn);
   
   // Modals state
   const [newChargeModalOpen, setNewChargeModalOpen] = useState(false);
@@ -250,17 +254,15 @@ function CobrancasPage() {
         );
       }
 
-      // 3. Save recurring template (Business Gated)
-      if (hasRecurringAccess && isRecurring) {
-        await supabase
-          .from("recurring_templates")
-          .insert({
-            user_id: userId,
-            client_id: clientId,
+      // 3. Save recurring template (Business Gated) — via server function with plan validation
+      if (hasRecurringAccess && isRecurring && clientId) {
+        await upsertRecurringSrv({
+          data: {
+            clientId,
             amount: Number(chargeAmount),
-            due_day: Number(dueDayRecurring || 10),
-            status: "active"
-          });
+            dueDay: Number(dueDayRecurring || 10),
+          },
+        });
       }
 
       // Facebook pixel tracking
@@ -441,32 +443,44 @@ function CobrancasPage() {
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <button 
             className="btn btn-secondary btn-sm" 
-            onClick={() => {
-              if (charges.length === 0) return toast.error("Nenhuma cobrança para exportar.");
-              const headers = ["ID", "Cliente", "Telefone", "Valor", "Vencimento", "Status"];
-              const rows = charges.map((c: any) => [
-                c.id,
-                c.users_clients?.name ?? "",
-                c.users_clients?.phone ?? "",
-                c.amount,
-                c.due_date ?? "",
-                c.status
-              ]);
-              const csvContent = "sep=;\n" + [headers, ...rows]
-                .map((row: any[]) => row.map((val: any) => `"${String(val ?? "").replace(/"/g, '""')}"`).join(";"))
-                .join("\n");
-              const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
-              const url = URL.createObjectURL(blob);
-              const link = document.createElement("a");
-              link.href = url;
-              link.setAttribute("download", `cobrancas_export_${new Date().toISOString().split("T")[0]}.csv`);
-              document.body.appendChild(link);
-              link.click();
-              setTimeout(() => {
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
-              }, 100);
-              toast.success("CSV exportado com sucesso!");
+            onClick={async () => {
+              // SECURITY FIX: Export now goes through server function that validates plan
+              toast.loading("Exportando dados...", { id: "export-csv" });
+              try {
+                const data = await exportChargesSrv({});
+                if (!data || data.length === 0) {
+                  toast.error("Nenhuma cobrança para exportar.", { id: "export-csv" });
+                  return;
+                }
+                const headers = ["ID", "Cliente", "Telefone", "E-mail", "Valor", "Vencimento", "Status", "Pago em"];
+                const rows = data.map((c: any) => [
+                  c.id,
+                  c.users_clients?.name ?? "",
+                  c.users_clients?.phone ?? "",
+                  c.users_clients?.email ?? "",
+                  c.amount,
+                  c.due_date ?? "",
+                  c.status,
+                  c.paid_at ?? "",
+                ]);
+                const csvContent = "sep=;\n" + [headers, ...rows]
+                  .map((row: any[]) => row.map((val: any) => `"${String(val ?? "").replace(/"/g, '""')}"`).join(";"))
+                  .join("\n");
+                const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.setAttribute("download", `cobrancas_export_${new Date().toISOString().split("T")[0]}.csv`);
+                document.body.appendChild(link);
+                link.click();
+                setTimeout(() => {
+                  document.body.removeChild(link);
+                  URL.revokeObjectURL(url);
+                }, 100);
+                toast.success("CSV exportado com sucesso!", { id: "export-csv" });
+              } catch (err: any) {
+                toast.error(err.message || "Acesso negado: Exportação disponível para planos Pro e Business.", { id: "export-csv" });
+              }
             }} 
             title="Exportar CSV" 
             style={{ padding: "8px 10px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
