@@ -122,12 +122,13 @@ function ConfigPage() {
   }, []);
 
   useEffect(() => {
-    setDisplayName(profile?.display_name ?? "");
-    setEmail(profile?.email ?? user?.email ?? "");
-    setBusinessName(profile?.company_name ?? profile?.business_name ?? "");
-    setPhone(profile?.phone ?? "");
-    setPixKey(profile?.pix_key ?? profile?.pix_key_value ?? "");
-    setDefaultMessageTemplate(profile?.default_message_template ?? "");
+    if (!profile) return;
+    setDisplayName((prev) => prev || profile.display_name || "");
+    setEmail((prev) => prev || profile.email || user?.email || "");
+    setBusinessName((prev) => prev || profile.company_name || profile.business_name || "");
+    setPhone((prev) => prev || profile.phone || "");
+    setPixKey((prev) => prev || profile.pix_key || profile.pix_key_value || "");
+    setDefaultMessageTemplate((prev) => prev || profile.default_message_template || "");
   }, [profile, user]);
 
   useEffect(() => {

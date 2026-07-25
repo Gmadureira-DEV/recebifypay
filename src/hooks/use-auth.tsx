@@ -131,7 +131,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    setProfile((updatedProfile as Profile) ?? null);
+    setProfile((prev) => {
+      if (updatedProfile) return updatedProfile as Profile;
+      return prev;
+    });
     return updatedProfile as Profile;
   }, []);
 
@@ -151,8 +154,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Track the user ID that was already loaded by getSession to avoid duplicate loadProfile calls
   const loadedUserIdRef = useRef<string | null>(null);
 
-
-
   useEffect(() => {
     let active = true;
     initialLoadDoneRef.current = false;
@@ -165,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(s?.user ?? null);
       if (s?.user && loadedUserIdRef.current !== s.user.id) {
         try {
-          await loadProfile(s.user.id);
+          const prof = await loadProfile(s.user.id);
           loadedUserIdRef.current = s.user.id;
         } catch (err) {
           console.error("Initial load profile error:", err);
@@ -181,8 +182,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, s) => {
       if (!active) return;
-
-      console.log(`[Auth] Event: ${event}, User: ${s?.user?.email}`);
 
       // Skip INITIAL_SESSION — getSession() already handles the initial load.
       if (event === "INITIAL_SESSION") {

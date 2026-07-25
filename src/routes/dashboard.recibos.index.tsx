@@ -43,7 +43,7 @@ function DashboardRecibosList() {
       const data = await listReceipts({ data: payload });
       return data || [];
     },
-    enabled: !!user?.id,
+    enabled: !!simulatedUserId,
     staleTime: 1000 * 60 * 5, // 5 minutes cache
   });
 
@@ -83,8 +83,16 @@ function DashboardRecibosList() {
     }
   };
 
-  const handleDownloadPlaceholder = () => {
-    toast.info("A geração direta de arquivos PDF estará disponível em breve. Utilize a opção de visualização e escolha 'Salvar como PDF' na tela de impressão.");
+  const handleDownloadReceipt = (receiptId: string) => {
+    if (typeof window !== "undefined") {
+      const w = window.open(`/recibo/${receiptId}?print=true`, "_blank");
+      if (w) {
+        w.focus();
+        toast.success("Comprovante aberto em nova aba. Utilize 'Salvar como PDF' para baixar.");
+      } else {
+        toast.error("Permita janelas pop-up no seu navegador para baixar o PDF do recibo.");
+      }
+    }
   };
 
   const formatCurrency = (val: number) => {
@@ -198,13 +206,15 @@ function DashboardRecibosList() {
                       >
                         Reenviar
                       </button>
-                      <button
-                        onClick={handleDownloadPlaceholder}
+                      <a
+                        href={`/recibo/${r.id}?print=true`}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="btn btn-secondary btn-xs"
                         style={{ padding: "6px 8px" }}
                       >
                         Baixar
-                      </button>
+                      </a>
                     </div>
                   </td>
                 </tr>
