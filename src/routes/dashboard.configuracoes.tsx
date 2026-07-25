@@ -27,6 +27,7 @@ import {
 } from "@/lib/company";
 import { getReceiptSettingsServerFn, saveReceiptSettingsServerFn } from "@/lib/receipts";
 import { canAccessFeatureClient } from "@/lib/gating";
+import { validatePixKey } from "@/lib/pix-validation";
 
 import { trackSettingsViewed } from "@/lib/pixel";
 
@@ -256,6 +257,11 @@ function ConfigPage() {
     if (!pixReceiverName.trim()) return toast.error("Favorecido é obrigatório.");
     if (!pixKeyType.trim()) return toast.error("Tipo da chave PIX é obrigatório.");
     if (!newPixKey.trim()) return toast.error("Chave PIX é obrigatória.");
+
+    const pixCheck = validatePixKey(pixKeyType, newPixKey);
+    if (!pixCheck.valid) {
+      return toast.error(pixCheck.message || "Chave Pix inválida. Verifique os dados digitados.");
+    }
 
     setSavingCompany(true);
     try {

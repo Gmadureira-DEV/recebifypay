@@ -21,6 +21,7 @@ function CadastroPage() {
   const { plano } = useSearch({ from: "/cadastro" });
   const selectedPlan: Plan = plano ?? "starter";
 
+  const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -43,12 +44,14 @@ function CadastroPage() {
     if (password !== confirm) return toast.error("As senhas não conferem.");
     setLoading(true);
 
+    const nameToSave = displayName.trim() || email.trim().split("@")[0];
+
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/login`,
-        data: { display_name: email.trim(), plan: selectedPlan },
+        data: { display_name: nameToSave, plan: selectedPlan },
       },
     });
 
@@ -61,7 +64,7 @@ function CadastroPage() {
       if (data.user) {
         await supabase
           .from("profiles")
-          .update({ plan: selectedPlan, display_name: email.trim() || null } as never)
+          .update({ plan: selectedPlan, display_name: nameToSave } as never)
           .eq("user_id", data.user.id);
       }
       const hashedEmail = await hashEmailClient(email);
@@ -115,6 +118,18 @@ function CadastroPage() {
           </p>
 
           <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="reg-name">Seu nome completo</label>
+              <input
+                type="text"
+                id="reg-name"
+                required
+                placeholder="Ex: Ana Silva"
+                className="form-input"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+            </div>
             <div className="form-group">
               <label className="form-label" htmlFor="reg-email">E-mail corporativo</label>
               <input

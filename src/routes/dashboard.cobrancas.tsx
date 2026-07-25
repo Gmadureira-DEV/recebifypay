@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -9,6 +9,7 @@ import { sendWhatsAppServerFn } from "@/lib/whatsapp";
 import { canAccessFeatureClient } from "@/lib/gating";
 import { confirmPaymentServerFn } from "@/lib/receipts";
 import { useQuery } from "@tanstack/react-query";
+import { formatDate, formatCurrency } from "@/lib/utils";
 import { 
   CheckCircle2, AlertTriangle, Search, Trash2, Edit, Copy, Send, Eye, RefreshCw, X, ArrowLeft 
 } from "lucide-react";
@@ -53,6 +54,7 @@ type UserClient = {
 function CobrancasPage() {
   const { user, profile } = useAuth();
   const userId = useEffectiveUserId(user?.id);
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "pending" | "sent" | "paid" | "overdue" | "cancelled">("all");
   const [open, setOpen] = useState(false);
@@ -386,26 +388,26 @@ function CobrancasPage() {
     toast.loading("Enviando cobrança por WhatsApp...", { id: "send-whatsapp" });
     try {
       const res = await sendWhatsApp({ data: { chargeId } }) as any;
-      if (!res.success) throw new Error(res.error || "Erro ao enviar cobrança.");
+      if (!res.success) {
+        if (res.error?.includes("não conectado")) {
+          toast.error("Seu WhatsApp ainda não está conectado. Acesse as Configurações para conectar seu dispositivo.", {
+            id: "send-whatsapp",
+            action: {
+              label: "Configurações",
+              onClick: () => navigate({ to: "/dashboard/configuracoes" }),
+            },
+            duration: 7000,
+          });
+          return;
+        }
+        throw new Error(res.error || "Erro ao enviar cobrança por WhatsApp.");
+      }
       toast.success("Cobrança enviada com sucesso!", { id: "send-whatsapp" });
       load();
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || "Erro ao enviar cobrança por WhatsApp.", { id: "send-whatsapp" });
     }
-  };
-
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
-  };
-
-  const formatDate = (val: string) => {
-    if (!val) return "—";
-    const parts = val.split("-");
-    if (parts.length === 3) {
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-    return new Date(val).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
   };
 
   const openEditModal = (charge: ChargeWithClient) => {

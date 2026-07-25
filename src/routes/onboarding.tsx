@@ -6,9 +6,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { WhatsAppConnectionPanel } from "@/components/dashboard/WhatsAppConnectionPanel";
 
+import { validatePixKey } from "@/lib/pix-validation";
+
 export const Route = createFileRoute("/onboarding")({
   component: OnboardingPage,
-  head: () => ({ meta: [{ title: "Configuração inicial — Recebify Pay" }] }),
+  head: () => ({ meta: [{ title: "Configuração Inicial — Recebify Pay" }] }),
 });
 
 const STEPS = ["Sobre seu negócio", "Sua chave Pix", "Conectar WhatsApp", "Tudo pronto!"];
@@ -24,6 +26,7 @@ function OnboardingPage() {
   const [clientsRange, setClientsRange] = useState("");
   const [pixType, setPixType] = useState("");
   const [pixValue, setPixValue] = useState("");
+  const [pixError, setPixError] = useState<string | null>(null);
 
   // WhatsApp connection status (managed by WhatsAppConnectionPanel)
   const [isConnected, setIsConnected] = useState(false);
@@ -121,16 +124,25 @@ function OnboardingPage() {
   };
 
   const next = async () => {
+    setPixError(null);
     if (step === 0) {
       if (!businessName || !businessType || !clientsRange) return toast.error("Preencha todos os campos.");
       if (!(await persist())) return;
     }
     if (step === 1) {
-      if (!pixType || !pixValue) return toast.error("Informe sua chave Pix.");
+      if (!pixType || !pixValue) {
+        setPixError("Informe o tipo e a chave Pix.");
+        return toast.error("Informe o tipo e a chave Pix.");
+      }
+      const valRes = validatePixKey(pixType, pixValue);
+      if (!valRes.valid) {
+        setPixError(valRes.message || "Chave Pix inválida.");
+        return toast.error(valRes.message || "Chave Pix inválida.");
+      }
       if (!(await persist())) return;
     }
     if (step === 2) {
-      if (!isConnected) return toast.error("Aguardando a conexão real com o WhatsApp.");
+      // Conectar WhatsApp é OPCIONAL — salva o progresso e avança
       if (!(await persist())) return;
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
@@ -271,7 +283,7 @@ function OnboardingPage() {
                     id="pix-type"
                     className="form-input"
                     value={pixType}
-                    onChange={(e) => setPixType(e.target.value)}
+                    onChange={(e) => { setPixType(e.target.value); setPixError(null); }}
                     style={{ backgroundColor: "white" }}
                     required
                   >
@@ -280,7 +292,7 @@ function OnboardingPage() {
                     <option value="cnpj">CNPJ</option>
                     <option value="email">E-mail</option>
                     <option value="telefone">Telefone</option>
-                    <option value="aleatoria">Chave aleatória</option>
+                    <option value="aleatoria">Chave aleatória (EVP)</option>
                   </select>
                 </div>
                 
@@ -289,13 +301,18 @@ function OnboardingPage() {
                   <input
                     type="text"
                     id="pix-val"
-                    className="form-input"
+                    className={`form-input ${pixError ? "border-red-500" : ""}`}
                     value={pixValue}
-                    onChange={(e) => setPixValue(e.target.value)}
+                    onChange={(e) => { setPixValue(e.target.value); setPixError(null); }}
                     placeholder="Sua chave Pix"
                     maxLength={140}
                     required
                   />
+                  {pixError && (
+                    <span style={{ fontSize: "0.78rem", color: "var(--danger-color, #ef4444)", marginTop: "4px", display: "block", fontWeight: 600 }}>
+                      {pixError}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -304,11 +321,11 @@ function OnboardingPage() {
           {/* Step 3: Connect WhatsApp */}
           {step === 2 && (
             <div className="onboarding-pane active">
-              <h3 style={{ fontSize: "1.35rem", marginBottom: "8px" }}>Conecte seu WhatsApp</h3>
+              <h3 style={{ fontSize: "1.35rem", marginBottom: "8px" }}>Conecte seu WhatsApp (Opcional)</h3>
               <p style={{ fontSize: "0.85rem", color: "var(--fg-muted)", marginBottom: "24px" }}>
                 {isConnected
                   ? "Seu WhatsApp foi pareado com sucesso!"
-                  : "Conecte seu WhatsApp comercial para enviar cobranças automáticas aos clientes."}
+                  : "Conecte seu WhatsApp comercial agora para automação de cobranças, ou conecte mais tarde nas configurações do site."}
               </p>
               
               <div style={{ margin: "24px 0" }}>
@@ -362,8 +379,8 @@ function OnboardingPage() {
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
                   <span style={{ color: "var(--fg-muted)" }}>WhatsApp:</span>
-                  <strong style={{ color: "var(--primary-dark)", display: "flex", alignItems: "center", gap: "4px" }}>
-                    ✓ Conectado
+                  <strong style={{ color: isConnected ? "var(--primary-dark)" : "var(--fg-muted)", display: "flex", alignItems: "center", gap: "4px" }}>
+                    {isConnected ? "✓ Conectado" : "Pendente (Conectar nas Configurações)"}
                   </strong>
                 </div>
               </div>
@@ -398,15 +415,26 @@ function OnboardingPage() {
             )}
 
             {step === 2 && (
-              <button
-                type="button"
-                onClick={next}
-                disabled={saving || !isConnected}
-                className="btn btn-primary"
-                style={{ marginLeft: "auto" }}
-              >
-                {saving ? "Salvando..." : <>Continuar <ArrowRight style={{ width: "16px", height: "16px" }} /></>}
-              </button>
+              <div style={{ display: "flex", gap: "8px", marginLeft: "auto" }}>
+                {!isConnected && (
+                  <button
+                    type="button"
+                    onClick={next}
+                    disabled={saving}
+                    className="btn btn-secondary"
+                  >
+                    Conectar depois nas Configurações
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={next}
+                  disabled={saving}
+                  className="btn btn-primary"
+                >
+                  {saving ? "Salvando..." : <>{isConnected ? "Continuar" : "Pular por enquanto"} <ArrowRight style={{ width: "16px", height: "16px" }} /></>}
+                </button>
+              </div>
             )}
 
             {step === 3 && (
