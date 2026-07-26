@@ -1026,6 +1026,7 @@ export async function createWhatsAppInstance(
         integration: "WHATSAPP-BAILEYS",
         qrcode: false,
       }),
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!createRes.ok) {
@@ -1033,7 +1034,7 @@ export async function createWhatsAppInstance(
       console.error("[WhatsApp Multi] Evolution create failed:", txt);
     }
   } catch (err) {
-    console.error("[WhatsApp Multi] Evolution API error:", err);
+    console.error("[WhatsApp Multi] Evolution API error or timeout:", err);
   }
 
   // 4. Insert row in DB (DB trigger trg_enforce_whatsapp_instances_plan protects here too)
@@ -1236,6 +1237,7 @@ export async function getWhatsAppInstanceStatusForInstance(
     const stateRes = await fetch(`${apiUrl}/instance/connectionState/${instanceName}`, {
       method: "GET",
       headers: { "apikey": apiKey },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (stateRes.status === 404) {
@@ -1244,6 +1246,7 @@ export async function getWhatsAppInstanceStatusForInstance(
         method: "POST",
         headers: { "Content-Type": "application/json", "apikey": apiKey },
         body: JSON.stringify({ instanceName, integration: "WHATSAPP-BAILEYS", qrcode: false }),
+        signal: AbortSignal.timeout(8000),
       });
     } else if (stateRes.ok) {
       const stateData = await stateRes.json().catch(() => null);
@@ -1266,6 +1269,7 @@ export async function getWhatsAppInstanceStatusForInstance(
     const connectRes = await fetch(`${apiUrl}/instance/connect/${instanceName}`, {
       method: "GET",
       headers: { "apikey": apiKey },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!connectRes.ok) {

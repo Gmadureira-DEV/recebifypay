@@ -647,163 +647,247 @@ function ConfigPage() {
         {/* Tab 4: Recibos PDF (Business Gated) */}
         <div className={`tab-pane flex-1 w-full ${activeTab === "recibos" ? "active" : ""} relative`}>
           {!isBusiness && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/70 backdrop-blur-xs p-6 text-center z-20 rounded-xl">
-              <div className="rounded-full bg-primary/10 p-3 text-primary mb-3">
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 backdrop-blur-xs p-6 text-center z-20 rounded-2xl">
+              <div className="rounded-full bg-primary/10 p-3.5 text-primary mb-3">
                 <Lock className="h-6 w-6" />
               </div>
-              <h3 className="font-display text-base font-semibold">Módulo de Recibos Bloqueado</h3>
+              <h3 className="font-display text-base font-bold text-foreground">Módulo de Recibos Bloqueado</h3>
               <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
-                Apenas clientes no plano Business podem personalizar logotipo, dados corporativos e modelos de recibos.
+                Apenas clientes no plano Business podem personalizar logotipo, dados corporativos e modelos de recibos em PDF.
               </p>
-              <button onClick={() => navigate({ to: "/planos" })} className="btn btn-primary font-semibold shadow-soft text-xs">
+              <button onClick={() => navigate({ to: "/planos" })} className="btn btn-primary font-bold shadow-soft text-xs px-5 py-2.5 rounded-xl">
                 Fazer Upgrade para Business
               </button>
             </div>
           )}
 
           <div style={{ opacity: isBusiness ? 1 : 0.25, pointerEvents: isBusiness ? "auto" : "none" }}>
-            <div className="pb-4 mb-6 border-b border-panel-border">
-              <h3 className="text-lg font-bold font-display text-foreground">Personalização de Recibos</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">Ajuste a identidade visual e dados cadastrais exibidos nos recibos e comprovantes em PDF.</p>
+            <div className="pb-4 mb-6 border-b border-panel-border flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-bold font-display text-foreground flex items-center gap-2">
+                  <Receipt className="w-5 h-5 text-primary" /> Personalização de Recibos em PDF
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Ajuste a identidade visual e dados cadastrais dos comprovantes gerados para seus clientes.</p>
+              </div>
+              {isBusiness && (
+                <Badge variant="outline" className="w-fit text-xs font-semibold text-primary border-primary/20 bg-primary/5 px-3 py-1">
+                  Plano Business Ativo
+                </Badge>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              {/* Form Settings */}
-              <div className="space-y-4">
-                <div className="form-group">
-                  <label className="form-label">Logotipo da Empresa</label>
-                  <input
-                    type="file"
-                    accept="image/png, image/jpeg, image/jpg, image/webp"
-                    onChange={handleLogoUpload}
-                    disabled={uploadingLogo}
-                    className="form-input text-xs py-1.5"
-                  />
-                  {receiptLogoUrl && (
-                    <span className="text-[11px] text-muted-foreground mt-1 block">
-                      Enviado: <a href={receiptLogoUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">ver imagem</a>
-                    </span>
-                  )}
-                </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Form Settings - Left Column (7/12) */}
+              <div className="lg:col-span-7 space-y-6">
+                
+                {/* Visual Identity & Colors Card */}
+                <div className="bg-card p-5 rounded-2xl border border-panel-border shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 border-b border-panel-border pb-3">
+                    <Palette className="w-4 h-4 text-primary" />
+                    <h4 className="font-bold text-sm text-foreground">Identidade Visual & Cores</h4>
+                  </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="receipt-name">Razão Social</label>
-                    <input type="text" id="receipt-name" className="form-input" value={receiptCompanyName} onChange={(e) => setReceiptCompanyName(e.target.value)} placeholder="Minha Empresa Ltda" />
+                  <div className="space-y-3">
+                    <Label className="text-xs font-semibold text-foreground">Logotipo da Empresa</Label>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <Input
+                        type="file"
+                        accept="image/png, image/jpeg, image/jpg, image/webp"
+                        onChange={handleLogoUpload}
+                        disabled={uploadingLogo}
+                        className="text-xs file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer"
+                      />
+                      {uploadingLogo && <span className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Enviando...</span>}
+                    </div>
+                    {receiptLogoUrl && (
+                      <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+                        <span>Logo atual:</span>
+                        <img src={receiptLogoUrl} alt="Logo Preview" className="h-6 max-w-[100px] object-contain border rounded px-1 py-0.5 bg-white" />
+                      </div>
+                    )}
                   </div>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="receipt-trade">Nome Fantasia (opcional)</label>
-                    <input type="text" id="receipt-trade" className="form-input" value={receiptTradeName} onChange={(e) => setReceiptTradeName(e.target.value)} placeholder="Nome Fantasia" />
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="receipt-cnpj">CNPJ (opcional)</label>
-                    <input type="text" id="receipt-cnpj" className="form-input" value={receiptCnpj} onChange={(e) => setReceiptCnpj(e.target.value)} placeholder="00.000.000/0001-00" />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="receipt-phone">Telefone</label>
-                    <input type="text" id="receipt-phone" className="form-input" value={receiptPhone} onChange={(e) => setReceiptPhone(e.target.value)} placeholder="(11) 99999-9999" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="receipt-email">E-mail</label>
-                    <input type="email" id="receipt-email" className="form-input" value={receiptEmail} onChange={(e) => setReceiptEmail(e.target.value)} placeholder="contato@empresa.com" />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="receipt-website">Site</label>
-                    <input type="text" id="receipt-website" className="form-input" value={receiptWebsite} onChange={(e) => setReceiptWebsite(e.target.value)} placeholder="www.empresa.com" />
-                  </div>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" htmlFor="receipt-addr">Endereço Completo</label>
-                  <input type="text" id="receipt-addr" className="form-input" value={receiptAddress} onChange={(e) => setReceiptAddress(e.target.value)} placeholder="Av. Paulista, 1000 - São Paulo/SP" />
-                </div>
-
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="form-group">
-                    <label className="form-label text-[11px]">Cor Principal</label>
-                    <div className="flex items-center gap-2">
-                      <input type="color" value={receiptPrimaryColor} onChange={(e) => setReceiptPrimaryColor(e.target.value)} className="w-8 h-8 rounded border-0 cursor-pointer p-0" />
-                      <input type="text" className="form-input font-mono text-[11px] p-1" value={receiptPrimaryColor} onChange={(e) => setReceiptPrimaryColor(e.target.value)} />
+                  {/* Colors Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">Cor Principal</Label>
+                      <div className="flex items-center gap-2">
+                        <input type="color" value={receiptPrimaryColor} onChange={(e) => setReceiptPrimaryColor(e.target.value)} className="w-8 h-8 rounded-lg border-0 cursor-pointer p-0 shadow-xs" />
+                        <Input type="text" className="font-mono text-xs h-8 p-2" value={receiptPrimaryColor} onChange={(e) => setReceiptPrimaryColor(e.target.value)} />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">Cor Títulos</Label>
+                      <div className="flex items-center gap-2">
+                        <input type="color" value={receiptTitleColor} onChange={(e) => setReceiptTitleColor(e.target.value)} className="w-8 h-8 rounded-lg border-0 cursor-pointer p-0 shadow-xs" />
+                        <Input type="text" className="font-mono text-xs h-8 p-2" value={receiptTitleColor} onChange={(e) => setReceiptTitleColor(e.target.value)} />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">Destaque</Label>
+                      <div className="flex items-center gap-2">
+                        <input type="color" value={receiptAccentColor} onChange={(e) => setReceiptAccentColor(e.target.value)} className="w-8 h-8 rounded-lg border-0 cursor-pointer p-0 shadow-xs" />
+                        <Input type="text" className="font-mono text-xs h-8 p-2" value={receiptAccentColor} onChange={(e) => setReceiptAccentColor(e.target.value)} />
+                      </div>
                     </div>
                   </div>
-                  <div className="form-group">
-                    <label className="form-label text-[11px]">Cor Títulos</label>
-                    <div className="flex items-center gap-2">
-                      <input type="color" value={receiptTitleColor} onChange={(e) => setReceiptTitleColor(e.target.value)} className="w-8 h-8 rounded border-0 cursor-pointer p-0" />
-                      <input type="text" className="form-input font-mono text-[11px] p-1" value={receiptTitleColor} onChange={(e) => setReceiptTitleColor(e.target.value)} />
-                    </div>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label text-[11px]">Destaque</label>
-                    <div className="flex items-center gap-2">
-                      <input type="color" value={receiptAccentColor} onChange={(e) => setReceiptAccentColor(e.target.value)} className="w-8 h-8 rounded border-0 cursor-pointer p-0" />
-                      <input type="text" className="form-input font-mono text-[11px] p-1" value={receiptAccentColor} onChange={(e) => setReceiptAccentColor(e.target.value)} />
+
+                  {/* Quick Preset Colors */}
+                  <div className="pt-1">
+                    <span className="text-[11px] text-muted-foreground block mb-2 font-medium">Paletas Recomendadas:</span>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { name: "Verde Esmeralda", primary: "#10b981", title: "#064e3b", accent: "#059669" },
+                        { name: "Azul Safira", primary: "#2563eb", title: "#1e3a8a", accent: "#3b82f6" },
+                        { name: "Índigo Nobre", primary: "#4f46e5", title: "#312e81", accent: "#6366f1" },
+                        { name: "Grafite Elegante", primary: "#0f172a", title: "#020617", accent: "#475569" },
+                        { name: "Vinho Premium", primary: "#9f1239", title: "#4c0519", accent: "#e11d48" },
+                      ].map((preset) => (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          onClick={() => {
+                            setReceiptPrimaryColor(preset.primary);
+                            setReceiptTitleColor(preset.title);
+                            setReceiptAccentColor(preset.accent);
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-medium border border-panel-border flex items-center gap-1.5 hover:bg-muted/40 transition-colors cursor-pointer"
+                        >
+                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: preset.primary }} />
+                          {preset.name}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label" htmlFor="receipt-footer">Rodapé do Recibo</label>
-                  <textarea id="receipt-footer" rows={2} className="form-input" value={receiptFooterMessage} onChange={(e) => setReceiptFooterMessage(e.target.value)} placeholder="Obrigado pela preferência!" />
+                {/* Company Details Card */}
+                <div className="bg-card p-5 rounded-2xl border border-panel-border shadow-xs space-y-4">
+                  <h4 className="font-bold text-sm text-foreground border-b border-panel-border pb-3">Dados Corporativos do Recibo</h4>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="receipt-name" className="text-xs">Razão Social</Label>
+                      <Input type="text" id="receipt-name" value={receiptCompanyName} onChange={(e) => setReceiptCompanyName(e.target.value)} placeholder="Minha Empresa Ltda" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="receipt-trade" className="text-xs">Nome Fantasia (Opcional)</Label>
+                      <Input type="text" id="receipt-trade" value={receiptTradeName} onChange={(e) => setReceiptTradeName(e.target.value)} placeholder="Nome Fantasia" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="receipt-cnpj" className="text-xs">CNPJ (Opcional)</Label>
+                      <Input type="text" id="receipt-cnpj" value={receiptCnpj} onChange={(e) => setReceiptCnpj(e.target.value)} placeholder="00.000.000/0001-00" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="receipt-phone" className="text-xs">Telefone de Contato</Label>
+                      <Input type="text" id="receipt-phone" value={receiptPhone} onChange={(e) => setReceiptPhone(e.target.value)} placeholder="(11) 99999-9999" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="receipt-email" className="text-xs">E-mail Comercial</Label>
+                      <Input type="email" id="receipt-email" value={receiptEmail} onChange={(e) => setReceiptEmail(e.target.value)} placeholder="contato@empresa.com" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="receipt-website" className="text-xs">Website</Label>
+                      <Input type="text" id="receipt-website" value={receiptWebsite} onChange={(e) => setReceiptWebsite(e.target.value)} placeholder="www.empresa.com" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="receipt-addr" className="text-xs">Endereço Completo</Label>
+                    <Input type="text" id="receipt-addr" value={receiptAddress} onChange={(e) => setReceiptAddress(e.target.value)} placeholder="Av. Paulista, 1000 - São Paulo/SP" />
+                  </div>
                 </div>
 
-                <button onClick={handleSaveReceiptSettings} disabled={savingReceiptSettings} className="btn btn-primary font-bold shadow-soft text-xs mt-2 cursor-pointer">
-                  {savingReceiptSettings ? "Salvando..." : "Salvar Configurações"}
-                </button>
+                {/* Footer Message & Save Card */}
+                <div className="bg-card p-5 rounded-2xl border border-panel-border shadow-xs space-y-4">
+                  <h4 className="font-bold text-sm text-foreground border-b border-panel-border pb-3">Mensagem do Rodapé</h4>
+                  
+                  <div className="space-y-1.5">
+                    <Label htmlFor="receipt-footer" className="text-xs">Texto do Rodapé do Recibo</Label>
+                    <Textarea id="receipt-footer" rows={3} className="text-xs leading-relaxed" value={receiptFooterMessage} onChange={(e) => setReceiptFooterMessage(e.target.value)} placeholder="Obrigado pela preferência! Em caso de dúvidas entre em contato conosco." />
+                  </div>
+
+                  <Button onClick={handleSaveReceiptSettings} disabled={savingReceiptSettings} className="btn btn-primary font-bold shadow-soft text-xs w-full sm:w-auto h-10 px-6 cursor-pointer">
+                    {savingReceiptSettings ? (
+                      <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Salvando...</span>
+                    ) : (
+                      "Salvar Configurações do Recibo"
+                    )}
+                  </Button>
+                </div>
               </div>
 
-              {/* Real-time Preview Box */}
-              <div className="space-y-3">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">Pré-visualização em Tempo Real</span>
-                
-                <div className="card bg-white p-6 border border-panel-border shadow-md rounded-2xl relative overflow-hidden space-y-4">
-                  <div className="absolute top-0 left-0 right-0 h-1" style={{ backgroundColor: receiptPrimaryColor }} />
+              {/* Real-time Preview Box - Right Column (5/12) */}
+              <div className="lg:col-span-5 lg:sticky lg:top-6 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">Pré-visualização em Tempo Real</span>
+                  <span className="text-[11px] text-muted-foreground">Mobile & PDF</span>
+                </div>
+
+                <div className="card bg-white p-5 sm:p-6 border border-panel-border shadow-lg rounded-2xl relative overflow-hidden space-y-4 text-foreground transition-all">
+                  {/* Top Color Accent Line */}
+                  <div className="absolute top-0 left-0 right-0 h-1.5" style={{ backgroundColor: receiptPrimaryColor }} />
                   
-                  <div className="flex justify-between items-center pb-3 border-b border-panel-border">
-                    {receiptLogoUrl ? (
-                      <img src={receiptLogoUrl} alt="Logo" className="h-6 max-w-[120px] object-contain" />
-                    ) : (
-                      <strong className="text-xs font-bold" style={{ color: receiptTitleColor }}>{receiptTradeName || receiptCompanyName || "Sua Empresa"}</strong>
-                    )}
-                    <span className="badge badge-success text-[10px]"><span className="badge-dot" />PAGO</span>
+                  {/* Header */}
+                  <div className="flex justify-between items-start pb-3 border-b border-panel-border gap-2">
+                    <div className="min-w-0 flex-1">
+                      {receiptLogoUrl ? (
+                        <img src={receiptLogoUrl} alt="Logo" className="h-7 max-w-[140px] object-contain" />
+                      ) : (
+                        <strong className="text-sm font-extrabold block truncate" style={{ color: receiptTitleColor }}>
+                          {receiptTradeName || receiptCompanyName || "Sua Empresa Ltda"}
+                        </strong>
+                      )}
+                      {receiptCnpj && <span className="text-[10px] text-muted-foreground block mt-0.5 font-mono">CNPJ: {receiptCnpj}</span>}
+                    </div>
+                    <span className="badge badge-success text-[10px] px-2.5 py-0.5 shrink-0"><span className="badge-dot" />PAGO</span>
                   </div>
 
-                  <div className="text-center py-2">
-                    <h4 className="text-base font-extrabold" style={{ color: receiptTitleColor }}>Recibo de Pagamento</h4>
-                    <span className="text-[10px] text-muted-foreground">Comprovante Pix oficial</span>
-                    <h3 className="text-2xl font-black mt-2" style={{ color: receiptPrimaryColor }}>R$ 350,00</h3>
+                  {/* Body Amount */}
+                  <div className="text-center py-2 bg-muted/20 rounded-xl border border-panel-border/60">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground" style={{ color: receiptTitleColor }}>Recibo de Pagamento</h4>
+                    <span className="text-[10px] text-muted-foreground block">Comprovante Pix Oficial</span>
+                    <h3 className="text-2xl sm:text-3xl font-black mt-1" style={{ color: receiptPrimaryColor }}>R$ 350,00</h3>
                   </div>
 
-                  <hr className="border-dashed border-panel-border my-2" />
-
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between">
+                  {/* Transaction Info */}
+                  <div className="space-y-2 text-xs divide-y divide-panel-border/60">
+                    <div className="flex justify-between pt-1">
                       <span className="text-muted-foreground">Cliente:</span>
-                      <strong className="text-foreground">João da Silva</strong>
+                      <strong className="text-foreground font-semibold">João da Silva</strong>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Forma:</span>
-                      <strong className="text-foreground">Pix</strong>
+                    <div className="flex justify-between pt-1">
+                      <span className="text-muted-foreground">Forma de Pagamento:</span>
+                      <strong className="text-foreground font-semibold">Pix Instantâneo</strong>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Emissão:</span>
-                      <strong className="text-foreground">18/07/2026 às 14:37</strong>
+                    <div className="flex justify-between pt-1">
+                      <span className="text-muted-foreground">Data da Emissão:</span>
+                      <strong className="text-foreground font-semibold">18/07/2026 às 14:37</strong>
+                    </div>
+                    <div className="flex justify-between pt-1">
+                      <span className="text-muted-foreground">Descrição do Serviço:</span>
+                      <strong className="text-foreground font-semibold">Consultoria Financeira</strong>
                     </div>
                   </div>
 
-                  <div className="bg-muted/40 p-2.5 rounded-lg text-xs">
-                    <span className="text-[10px] text-muted-foreground block">Serviço</span>
-                    <strong className="text-foreground">Consultoria Financeira</strong>
-                  </div>
+                  {/* Company Contact Details in Receipt Footer */}
+                  {(receiptPhone || receiptEmail || receiptAddress) && (
+                    <div className="text-[11px] text-muted-foreground pt-2 border-t border-dashed border-panel-border space-y-0.5">
+                      {receiptPhone && <div>Tel: {receiptPhone}</div>}
+                      {receiptEmail && <div>E-mail: {receiptEmail}</div>}
+                      {receiptAddress && <div className="truncate">Endereço: {receiptAddress}</div>}
+                    </div>
+                  )}
 
-                  <div className="text-center text-[11px] text-muted-foreground whitespace-pre-line pt-2">
-                    {receiptFooterMessage || "Obrigado pela preferência! Em caso de dúvidas entre em contato conosco."}
+                  {/* Footer Message */}
+                  <div className="text-center text-[11px] text-muted-foreground whitespace-pre-line pt-2 border-t border-panel-border font-medium">
+                    {receiptFooterMessage || "Obrigado pela preferência!\nEm caso de dúvidas entre em contato conosco."}
                   </div>
                 </div>
               </div>
@@ -814,73 +898,111 @@ function ConfigPage() {
         {/* Tab 5: Gestão de Equipe (Business Gated) */}
         <div className={`tab-pane flex-1 w-full ${activeTab === "equipe" ? "active" : ""} relative`}>
           {!isBusiness && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/70 backdrop-blur-xs p-6 text-center z-20 rounded-xl">
-              <div className="rounded-full bg-primary/10 p-3 text-primary mb-3">
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 backdrop-blur-xs p-6 text-center z-20 rounded-2xl">
+              <div className="rounded-full bg-primary/10 p-3.5 text-primary mb-3">
                 <Lock className="h-6 w-6" />
               </div>
-              <h3 className="font-display text-base font-semibold">Módulo de Equipe Bloqueado</h3>
+              <h3 className="font-display text-base font-bold text-foreground">Módulo de Equipe Bloqueado</h3>
               <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
                 Apenas clientes no plano Business podem convidar funcionários e gerenciar permissões da equipe.
               </p>
-              <button onClick={() => navigate({ to: "/planos" })} className="btn btn-primary font-semibold shadow-soft text-xs">
+              <button onClick={() => navigate({ to: "/planos" })} className="btn btn-primary font-bold shadow-soft text-xs px-5 py-2.5 rounded-xl">
                 Fazer Upgrade para Business
               </button>
             </div>
           )}
 
           <div style={{ opacity: isBusiness ? 1 : 0.25, pointerEvents: isBusiness ? "auto" : "none" }}>
-            <div className="pb-4 mb-6 border-b border-panel-border">
-              <h3 className="text-lg font-bold font-display text-foreground">Gestão de Equipe</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">Adicione administradores ou funcionários para gerenciar suas cobranças conjuntamente.</p>
+            <div className="pb-4 mb-6 border-b border-panel-border flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-bold font-display text-foreground flex items-center gap-2">
+                  <Users className="w-5 h-5 text-primary" /> Gestão de Equipe & Permissões
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Adicione administradores ou funcionários para gerenciar suas cobranças conjuntamente.</p>
+              </div>
+              {isBusiness && (
+                <Badge variant="outline" className="w-fit text-xs font-semibold text-primary border-primary/20 bg-primary/5 px-3 py-1">
+                  Múltiplos Usuários Liberados
+                </Badge>
+              )}
             </div>
 
             <div className="space-y-6">
-              <form onSubmit={handleAddMember} className="flex flex-col sm:flex-row gap-3 items-end bg-muted/20 p-4 rounded-xl border border-panel-border">
-                <div className="form-group flex-1 w-full">
-                  <label className="form-label" htmlFor="team-email">E-mail do Membro</label>
-                  <input type="email" id="team-email" className="form-input" placeholder="email@membro.com" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required={isBusiness} />
-                </div>
-                <div className="form-group w-full sm:w-56">
-                  <label className="form-label" htmlFor="team-role">Cargo / Permissão</label>
-                  <select id="team-role" className="form-input bg-white" value={inviteRole} onChange={(e) => setInviteRole(e.target.value as any)}>
-                    <option value="admin">Administrador (Total)</option>
-                    <option value="staff">Funcionário (Visualização/Envio)</option>
-                  </select>
-                </div>
-                <button type="submit" disabled={inviting || !inviteEmail} className="btn btn-primary font-bold shadow-soft text-xs h-10 w-full sm:w-auto cursor-pointer">
-                  {inviting ? "Convidando..." : "Convidar"}
-                </button>
-              </form>
+              {/* Invite Form Card */}
+              <div className="bg-card p-5 rounded-2xl border border-panel-border shadow-xs space-y-4">
+                <h4 className="font-bold text-sm text-foreground">Convidar Novo Membro</h4>
+                <form onSubmit={handleAddMember} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                  <div className="space-y-1.5 md:col-span-6">
+                    <Label htmlFor="team-email" className="text-xs">E-mail do Membro</Label>
+                    <Input type="email" id="team-email" placeholder="email@membro.com" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required={isBusiness} />
+                  </div>
+                  <div className="space-y-1.5 md:col-span-4">
+                    <Label htmlFor="team-role" className="text-xs">Cargo / Permissão</Label>
+                    <select id="team-role" className="form-input bg-background text-xs h-10" value={inviteRole} onChange={(e) => setInviteRole(e.target.value as any)}>
+                      <option value="admin">Administrador (Acesso Total)</option>
+                      <option value="staff">Funcionário (Visualização e Disparos)</option>
+                    </select>
+                  </div>
+                  <div className="md:col-span-2">
+                    <Button type="submit" disabled={inviting || !inviteEmail} className="btn btn-primary font-bold shadow-soft text-xs h-10 w-full cursor-pointer">
+                      {inviting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Convidar"}
+                    </Button>
+                  </div>
+                </form>
+              </div>
 
-              <div>
-                <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-3">Membros Cadastrados</h4>
-                <div className="border border-panel-border rounded-xl overflow-hidden divide-y divide-panel-border bg-white">
+              {/* Members List Card */}
+              <div className="bg-card p-5 rounded-2xl border border-panel-border shadow-xs space-y-4">
+                <div className="flex justify-between items-center border-b border-panel-border pb-3">
+                  <h4 className="text-xs font-bold text-foreground uppercase tracking-wider">Membros da Equipe ({teamMembers.length})</h4>
+                </div>
+
+                <div className="divide-y divide-panel-border">
                   {loadingTeam ? (
-                    <div className="p-6 text-center text-xs text-muted-foreground">Carregando equipe...</div>
+                    <div className="p-8 text-center text-xs text-muted-foreground flex flex-col items-center gap-2">
+                      <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                      <span>Carregando membros da equipe...</span>
+                    </div>
                   ) : teamMembers.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-muted-foreground">Nenhum membro convidado ainda.</div>
+                    <div className="p-8 text-center text-xs text-muted-foreground">
+                      Nenhum membro convidado ainda. Convide seu primeiro colaborador acima!
+                    </div>
                   ) : (
                     teamMembers.map((member) => {
                       const mEmail = member.profiles?.email || "—";
                       const mName = member.profiles?.display_name || "Membro";
+                      const memberInitials = (mName || mEmail || "M")
+                        .split(" ")
+                        .map((n) => n[0])
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase();
+
                       return (
-                        <div key={member.id} className="flex justify-between items-center p-4">
-                          <div>
-                            <strong className="text-sm font-semibold text-foreground">{mName}</strong>
-                            <span className="text-xs text-muted-foreground block">{mEmail}</span>
+                        <div key={member.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-9 w-9 border border-panel-border bg-primary/10 text-primary">
+                              <AvatarFallback className="text-xs font-bold">{memberInitials}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <strong className="text-sm font-semibold text-foreground block">{mName}</strong>
+                              <span className="text-xs text-muted-foreground">{mEmail}</span>
+                            </div>
                           </div>
-                          <div className="flex gap-3 items-center">
-                            <span className={`badge ${member.role === 'admin' ? 'badge-info' : 'badge-muted'}`}>
-                              {member.role === "admin" ? "Admin" : "Staff"}
+                          <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-panel-border/40">
+                            <span className={`badge text-xs px-2.5 py-0.5 ${member.role === 'admin' ? 'badge-info' : 'badge-muted'}`}>
+                              {member.role === "admin" ? "Administrador" : "Funcionário"}
                             </span>
-                            <button
+                            <Button
+                              variant="ghost"
+                              size="sm"
                               onClick={() => handleRemoveMember(member.id)}
                               disabled={removingId === member.id}
-                              className="btn btn-ghost btn-xs text-destructive hover:bg-destructive/10 cursor-pointer"
-                              title="Remover"
+                              className="text-destructive hover:bg-destructive/10 cursor-pointer h-8 w-8 p-0"
+                              title="Remover Membro"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                              {removingId === member.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                            </Button>
                           </div>
                         </div>
                       );
@@ -895,83 +1017,107 @@ function ConfigPage() {
         {/* Tab 6: Página de Pagamento (Business Gated) */}
         <div className={`tab-pane flex-1 w-full ${activeTab === "fatura" ? "active" : ""} relative`}>
           {!isBusiness && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/70 backdrop-blur-xs p-6 text-center z-20 rounded-xl">
-              <div className="rounded-full bg-primary/10 p-3 text-primary mb-3">
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 backdrop-blur-xs p-6 text-center z-20 rounded-2xl">
+              <div className="rounded-full bg-primary/10 p-3.5 text-primary mb-3">
                 <Lock className="h-6 w-6" />
               </div>
-              <h3 className="font-display text-base font-semibold">Página de Pagamento Bloqueada</h3>
+              <h3 className="font-display text-base font-bold text-foreground">Página de Pagamento Bloqueada</h3>
               <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
-                Apenas clientes no plano Business podem personalizar logo, cores e layout de suas faturas.
+                Apenas clientes no plano Business podem personalizar logo, cores e layout de suas páginas de pagamento Pix.
               </p>
-              <button onClick={() => navigate({ to: "/planos" })} className="btn btn-primary font-semibold shadow-soft text-xs">
+              <button onClick={() => navigate({ to: "/planos" })} className="btn btn-primary font-bold shadow-soft text-xs px-5 py-2.5 rounded-xl">
                 Fazer Upgrade para Business
               </button>
             </div>
           )}
 
           <div style={{ opacity: isBusiness ? 1 : 0.25, pointerEvents: isBusiness ? "auto" : "none" }}>
-            <div className="pb-4 mb-6 border-b border-panel-border">
-              <h3 className="text-lg font-bold font-display text-foreground">Página de Pagamento Personalizada</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">Configure a página de cobrança que seu cliente acessará para realizar o pagamento Pix.</p>
+            <div className="pb-4 mb-6 border-b border-panel-border flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-bold font-display text-foreground flex items-center gap-2">
+                  <CreditCard className="w-5 h-5 text-primary" /> Página de Pagamento Personalizada
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Configure a página de cobrança que seu cliente acessará para realizar o pagamento Pix.</p>
+              </div>
+              {isBusiness && (
+                <Badge variant="outline" className="w-fit text-xs font-semibold text-primary border-primary/20 bg-primary/5 px-3 py-1">
+                  Customização Liberada
+                </Badge>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <div className="space-y-4">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="pay-company-name">Nome da Empresa (Página de Fatura)</label>
-                  <input type="text" id="pay-company-name" className="form-input" value={customCompanyName} onChange={(e) => setCustomCompanyName(e.target.value)} placeholder="Minha Empresa Ltda" />
-                </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Settings Form - Left Column (7/12) */}
+              <div className="lg:col-span-7 space-y-6">
+                <div className="bg-card p-5 rounded-2xl border border-panel-border shadow-xs space-y-4">
+                  <h4 className="font-bold text-sm text-foreground border-b border-panel-border pb-3">Identidade Visual da Fatura</h4>
 
-                <div className="form-group">
-                  <label className="form-label" htmlFor="pay-logo-url">URL do Logotipo da Empresa</label>
-                  <input type="text" id="pay-logo-url" className="form-input" value={customLogoUrl} onChange={(e) => setCustomLogoUrl(e.target.value)} placeholder="https://suaempresa.com/logo.png" />
-                  <span className="text-[10px] text-muted-foreground mt-1 block">Link direto da imagem do seu logotipo.</span>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Cor de Destaque da Fatura</label>
-                  <div className="flex items-center gap-2">
-                    <input type="color" value={customThemeColor} onChange={(e) => setCustomThemeColor(e.target.value)} className="w-9 h-9 rounded border-0 cursor-pointer p-0" />
-                    <input type="text" className="form-input font-mono text-xs" value={customThemeColor} onChange={(e) => setCustomThemeColor(e.target.value)} placeholder="#000000" />
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pay-company-name" className="text-xs">Nome da Empresa (Exibido na Fatura)</Label>
+                    <Input type="text" id="pay-company-name" value={customCompanyName} onChange={(e) => setCustomCompanyName(e.target.value)} placeholder="Minha Empresa Ltda" />
                   </div>
-                  <div className="flex gap-2 mt-2">
-                    {["#6366F1", "#10B981", "#F43F5E", "#F59E0B", "#000000", "#2563EB"].map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        className="w-6 h-6 rounded-full border border-panel-border cursor-pointer transition-transform hover:scale-110"
-                        style={{ backgroundColor: color }}
-                        onClick={() => setCustomThemeColor(color)}
-                      />
-                    ))}
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pay-logo-url" className="text-xs">URL do Logotipo da Empresa</Label>
+                    <Input type="text" id="pay-logo-url" value={customLogoUrl} onChange={(e) => setCustomLogoUrl(e.target.value)} placeholder="https://suaempresa.com/logo.png" />
+                    <span className="text-[11px] text-muted-foreground block">Link público da imagem da sua marca (PNG, SVG ou JPG).</span>
+                  </div>
+
+                  <div className="space-y-2 pt-2">
+                    <Label className="text-xs">Cor de Destaque da Fatura</Label>
+                    <div className="flex items-center gap-2">
+                      <input type="color" value={customThemeColor} onChange={(e) => setCustomThemeColor(e.target.value)} className="w-9 h-9 rounded-lg border-0 cursor-pointer p-0 shadow-xs" />
+                      <Input type="text" className="font-mono text-xs max-w-[140px]" value={customThemeColor} onChange={(e) => setCustomThemeColor(e.target.value)} placeholder="#000000" />
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {["#6366F1", "#10B981", "#F43F5E", "#F59E0B", "#000000", "#2563EB", "#7C3AED"].map((color) => (
+                        <button
+                          key={color}
+                          type="button"
+                          className="w-7 h-7 rounded-full border border-panel-border cursor-pointer transition-transform hover:scale-110 shadow-xs"
+                          style={{ backgroundColor: color }}
+                          onClick={() => setCustomThemeColor(color)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-3">
+                    <Button onClick={handleSaveCustomPage} disabled={savingCustomPaymentPage} className="btn btn-primary font-bold shadow-soft text-xs w-full sm:w-auto h-10 px-6 cursor-pointer">
+                      {savingCustomPaymentPage ? (
+                        <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Salvando...</span>
+                      ) : (
+                        "Salvar Página de Pagamento"
+                      )}
+                    </Button>
                   </div>
                 </div>
-
-                <button onClick={handleSaveCustomPage} disabled={savingCustomPaymentPage} className="btn btn-primary font-bold shadow-soft text-xs mt-2 cursor-pointer">
-                  {savingCustomPaymentPage ? "Salvando..." : "Salvar Configurações"}
-                </button>
               </div>
 
-              {/* Preview Box */}
-              <div className="space-y-3">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">Pré-visualização da Fatura</span>
-                <div className="card bg-muted/20 p-5 border border-panel-border rounded-2xl min-h-[300px] flex flex-col justify-between shadow-sm">
+              {/* Preview Box - Right Column (5/12) */}
+              <div className="lg:col-span-5 lg:sticky lg:top-6 space-y-3">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">Pré-visualização do Checkout Pix</span>
+                
+                <div className="card bg-white p-5 border border-panel-border rounded-2xl flex flex-col justify-between shadow-lg space-y-6">
                   <div>
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-3 pb-4 border-b border-panel-border">
                       {customLogoUrl ? (
-                        <img src={customLogoUrl} alt="Logo" className="h-7 max-w-[100px] object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                        <img src={customLogoUrl} alt="Logo" className="h-8 max-w-[120px] object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                       ) : (
-                        <div className="w-7 h-7 rounded-lg text-white flex items-center justify-center font-extrabold text-xs" style={{ backgroundColor: customThemeColor }}>
+                        <div className="w-8 h-8 rounded-xl text-white flex items-center justify-center font-extrabold text-sm shadow-xs" style={{ backgroundColor: customThemeColor }}>
                           {(customCompanyName || "E")[0]?.toUpperCase() || "E"}
                         </div>
                       )}
-                      <strong className="text-xs font-bold">{customCompanyName || "Sua Empresa"}</strong>
+                      <div>
+                        <strong className="text-sm font-bold block leading-tight">{customCompanyName || "Sua Empresa"}</strong>
+                        <span className="text-[10px] text-muted-foreground">Pagamento Seguro Pix</span>
+                      </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-panel-border space-y-2 text-xs">
+                    <div className="mt-4 bg-muted/20 p-3 rounded-xl border border-panel-border space-y-2 text-xs">
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Valor Cobrado:</span>
-                        <strong className="text-foreground">R$ 150,00</strong>
+                        <span className="text-muted-foreground">Valor a Pagar:</span>
+                        <strong className="text-foreground text-sm font-extrabold">R$ 150,00</strong>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Vencimento:</span>
@@ -980,11 +1126,11 @@ function ConfigPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col items-center mt-6">
-                    <div className="w-20 h-20 bg-white border border-panel-border rounded-lg flex items-center justify-center text-[10px] text-muted-foreground font-mono">
+                  <div className="flex flex-col items-center">
+                    <div className="w-24 h-24 bg-white border border-panel-border rounded-xl flex items-center justify-center text-[10px] text-muted-foreground font-mono shadow-xs">
                       [ QR CODE ]
                     </div>
-                    <button className="btn text-xs text-white font-bold w-full mt-3 py-2 rounded-lg" style={{ backgroundColor: customThemeColor }}>
+                    <button className="btn text-xs text-white font-bold w-full mt-4 py-2.5 rounded-xl shadow-soft transition-opacity hover:opacity-90" style={{ backgroundColor: customThemeColor }}>
                       Copiar Código Pix
                     </button>
                   </div>
