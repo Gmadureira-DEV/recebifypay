@@ -127,18 +127,32 @@ export function MultiWhatsAppManager({ profile, onRefreshProfile }: MultiWhatsAp
 
   const handleCreateInstance = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newInstanceName.trim()) return;
+    const cleanName = newInstanceName.trim();
+    if (!cleanName || creating) return;
 
     setCreating(true);
     try {
-      const res = await createInstanceSrv({ data: { name: newInstanceName.trim() } });
+      const res = await createInstanceSrv({ data: { name: cleanName } });
       if (res.error) {
         toast.error(res.error);
       } else {
-        toast.success("Nova conexão de WhatsApp criada!");
+        toast.success("Nova conexão de WhatsApp criada com sucesso!");
         setNewModalOpen(false);
         setNewInstanceName("");
-        loadInstances();
+        
+        // Reload list and automatically trigger connection screen for the new instance
+        const updatedList = await listInstancesSrv({});
+        const freshList = updatedList || [];
+        setInstances(freshList);
+
+        const createdInst =
+          freshList.find((inst) => inst.id === res.instanceId) ||
+          freshList.find((inst) => inst.name === cleanName) ||
+          freshList[freshList.length - 1];
+
+        if (createdInst) {
+          openConnectModal(createdInst);
+        }
       }
     } catch (err: any) {
       toast.error(err.message || "Erro ao criar conexão.");

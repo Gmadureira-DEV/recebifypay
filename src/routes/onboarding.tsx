@@ -388,40 +388,39 @@ function OnboardingPage() {
           )}
 
           {/* Navigation Controls */}
-          <div style={{ marginTop: "32px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-border/50">
             {step > 0 && step < 3 && (
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-secondary w-full sm:w-auto flex items-center justify-center gap-2 cursor-pointer font-semibold"
                 onClick={() => setStep((s) => Math.max(0, s - 1))}
                 disabled={saving}
               >
-                <ArrowLeft style={{ width: "16px", height: "16px" }} /> Voltar
+                <ArrowLeft className="w-4 h-4" /> Voltar
               </button>
             )}
             
-            {step === 0 && <span />}
+            {step === 0 && <span className="hidden sm:inline" />}
 
             {step < 2 && (
               <button
                 type="button"
                 onClick={next}
                 disabled={saving}
-                className="btn btn-primary"
-                style={{ marginLeft: "auto" }}
+                className="btn btn-primary w-full sm:w-auto sm:ml-auto flex items-center justify-center gap-2 cursor-pointer font-bold shadow-soft"
               >
-                {saving ? "Salvando..." : <>Continuar <ArrowRight style={{ width: "16px", height: "16px" }} /></>}
+                {saving ? "Salvando..." : <>Continuar <ArrowRight className="w-4 h-4" /></>}
               </button>
             )}
 
             {step === 2 && (
-              <div style={{ display: "flex", gap: "8px", marginLeft: "auto" }}>
+              <div className="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto sm:ml-auto">
                 {!isConnected && (
                   <button
                     type="button"
                     onClick={next}
                     disabled={saving}
-                    className="btn btn-secondary"
+                    className="btn btn-secondary w-full sm:w-auto flex items-center justify-center text-xs font-semibold"
                   >
                     Conectar depois nas Configurações
                   </button>
@@ -430,9 +429,9 @@ function OnboardingPage() {
                   type="button"
                   onClick={next}
                   disabled={saving}
-                  className="btn btn-primary"
+                  className="btn btn-primary w-full sm:w-auto flex items-center justify-center gap-2 font-bold shadow-soft text-xs cursor-pointer"
                 >
-                  {saving ? "Salvando..." : <>{isConnected ? "Continuar" : "Pular por enquanto"} <ArrowRight style={{ width: "16px", height: "16px" }} /></>}
+                  {saving ? "Salvando..." : <>{isConnected ? "Continuar" : "Pular por enquanto"} <ArrowRight className="w-4 h-4" /></>}
                 </button>
               </div>
             )}
@@ -442,10 +441,9 @@ function OnboardingPage() {
                 type="button"
                 onClick={finish}
                 disabled={saving}
-                className="btn btn-primary"
-                style={{ marginLeft: "auto", width: "100%" }}
+                className="btn btn-primary w-full flex items-center justify-center gap-2 font-bold text-sm shadow-soft cursor-pointer py-3"
               >
-                {saving ? "Finalizando..." : <>Acessar meu dashboard <ArrowRight style={{ width: "16px", height: "16px" }} /></>}
+                {saving ? "Finalizando..." : <>Acessar meu dashboard <ArrowRight className="w-4 h-4" /></>}
               </button>
             )}
           </div>

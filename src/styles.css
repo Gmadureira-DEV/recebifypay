@@ -301,6 +301,15 @@
 }
 .btn-primary:active { transform: translateY(-1px) scale(0.98); }
 
+.gradient-primary {
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-hover) 100%) !important;
+  color: #ffffff !important;
+}
+.gradient-primary:hover {
+  background: linear-gradient(135deg, var(--primary-hover) 0%, var(--primary-dark) 100%) !important;
+  box-shadow: var(--shadow-glow);
+}
+
 .btn-accent {
   background-color: var(--accent-color);
   color: #ffffff;
