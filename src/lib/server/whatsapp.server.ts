@@ -1,3 +1,5 @@
+import { ensurePixForCharge } from "./mercadopago.server";
+import { withPixCode } from "./mercadopago-core";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { canAccessFeatureServer } from "@/lib/gating.server";
 
@@ -121,6 +123,19 @@ export async function sendWhatsAppMessage(
     }
   }
 
+  // Pix automático: se a empresa conectou o Mercado Pago, garante um código válido.
+  let pixError: string | null = null;
+  if (chargeId) {
+    try {
+      await ensurePixForCharge(chargeId, userId);
+    } catch (err: any) {
+      pixError = err.message;
+    }
+  }
+  if (pixError) {
+    return { success: false, error: `Não foi possível gerar o Pix: ${pixError}` };
+  }
+
   // --- 1. Load Dynamic Template & Variables if chargeId is provided ---
   if (chargeId) {
     try {
@@ -162,7 +177,7 @@ export async function sendWhatsAppMessage(
       const template = profile?.default_message_template || "";
 
       // Compile message using helper
-      finalMessage = formatBillingMessage(
+      finalMessage = withPixCode(formatBillingMessage(
         template,
         clientName,
         companyName,
@@ -171,7 +186,7 @@ export async function sendWhatsAppMessage(
         charge.pix_copy_paste,
         pixKey,
         pixReceiverName
-      );
+      ), charge.pix_copy_paste);
     } catch (err: any) {
       console.error("Failed to compile billing message template:", err);
       return { success: false, error: "Erro ao gerar a mensagem de cobrança." };

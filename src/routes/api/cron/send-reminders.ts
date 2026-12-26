@@ -6,27 +6,21 @@ import { sendWhatsAppMessage } from "@/lib/server/whatsapp.server";
 export const Route = createFileRoute("/api/cron/send-reminders")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
-        // --- 1. Authorization Check ---
-        const authHeader = request.headers.get("authorization");
-        let token = "";
-        if (authHeader?.startsWith("Bearer ")) {
-          token = authHeader.replace("Bearer ", "").trim();
-        } else {
-          // Fallback to query param for easier testing
-          const url = new URL(request.url);
-          token = url.searchParams.get("secret") || "";
-        }
+      GET: ({ request }) => sendReminders(request), // Vercel Cron usa GET
+      POST: ({ request }) => sendReminders(request),
+    }
+  }
+});
 
-        const expectedSecret = process.env.CRON_SECRET || "local-cron-secret";
-        if (token !== expectedSecret) {
-          return new Response(
-            JSON.stringify({ error: "Unauthorized: Invalid secret token" }),
-            {
-              status: 401,
-              headers: { "Content-Type": "application/json" }
-            }
-          );
+async function sendReminders(request: Request): Promise<Response> {
+        // --- 1. Authorization Check ---
+        // Sem CRON_SECRET configurado, ninguém dispara os lembretes.
+        const secret = process.env.CRON_SECRET;
+        if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+          return new Response(JSON.stringify({ error: "Unauthorized" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" }
+          });
         }
 
         // --- 2. Idempotency Lock ---
@@ -264,7 +258,4 @@ export const Route = createFileRoute("/api/cron/send-reminders")({
             }
           );
         }
-      }
-    }
-  }
-});
+}

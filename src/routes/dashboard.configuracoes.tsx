@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { CheckCircle2, MessageCircle, CreditCard, QrCode, Users, Lock, Trash2, Palette, Loader2, Receipt } from "lucide-react";
 import { WhatsAppConnectionPanel } from "@/components/dashboard/WhatsAppConnectionPanel";
 import { MultiWhatsAppManager } from "@/components/dashboard/MultiWhatsAppManager";
+import { MercadoPagoPanel } from "@/components/dashboard/MercadoPagoPanel";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -553,6 +554,7 @@ function ConfigPage() {
                 {savingCompany ? "Salvando..." : "Salvar Chave Pix"}
               </button>
             </div>
+            <MercadoPagoPanel />
           </div>
         </div>
 

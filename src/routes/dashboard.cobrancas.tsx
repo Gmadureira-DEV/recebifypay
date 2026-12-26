@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { sendWhatsAppServerFn } from "@/lib/whatsapp";
 import { canAccessFeatureClient } from "@/lib/gating";
 import { confirmPaymentServerFn } from "@/lib/receipts";
+import { generatePixServerFn } from "@/lib/mercadopago";
 import { useQuery } from "@tanstack/react-query";
 import { exportChargesServerFn } from "@/lib/company";
 import { upsertRecurringByClientServerFn } from "@/lib/recurring";
@@ -64,6 +65,7 @@ function CobrancasPage() {
 
   const sendWhatsApp = useServerFn(sendWhatsAppServerFn);
   const confirmPayment = useServerFn(confirmPaymentServerFn);
+  const generatePix = useServerFn(generatePixServerFn);
   const exportChargesSrv = useServerFn(exportChargesServerFn);
   const upsertRecurringSrv = useServerFn(upsertRecurringByClientServerFn);
   
@@ -246,6 +248,13 @@ function CobrancasPage() {
         .single();
 
       if (chargeErr) throw chargeErr;
+
+      // Gera o Pix se o Mercado Pago estiver conectado (se falhar, tenta de novo no envio)
+      if (!isPaidStatus && newCharge) {
+        await generatePix({ data: { chargeId: newCharge.id } }).catch(() =>
+          toast.warning("Cobrança criada, mas o Pix não foi gerado. Tentaremos de novo no envio.")
+        );
+      }
 
       // Trigger automatic receipt logic if payment is already paid
       if (isPaidStatus && newCharge) {

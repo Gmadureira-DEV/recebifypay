@@ -11,5 +11,11 @@
       "destination": "https://recebifypay.site/$1",
       "permanent": true
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/send-reminders",
+      "schedule": "0 12 * * *"
+    }
   ]
 }

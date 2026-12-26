@@ -139,6 +139,12 @@ export interface Database {
         }
         Relationships: []
       }
+      mercadopago_accounts: {
+        Row: { user_id: string; access_token: string; webhook_key: string; created_at: string }
+        Insert: { user_id: string; access_token: string; webhook_key?: string; created_at?: string }
+        Update: { user_id?: string; access_token?: string; webhook_key?: string; created_at?: string }
+        Relationships: []
+      }
       charges: {
         Row: {
           id: string
